@@ -58,13 +58,19 @@ jobs:
           bun run build
 
       - name: Prepare the engine
-        shell: cmd
+        shell: pwsh
         run: |
-          if exist desktop\server rmdir /s /q desktop\server
-          xcopy /E /I /Y /Q apps\web\.next\standalone desktop\server >nul || exit /b 1
-          xcopy /E /I /Y /Q apps\web\.next\static desktop\server\apps\web\.next\static >nul || exit /b 1
-          xcopy /E /I /Y /Q apps\web\public desktop\server\apps\web\public >nul || exit /b 1
-          if not exist desktop\server\apps\web\server.js exit /b 1
+          # robocopy follows the symlinks bun puts in node_modules; 0-7 mean success.
+          function Copy-Tree($from, $to) {
+            robocopy $from $to /E /R:2 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Host
+            if ($LASTEXITCODE -ge 8) { throw "copy failed: $from ($LASTEXITCODE)" }
+          }
+          if (Test-Path desktop/server) { Remove-Item desktop/server -Recurse -Force }
+          Copy-Tree apps/web/.next/standalone desktop/server
+          Copy-Tree apps/web/.next/static desktop/server/apps/web/.next/static
+          Copy-Tree apps/web/public desktop/server/apps/web/public
+          if (-not (Test-Path desktop/server/apps/web/server.js)) { throw "engine missing" }
+          $global:LASTEXITCODE = 0
 
       - name: Package the installer
         working-directory: desktop

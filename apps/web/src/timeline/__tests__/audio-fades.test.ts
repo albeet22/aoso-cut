@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 // Copyright (C) 2026 AWS ALRAMMAHI
-import { expect, mock, test } from "bun:test";
+import { expect, test } from "bun:test";
+import { TICKS_PER_SECOND } from "@/wasm";
 
-const T = 120000;
-mock.module("@/wasm", () => ({ TICKS_PER_SECOND: T }));
-mock.module("@/animation/keyframe-query", () => ({ hasKeyframesForPath: () => false }));
-mock.module("@/animation/values", () => ({ resolveNumberAtTime: ({ baseValue }: { baseValue: number }) => baseValue }));
+// No module mocks here: Bun shares them with every later test file.
+const T = TICKS_PER_SECOND;
 const { resolveFadeMultiplier, hasAnimatedVolume, resolveEffectiveAudioGain } = await import("@/timeline/audio-state");
 
 const clip = (params: Record<string, unknown>, seconds = 10) =>

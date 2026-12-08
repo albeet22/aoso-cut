@@ -1,17 +1,10 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 // Copyright (C) 2026 AWS ALRAMMAHI
-import { describe, expect, mock, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
+import { TICKS_PER_SECOND } from "@/wasm";
 
-const T = 120000;
-mock.module("@/wasm", () => ({ TICKS_PER_SECOND: T }));
-mock.module("@/transitions/runtime", () => ({
-	mergeFrames: (a: Record<string, number>, b: Record<string, number>) => ({
-		...a,
-		...b,
-		opacity: (a.opacity ?? 1) * (b.opacity ?? 1),
-		scale: (a.scale ?? 1) * (b.scale ?? 1),
-	}),
-}));
+// No module mocks here: Bun shares them with every later test file.
+const T = TICKS_PER_SECOND;
 const { resolveMotionFrame, setMotionPreviewPaused } = await import("@/motion/runtime");
 const { MOTION_PRESETS } = await import("@/motion/definitions");
 
