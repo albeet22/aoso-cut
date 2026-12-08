@@ -229,6 +229,26 @@ function drawPresetPreview({
 		ctx.fill();
 	}
 
+	const extrudeDepth = Number(style["extrude.depth"] ?? 0) * unit;
+	if (extrudeDepth > 0.5) {
+		ctx.save();
+		ctx.fillStyle = String(style["extrude.color"] ?? "#7a1fa2");
+		const steps = Math.max(1, Math.round(extrudeDepth));
+		for (let i = steps; i >= 1; i--) {
+			const offset = (i * extrudeDepth) / steps;
+			ctx.fillText(preset.sample, x + offset * 0.7, y + offset);
+		}
+		ctx.restore();
+	}
+	if (style["glow.enabled"] === true) {
+		ctx.save();
+		ctx.shadowColor = String(style["glow.color"] ?? "#00e5ff");
+		ctx.shadowBlur = Number(style["glow.size"] ?? 25) * unit;
+		ctx.fillStyle = String(style["glow.color"] ?? "#00e5ff");
+		ctx.fillText(preset.sample, x, y);
+		ctx.restore();
+	}
+
 	const outlineW = Number(style["stroke.width"] ?? 0) * unit;
 	ctx.lineJoin = "round";
 	ctx.strokeStyle = String(style["stroke.color"] ?? "#000000");
@@ -246,6 +266,18 @@ function drawPresetPreview({
 	} else if (outlineW > 0) {
 		ctx.strokeText(preset.sample, x, y);
 	}
-	ctx.fillStyle = String(style.color ?? "#ffffff");
+	let fill: string | CanvasGradient = String(style.color ?? "#ffffff");
+	if (style["gradient.enabled"] === true) {
+		const tw = ctx.measureText(preset.sample).width;
+		const angle = (Number(style["gradient.angle"] ?? 90) * Math.PI) / 180;
+		const dx = Math.sin(angle);
+		const dy = -Math.cos(angle);
+		const half = (Math.abs(tw * dx) + Math.abs(size * dy)) / 2 || 1;
+		const gradient = ctx.createLinearGradient(x - dx * half, y - dy * half, x + dx * half, y + dy * half);
+		gradient.addColorStop(0, fill);
+		gradient.addColorStop(1, String(style["gradient.color"] ?? "#ff4fd8"));
+		fill = gradient;
+	}
+	ctx.fillStyle = fill;
 	ctx.fillText(preset.sample, x, y);
 }

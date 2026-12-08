@@ -1,6 +1,8 @@
+import type { ClipGrade } from "@/grade/types";
 import type { TextReveal } from "@/text/reveal";
 import type { SpeedCurve } from "@/retime/curve";
 import type { VoiceEffect } from "@/audio-effects/voice-effects";
+import type { AudioEq, AudioDuck, AudioLoudness } from "@/audio-effects/smart-audio";
 import type { ClipFx } from "@/fx/definitions";
 import type { ClipMotion } from "@/motion/definitions";
 import type { ClipColorFilter } from "@/filters/definitions";
@@ -98,6 +100,12 @@ interface BaseAudioElement extends BaseTimelineElement {
 	retime?: RetimeConfig;
 	/** Voice changer / echo / noise reduction applied to the clip's sound. */
 	voiceEffect?: VoiceEffect;
+	/** Three-band equaliser. */
+	eq?: AudioEq;
+	/** Gain that brings the clip to the loudness target. */
+	loudness?: AudioLoudness;
+	/** Turn this clip down while voices play. */
+	duck?: AudioDuck;
 	/** Detected music beats (seconds in the source file). */
 	beats?: BeatMarkers;
 }
@@ -128,6 +136,8 @@ interface BaseTimelineElement {
 	transitionIn?: TransitionInstance;
 	/** Colour filter / adjustments (video and image clips). */
 	colorFilter?: ClipColorFilter;
+	/** Colour grading: wheels, curves, HSL and LUT (video and image clips). */
+	grade?: ClipGrade;
 	/** In / Out / Loop animation presets. */
 	motion?: ClipMotion;
 	/** Clip video effects (WebGL), applied before compositing. */
@@ -152,6 +162,12 @@ export interface VideoElement extends BaseTimelineElement {
 	mediaId: string;
 	/** Voice changer / echo / noise reduction applied to the clip's sound. */
 	voiceEffect?: VoiceEffect;
+	/** Three-band equaliser. */
+	eq?: AudioEq;
+	/** Gain that brings the clip to the loudness target. */
+	loudness?: AudioLoudness;
+	/** Turn this clip down while voices play. */
+	duck?: AudioDuck;
 	/** Detected music beats (seconds in the source file). */
 	beats?: BeatMarkers;
 	/** Set on a reversed clip: the original footage, so Reverse can be undone. */

@@ -22,14 +22,17 @@ import {
 	MusicNote03Icon,
 	MagicWand05Icon,
 	DashboardSpeed02Icon,
+	PaintBoardIcon,
 } from "@hugeicons/core-free-icons";
 import { ElementParamsTab } from "./components/element-params-tab";
 import { ClipEffectsTab, StandaloneEffectTab } from "@/effects/components/effects-tab";
 import { MasksTab } from "@/masks/components/masks-tab";
 import { SpeedTab } from "@/speed/components/speed-tab";
 import { ChromaKeyTab } from "@/chroma/components/chroma-key-tab";
+import { ColorGradeTab } from "@/grade/components/color-tab";
 import { VoiceEffectsSection } from "@/audio-effects/components/voice-effects-section";
 import { BeatsSection } from "@/audio-effects/components/beats-section";
+import { SmartAudioSection } from "@/audio-effects/components/smart-audio-section";
 import { GraphicTab } from "@/graphics/components/graphic-tab";
 import { OcShapesIcon } from "@/components/icons";
 
@@ -54,6 +57,14 @@ const TEXT_PARAM_KEYS = [
 	"textDecoration",
 	"letterSpacing",
 	"lineHeight",
+	"gradient.enabled",
+	"gradient.color",
+	"gradient.angle",
+	"glow.enabled",
+	"glow.color",
+	"glow.size",
+	"extrude.depth",
+	"extrude.color",
 	"background.enabled",
 	"background.color",
 	"background.cornerRadius",
@@ -137,6 +148,7 @@ function buildAudioTab({
 					sectionKey="audio"
 				/>
 				<VoiceEffectsSection element={element} trackId={trackId} />
+				<SmartAudioSection element={element} trackId={trackId} />
 				<BeatsSection element={element} trackId={trackId} />
 			</>
 		),
@@ -166,6 +178,19 @@ function buildChromaTab({
 		label: "Chroma key",
 		icon: <HugeiconsIcon icon={ColorPickerIcon} size={16} />,
 		content: ({ trackId }) => <ChromaKeyTab element={element} trackId={trackId} />,
+	};
+}
+
+function buildColorTab({
+	element,
+}: {
+	element: VideoElement | ImageElement;
+}): PropertiesTabDef {
+	return {
+		id: "color",
+		label: "Color grading",
+		icon: <HugeiconsIcon icon={PaintBoardIcon} size={16} />,
+		content: ({ trackId }) => <ColorGradeTab element={element} trackId={trackId} />,
 	};
 }
 
@@ -271,6 +296,7 @@ function getVideoConfig({
 			...(showAudioTab ? [buildAudioTab({ element })] : []),
 			buildSpeedTab({ element }),
 			buildBlendingTab({ element }),
+			buildColorTab({ element }),
 			buildChromaTab({ element }),
 			buildMasksTab({ element }),
 			buildClipEffectsTab({ element }),
@@ -288,6 +314,7 @@ function getImageConfig({
 		tabs: [
 			buildTransformTab({ element }),
 			buildBlendingTab({ element }),
+			buildColorTab({ element }),
 			buildChromaTab({ element }),
 			buildMasksTab({ element }),
 			buildClipEffectsTab({ element }),

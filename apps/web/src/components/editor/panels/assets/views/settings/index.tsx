@@ -19,6 +19,8 @@ import {
 	SectionTitle,
 } from "@/components/section";
 import { BackgroundContent } from "./background";
+import { PreviewQualitySection } from "@/media/components/preview-quality-section";
+import { UpdatesSection } from "@/desktop/components/updates-section";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { NumberField } from "@/components/ui/number-field";
@@ -316,6 +318,8 @@ export function SettingsView() {
 							</div>
 						</SectionContent>
 					</Section>
+					<PreviewQualitySection />
+					<UpdatesSection />
 				</div>
 			)}
 			{view === "background" && <BackgroundContent />}

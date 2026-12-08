@@ -22,8 +22,59 @@ import {
 } from "mediabunny";
 
 const PROXY_TRIGGER_SIZE = 1400;
+const FAST_TRIGGER_SIZE = 800;
+/** Above this many bits per second a file is heavy to decode even at 1080p. */
+const PROXY_TRIGGER_BITRATE = 25_000_000;
+/** Very large files (phone footage near 4 GB) always get a proxy. */
+const PROXY_TRIGGER_BYTES = 1.5 * 1024 ** 3;
+/** Codecs that are slow to decode on many PCs. */
+const HEAVY_CODECS = new Set(["hevc", "av1", "prores"]);
 const PROXY_HEIGHT = 720;
+const FAST_PROXY_HEIGHT = 540;
 const PROXY_VERSION = "v1";
+const QUALITY_KEY = "aoso-preview-quality";
+
+/**
+ * auto: proxies for 4K, very high bitrate, huge or hard-to-decode files.
+ * fast: smaller 540p proxies for anything above 720p (weak PCs).
+ * original: always decode the original files.
+ */
+export type PreviewQuality = "auto" | "fast" | "original";
+
+let quality: PreviewQuality = readQuality();
+
+function readQuality(): PreviewQuality {
+	try {
+		const saved = typeof localStorage === "undefined" ? null : localStorage.getItem(QUALITY_KEY);
+		return saved === "fast" || saved === "original" ? saved : "auto";
+	} catch {
+		return "auto";
+	}
+}
+
+export function getPreviewQuality(): PreviewQuality {
+	return quality;
+}
+
+export function setPreviewQuality(next: PreviewQuality): void {
+	if (next === quality) return;
+	quality = next;
+	try {
+		localStorage.setItem(QUALITY_KEY, next);
+	} catch {
+		// Private mode: the choice lasts for this session.
+	}
+	// Re-check every video under the new rule.
+	for (const [key, entry] of entries) {
+		if (entry.state !== "building") entries.delete(key);
+	}
+	queue.length = 0;
+	emit();
+}
+
+function proxyHeight(): number {
+	return quality === "fast" ? FAST_PROXY_HEIGHT : PROXY_HEIGHT;
+}
 const PROXY_DIR = "opencut-proxies";
 
 type ProxyState = "checking" | "queued" | "building" | "ready" | "skipped" | "failed";
@@ -58,7 +109,8 @@ export function getProxyVersion(): number {
 /** A stable identity for a media file (proxies survive re-imports of it). */
 function proxyKey(mediaId: string, file: File): string {
 	const safe = `${mediaId}-${file.size}-${file.lastModified}`.replace(/[^a-zA-Z0-9_-]/g, "_");
-	return `${safe}-${PROXY_VERSION}`;
+	const height = proxyHeight();
+	return height === PROXY_HEIGHT ? `${safe}-${PROXY_VERSION}` : `${safe}-${height}p-${PROXY_VERSION}`;
 }
 
 async function getProxyDir(): Promise<FileSystemDirectoryHandle | null> {
@@ -83,12 +135,47 @@ async function readSavedProxy(key: string): Promise<File | null> {
 	}
 }
 
+/** Whether a video is heavy enough to need a proxy. Exported for tests. */
+export function isHeavyVideo({
+	width,
+	height,
+	bytes,
+	seconds,
+	codec,
+	mode,
+}: {
+	width: number;
+	height: number;
+	bytes: number;
+	seconds: number;
+	codec: string | null;
+	mode: PreviewQuality;
+}): boolean {
+	if (mode === "original") return false;
+	const longest = Math.max(width, height);
+	if (mode === "fast" && Math.min(width, height) > FAST_PROXY_HEIGHT && longest > FAST_TRIGGER_SIZE) return true;
+	if (longest > PROXY_TRIGGER_SIZE) return true;
+	if (bytes > PROXY_TRIGGER_BYTES && Math.min(width, height) > PROXY_HEIGHT) return true;
+	if (seconds > 0 && (bytes * 8) / seconds > PROXY_TRIGGER_BITRATE && Math.min(width, height) > PROXY_HEIGHT) {
+		return true;
+	}
+	return Boolean(codec && HEAVY_CODECS.has(codec) && Math.min(width, height) > PROXY_HEIGHT);
+}
+
 async function needsProxy(file: File): Promise<boolean> {
 	const input = new Input({ source: new BlobSource(file), formats: ALL_FORMATS });
 	try {
 		const track = await input.getPrimaryVideoTrack();
 		if (!track) return false;
-		return Math.max(track.displayWidth, track.displayHeight) > PROXY_TRIGGER_SIZE;
+		const seconds = await input.computeDuration().catch(() => 0);
+		return isHeavyVideo({
+			width: track.displayWidth,
+			height: track.displayHeight,
+			bytes: file.size,
+			seconds,
+			codec: track.codec ?? null,
+			mode: quality,
+		});
 	} finally {
 		input.dispose?.();
 	}
@@ -107,7 +194,7 @@ export function getPreviewProxy({
 	file: File;
 	name: string;
 }): File | null {
-	if (disabled) return null;
+	if (disabled || quality === "original") return null;
 	const key = proxyKey(mediaId, file);
 	const entry = entries.get(key);
 	if (entry) return entry.state === "ready" ? entry.file : null;
@@ -180,7 +267,7 @@ async function buildProxy({ key, file }: { key: string; file: File; name: string
 	let input: Input | null = null;
 	try {
 		const codec = await getFirstEncodableVideoCodec(["avc", "vp9", "vp8"], {
-			height: PROXY_HEIGHT,
+			height: proxyHeight(),
 		});
 		if (!codec) throw new Error("No video encoder available");
 
@@ -195,7 +282,7 @@ async function buildProxy({ key, file }: { key: string; file: File; name: string
 			input,
 			output,
 			video: {
-				height: PROXY_HEIGHT,
+				height: proxyHeight(),
 				codec,
 				bitrate: 2_500_000,
 				keyFrameInterval: 0.5,
@@ -234,4 +321,46 @@ async function buildProxy({ key, file }: { key: string; file: File; name: string
 		input?.dispose?.();
 		emit();
 	}
+}
+
+/** Starts proxies for newly imported videos so they are ready before editing. */
+export function warmUpProxies(assets: Array<{ id: string; type: string; file: File; name: string }>): void {
+	for (const asset of assets) {
+		if (asset.type === "video") getPreviewProxy({ mediaId: asset.id, file: asset.file, name: asset.name });
+	}
+}
+
+/** How many optimized copies are stored, and their total size in bytes. */
+export async function getProxyStorage(): Promise<{ count: number; bytes: number }> {
+	const dir = await getProxyDir();
+	if (!dir) return { count: 0, bytes: 0 };
+	let count = 0;
+	let bytes = 0;
+	for await (const [name, handle] of (dir as unknown as AsyncIterable<[string, FileSystemHandle]>)) {
+		if (handle.kind !== "file" || !name.endsWith(".mp4")) continue;
+		count++;
+		bytes += (await (handle as FileSystemFileHandle).getFile()).size;
+	}
+	return { count, bytes };
+}
+
+/** Deletes stored proxies (not one that is being made); they are rebuilt when needed. */
+export async function clearProxies(): Promise<number> {
+	const dir = await getProxyDir();
+	if (!dir) return 0;
+	const busy = new Set<string>();
+	for (const [key, entry] of entries) if (entry.state === "building") busy.add(key);
+	const names: string[] = [];
+	for await (const [name] of (dir as unknown as AsyncIterable<[string, FileSystemHandle]>)) names.push(name);
+	let removed = 0;
+	for (const name of names) {
+		const key = name.replace(/\.(mp4|part)$/, "");
+		if (busy.has(key)) continue;
+		await dir.removeEntry(name).catch(() => {});
+		removed++;
+	}
+	for (const key of [...entries.keys()]) if (!busy.has(key)) entries.delete(key);
+	queue.length = 0;
+	emit();
+	return removed;
 }

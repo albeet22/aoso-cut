@@ -14,6 +14,7 @@ import { setMotionPreviewPaused } from "@/motion/runtime";
 import {
 	getProxyActivity,
 	getProxyVersion,
+	warmUpProxies,
 	subscribeToProxies,
 } from "@/media/proxy";
 import { PreviewOverlayLayer } from "./overlay-layer";
@@ -127,6 +128,11 @@ function RenderTreeController() {
 	const { width, height } = usePreviewSize();
 	// Rebuild when a preview proxy becomes ready so playback switches to it.
 	const proxyVersion = useProxyVersion();
+
+	// Optimise heavy videos as soon as they are imported, before they are edited.
+	useEffect(() => {
+		warmUpProxies(mediaAssets);
+	}, [mediaAssets, proxyVersion]);
 
 	useDeepCompareEffect(() => {
 		if (!activeProject) return;

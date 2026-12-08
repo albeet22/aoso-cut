@@ -89,6 +89,9 @@ export function readTextOutlineAndShadow({
 }): {
 	outline: { width: number; color: string } | null;
 	shadow: { color: string; blur: number; offsetX: number; offsetY: number } | null;
+	gradient: { color: string; angle: number } | null;
+	glow: { color: string; size: number } | null;
+	extrude: { depth: number; color: string } | null;
 } {
 	const unit = fontSize / 100;
 	const outlineWidth = num(params["stroke.width"], 0);
@@ -106,5 +109,17 @@ export function readTextOutlineAndShadow({
 					offsetY: num(params["shadow.offsetY"], 6) * unit,
 				}
 			: null,
+		gradient:
+			params["gradient.enabled"] === true
+				? { color: str(params["gradient.color"], "#ff4fd8"), angle: num(params["gradient.angle"], 90) }
+				: null,
+		glow:
+			params["glow.enabled"] === true
+				? { color: str(params["glow.color"], "#00e5ff"), size: num(params["glow.size"], 25) * unit }
+				: null,
+		extrude:
+			num(params["extrude.depth"], 0) > 0
+				? { depth: num(params["extrude.depth"], 0) * unit, color: str(params["extrude.color"], "#7a1fa2") }
+				: null,
 	};
 }

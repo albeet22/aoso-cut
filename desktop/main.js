@@ -4,6 +4,7 @@ const { app, BrowserWindow, dialog, shell, Menu } = require("electron");
 const { fork } = require("child_process");
 const path = require("path");
 const http = require("http");
+const { registerUpdater } = require("./updater");
 
 // A fixed port keeps the page origin stable, so projects and imported media
 // stored in the app's browser storage survive between launches.
@@ -101,6 +102,7 @@ function createWindow() {
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,
+      preload: path.join(__dirname, "preload.js"),
       sandbox: true,
       // Keep exporting at full speed when the window is minimised or behind others.
       backgroundThrottling: false,
@@ -176,6 +178,7 @@ if (!app.requestSingleInstanceLock()) {
 
   app.whenReady().then(async () => {
     Menu.setApplicationMenu(null);
+    registerUpdater({ allowedOrigin: URL_ROOT });
     app.setAboutPanelOptions({
       applicationName: APP_NAME,
       copyright: "Copyright (C) 2026 AWS ALRAMMAHI. Licensed under LGPL-3.0-or-later.",

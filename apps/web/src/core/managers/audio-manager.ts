@@ -4,6 +4,7 @@ import { clampRetimeRate, shouldMaintainPitch } from "@/retime/rate";
 import type { AudioClipSource } from "@/media/audio";
 import { createAudioContext, collectAudioClips } from "@/media/audio";
 import { hasSpeedCurve } from "@/retime/resolve";
+import { applyEq, eqKey, hasEq } from "@/audio-effects/smart-audio";
 import {
 	applyVoiceEffect,
 	hasVoiceEffect,
@@ -470,6 +471,7 @@ export class AudioManager {
 		return (
 			this.hasCurveRetime({ clip }) ||
 			hasVoiceEffect(clip.timelineElement.voiceEffect) ||
+			hasEq(clip.timelineElement.eq) ||
 			hasAnimatedVolume({ element: clip.timelineElement }) ||
 			shouldMaintainPitch({
 				rate: clip.retime?.rate ?? 1,
@@ -539,6 +541,7 @@ export class AudioManager {
 			trimEnd: clip.trimEnd,
 			retime: clip.retime ?? null,
 			voice: voiceEffectKey(clip.timelineElement.voiceEffect),
+			eq: eqKey(clip.timelineElement.eq),
 		});
 	}
 
@@ -572,10 +575,11 @@ export class AudioManager {
 				retime: clip.retime,
 				maintainPitch: clip.retime?.maintainPitch === true,
 			});
-			return applyVoiceEffect({
+			const voiced = await applyVoiceEffect({
 				buffer: retimed,
 				effect: clip.timelineElement.voiceEffect,
 			});
+			return applyEq(voiced, clip.timelineElement.eq);
 		})();
 
 		this.preparedClipBuffers.set(cacheKey, promise);

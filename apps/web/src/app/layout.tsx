@@ -3,6 +3,7 @@ import Script from "next/script";
 import "./globals.css";
 import { Toaster } from "../components/ui/sonner";
 import { LanguageSync } from "@/i18n/language-sync";
+import { UpdateNotifier } from "@/desktop/components/updates-section";
 import { ChangelogNotification } from "@/changelog/components/changelog-notification";
 import { TooltipProvider } from "../components/ui/tooltip";
 import { baseMetaData } from "./metadata";
@@ -41,6 +42,7 @@ export default function RootLayout({
 					<TooltipProvider>
 						<Toaster />
 						<LanguageSync />
+						<UpdateNotifier />
 						{children}
 					</TooltipProvider>
 				</ThemeProvider>

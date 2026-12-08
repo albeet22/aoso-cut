@@ -2,6 +2,7 @@ import { TICKS_PER_SECOND } from "@/wasm";
 import { hasKeyframesForPath } from "@/animation/keyframe-query";
 import { resolveNumberAtTime } from "@/animation/values";
 import { VOLUME_DB_MAX, VOLUME_DB_MIN } from "./audio-constants";
+import { duckMultiplier } from "@/audio-effects/smart-audio";
 import type { TimelineElement } from "./types";
 const DEFAULT_STEP_SECONDS = 1 / 60;
 
@@ -85,6 +86,7 @@ export function hasAnimatedVolume({
 	return (
 		fadeIn > 0 ||
 		fadeOut > 0 ||
+		Boolean(element.duck?.intervals.length) ||
 		hasKeyframesForPath({
 			animations: element.animations,
 			propertyPath: "volume",
@@ -113,7 +115,14 @@ export function resolveEffectiveAudioGain({
 		localTime: Math.round(localTime * TICKS_PER_SECOND),
 	});
 
-	return dBToLinear(resolvedDb) * resolveFadeMultiplier({ element, localTime });
+	const loudness = element.loudness?.gainDb ?? 0;
+	const duck = duckMultiplier(element.duck, element.startTime / TICKS_PER_SECOND + localTime);
+	return (
+		dBToLinear(resolvedDb) *
+		(loudness !== 0 ? 10 ** (loudness / 20) : 1) *
+		duck *
+		resolveFadeMultiplier({ element, localTime })
+	);
 }
 
 export function buildWaveformGainSamples({

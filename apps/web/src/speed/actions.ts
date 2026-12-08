@@ -241,6 +241,7 @@ export async function freezeFrame({
 			id: generateUUID(),
 			params,
 			colorFilter: element.colorFilter,
+			grade: element.grade,
 			videoFx: element.videoFx,
 		} as TimelineElement;
 

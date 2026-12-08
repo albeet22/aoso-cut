@@ -7,6 +7,7 @@ import type {
 } from "@/timeline";
 import { shouldMaintainPitch } from "@/retime/rate";
 import { applyVoiceEffect, hasVoiceEffect } from "@/audio-effects/voice-effects";
+import { applyEq, hasEq } from "@/audio-effects/smart-audio";
 import type { MediaAsset } from "@/media/types";
 import { applyAudioMasteringToBuffer } from "@/media/audio-mastering";
 import type { AudioCapableElement } from "@/timeline/audio-state";
@@ -674,14 +675,16 @@ export async function createTimelineAudioBuffer({
 		if (element.muted) continue;
 
 		const voiceEffect = element.timelineElement.voiceEffect;
+		const eq = element.timelineElement.eq;
 		const needsRender =
 			hasVoiceEffect(voiceEffect) ||
+			hasEq(eq) ||
 			shouldMaintainPitch({
 				rate: element.retime?.rate ?? 1,
 				maintainPitch: element.retime?.maintainPitch,
 			});
 		const renderedBuffer = needsRender
-			? await applyVoiceEffect({
+			? applyEq(await applyVoiceEffect({
 					buffer: await renderRetimedBuffer({
 						audioContext: context,
 						sourceBuffer: element.buffer,
@@ -691,7 +694,7 @@ export async function createTimelineAudioBuffer({
 						maintainPitch: element.retime?.maintainPitch === true,
 					}),
 					effect: voiceEffect,
-				})
+				}), eq)
 			: undefined;
 
 		mixAudioChannels({

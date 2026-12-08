@@ -149,6 +149,9 @@ export function drawMeasuredTextLayout({
 	outline,
 	shadow,
 	reveal,
+	gradient,
+	glow,
+	extrude,
 }: {
 	ctx: TextCanvasContext;
 	layout: MeasuredTextLayout;
@@ -162,6 +165,12 @@ export function drawMeasuredTextLayout({
 	shadow?: { color: string; blur: number; offsetX: number; offsetY: number } | null;
 	/** Animated captions: show or highlight only the first N characters. */
 	reveal?: RevealFrame | null;
+	/** Two-colour fill from textColor to `color`; angle in degrees (90 = left to right). */
+	gradient?: { color: string; angle: number } | null;
+	/** Neon glow around the letters, size in px. */
+	glow?: { color: string; size: number } | null;
+	/** Solid 3D depth below-right of the letters, in px. */
+	extrude?: { depth: number; color: string } | null;
 }): void {
 	ctx.font = layout.fontString;
 	ctx.textAlign = layout.textAlign;
@@ -207,6 +216,9 @@ export function drawMeasuredTextLayout({
 		}
 	}
 
+	const mainFill = gradient ? buildTextGradient({ ctx, layout, from: textColor, gradient }) : textColor;
+	ctx.fillStyle = mainFill;
+
 	const hasOutline = Boolean(outline && outline.width > 0.01);
 	const hasShadow = Boolean(
 		shadow && (shadow.blur > 0.01 || Math.abs(shadow.offsetX) > 0.01 || Math.abs(shadow.offsetY) > 0.01),
@@ -237,7 +249,7 @@ export function drawMeasuredTextLayout({
 					lineIndex: index,
 					lineY,
 					part: line.slice(0, revealed),
-					fill: textColor,
+					fill: mainFill,
 					outline: hasOutline ? outline : null,
 					shadow: hasShadow ? shadow : null,
 				});
@@ -245,6 +257,19 @@ export function drawMeasuredTextLayout({
 			continue;
 		}
 
+		if (extrude && extrude.depth > 0.5) {
+			drawExtrusion({ ctx, text: layout.lines[index], y: lineY, extrude, outline: hasOutline ? outline : null });
+		}
+		if (glow && glow.size > 0.5) {
+			ctx.save();
+			ctx.shadowColor = glow.color;
+			ctx.shadowBlur = glow.size;
+			ctx.fillStyle = glow.color;
+			ctx.fillText(layout.lines[index], 0, lineY);
+			ctx.shadowBlur = glow.size * 0.4;
+			ctx.fillText(layout.lines[index], 0, lineY);
+			ctx.restore();
+		}
 		if (hasShadow && shadow) {
 			// The shadow is cast once, by the outline when there is one.
 			ctx.save();
@@ -270,7 +295,7 @@ export function drawMeasuredTextLayout({
 				outline: null,
 				shadow: null,
 			});
-			ctx.fillStyle = textColor;
+			ctx.fillStyle = mainFill;
 		}
 		drawTextDecoration({
 			ctx,
@@ -303,7 +328,7 @@ function drawLinePart({
 	lineIndex: number;
 	lineY: number;
 	part: string;
-	fill: string;
+	fill: string | CanvasGradient;
 	outline: { width: number; color: string } | null | undefined;
 	shadow: { color: string; blur: number; offsetX: number; offsetY: number } | null | undefined;
 }): void {
@@ -359,4 +384,57 @@ export function strokeMeasuredTextLayout({
 		const lineY = index * layout.lineHeightPx - layout.block.visualCenterOffset;
 		ctx.strokeText(layout.lines[index], 0, lineY);
 	}
+}
+
+/** Linear gradient across the whole text block. */
+function buildTextGradient({
+	ctx,
+	layout,
+	from,
+	gradient,
+}: {
+	ctx: TextCanvasContext;
+	layout: MeasuredTextLayout;
+	from: string;
+	gradient: { color: string; angle: number };
+}): CanvasGradient {
+	const width = layout.block.maxWidth;
+	const height = Math.max(layout.block.height, layout.lineHeightPx);
+	const cx = layout.textAlign === "left" ? width / 2 : layout.textAlign === "right" ? -width / 2 : 0;
+	const cy = ((layout.lines.length - 1) * layout.lineHeightPx) / 2 - layout.block.visualCenterOffset;
+	const angle = (gradient.angle * Math.PI) / 180;
+	const dx = Math.sin(angle);
+	const dy = -Math.cos(angle);
+	const half = (Math.abs(width * dx) + Math.abs(height * dy)) / 2 || 1;
+	const fill = ctx.createLinearGradient(cx - dx * half, cy - dy * half, cx + dx * half, cy + dy * half);
+	fill.addColorStop(0, from);
+	fill.addColorStop(1, gradient.color);
+	return fill;
+}
+
+/** Stacked copies of the line, stepping down-right, for a solid 3D look. */
+function drawExtrusion({
+	ctx,
+	text,
+	y,
+	extrude,
+	outline,
+}: {
+	ctx: TextCanvasContext;
+	text: string;
+	y: number;
+	extrude: { depth: number; color: string };
+	outline: { width: number; color: string } | null | undefined;
+}): void {
+	const steps = Math.min(40, Math.max(1, Math.round(extrude.depth)));
+	const step = extrude.depth / steps;
+	ctx.save();
+	ctx.fillStyle = extrude.color;
+	ctx.strokeStyle = extrude.color;
+	for (let i = steps; i >= 1; i--) {
+		const offset = i * step;
+		if (outline) ctx.strokeText(text, offset * 0.7, y + offset);
+		ctx.fillText(text, offset * 0.7, y + offset);
+	}
+	ctx.restore();
 }

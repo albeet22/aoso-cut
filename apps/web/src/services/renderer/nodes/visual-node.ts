@@ -6,6 +6,7 @@ import type { RetimeConfig, VisualElement } from "@/timeline";
 import type { NodeTransitionSide } from "@/transitions/runtime";
 import type { ClipMotion } from "@/motion/definitions";
 import type { ClipFx } from "@/fx/definitions";
+import type { ClipGrade } from "@/grade/types";
 import type { FxLayer } from "@/fx/layers";
 import type { TransitionFrame } from "@/transitions/definitions";
 
@@ -24,6 +25,8 @@ export interface VisualNodeParams {
 	transitions?: NodeTransitionSide[];
 	/** CSS filter string for colour filters; empty = none. */
 	colorFilterCss?: string;
+	/** Colour grade (wheels, curves, HSL, LUT). */
+	grade?: ClipGrade;
 	/** In / Out / Loop clip animation. */
 	motion?: ClipMotion;
 	/** Clip video effects. */

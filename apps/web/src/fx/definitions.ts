@@ -12,6 +12,8 @@
  */
 
 /** "key" effects (chroma key) are not listed in the effects grid; they have their own tab. */
+import { MORE_FX } from "./more-definitions";
+
 export type FxGroup = "party" | "retro" | "glitch" | "distort" | "light" | "stylize" | "motion" | "frame" | "key";
 
 export interface FxDefinition {
@@ -105,7 +107,7 @@ float sobel(vec2 uv) {
 vec2 aspect() { return vec2(u_res.x / max(u_res.y, 1.0), 1.0); }
 `;
 
-export const FX_DEFINITIONS: FxDefinition[] = [
+const BASE_FX: FxDefinition[] = [
 	// ----------------------------------------------------------------- retro
 	{
 		id: "vhs",
@@ -1207,6 +1209,13 @@ vec4 fx(vec2 uv) {
 	return vec4(rgb, c.a * alpha);
 }`,
 	},
+];
+
+// The chroma key stays last so it remains the final entry, as before.
+export const FX_DEFINITIONS: FxDefinition[] = [
+	...BASE_FX.filter((d) => d.group !== "key"),
+	...MORE_FX,
+	...BASE_FX.filter((d) => d.group === "key"),
 ];
 
 const byId = new Map(FX_DEFINITIONS.map((d) => [d.id, d]));

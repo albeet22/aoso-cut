@@ -7,7 +7,7 @@
  */
 import type { ClipMotion } from "@/motion/definitions";
 
-export type TextPresetGroup = "titles" | "captions" | "arabic" | "fun";
+export type TextPresetGroup = "titles" | "styled" | "captions" | "arabic" | "fun";
 
 export interface TextPreset {
 	id: string;
@@ -21,6 +21,7 @@ export interface TextPreset {
 
 export const TEXT_PRESET_GROUPS: Array<{ key: TextPresetGroup; title: string }> = [
 	{ key: "titles", title: "Titles" },
+	{ key: "styled", title: "Gradient & 3D" },
 	{ key: "captions", title: "Captions" },
 	{ key: "arabic", title: "عربي" },
 	{ key: "fun", title: "Fun" },
@@ -340,6 +341,142 @@ export const TEXT_PRESETS: TextPreset[] = [
 		},
 		motion: { loop: { type: "loop-float", speed: 1 } },
 	},
+	// ---------------------------------------------------------------- gradient & 3D
+	{
+		id: "sunset-gradient",
+		name: "Sunset",
+		group: "styled",
+		sample: "GOLDEN HOUR",
+		params: {
+			fontFamily: "Anton", fontSize: 17, color: "#ffd23f",
+			"gradient.enabled": true, "gradient.color": "#ff3c78", "gradient.angle": 180,
+			"stroke.width": 0, ...NO_BOX, ...shadow("#00000088", 18, 0, 6),
+		},
+		motion: { in: { type: "in-pop", duration: 0.5 } },
+	},
+	{
+		id: "ocean-gradient",
+		name: "Ocean",
+		group: "styled",
+		sample: "DEEP BLUE",
+		params: {
+			fontFamily: "Bebas Neue", fontSize: 19, color: "#4ef0ff", letterSpacing: 3,
+			"gradient.enabled": true, "gradient.color": "#3a3bff", "gradient.angle": 90,
+			"stroke.width": 0, ...NO_BOX, ...NO_SHADOW,
+		},
+	},
+	{
+		id: "retro-80s",
+		name: "Retro 80s",
+		group: "styled",
+		sample: "RETRO WAVE",
+		params: {
+			fontFamily: "Righteous", fontSize: 16, color: "#ffe3f7",
+			"gradient.enabled": true, "gradient.color": "#ff2bd6", "gradient.angle": 180,
+			"extrude.depth": 7, "extrude.color": "#3b0a6b",
+			"stroke.width": 0, ...NO_BOX, ...NO_SHADOW,
+		},
+		motion: { in: { type: "in-zoom-out", duration: 0.45 } },
+	},
+	{
+		id: "block-3d",
+		name: "3D block",
+		group: "styled",
+		sample: "BOOM!",
+		params: {
+			fontFamily: "Luckiest Guy", fontSize: 20, color: "#ffe14d",
+			"extrude.depth": 12, "extrude.color": "#c2410c",
+			"stroke.width": 4, "stroke.color": "#3b1600",
+			...NO_BOX, ...NO_SHADOW,
+		},
+		motion: { in: { type: "in-pop", duration: 0.45 } },
+	},
+	{
+		id: "chrome",
+		name: "Chrome",
+		group: "styled",
+		sample: "METAL",
+		params: {
+			fontFamily: "Archivo Black", fontSize: 17, color: "#ffffff",
+			"gradient.enabled": true, "gradient.color": "#6b7280", "gradient.angle": 180,
+			"stroke.width": 3, "stroke.color": "#1f2937",
+			"extrude.depth": 4, "extrude.color": "#111827",
+			...NO_BOX, ...NO_SHADOW,
+		},
+	},
+	{
+		id: "neon-green",
+		name: "Neon glow",
+		group: "styled",
+		sample: "OPEN LATE",
+		params: {
+			fontFamily: "Monoton", fontSize: 13, color: "#eaffe9",
+			"glow.enabled": true, "glow.color": "#22ff6a", "glow.size": 30,
+			"stroke.width": 0, ...NO_BOX, ...NO_SHADOW,
+		},
+		motion: { loop: { type: "loop-flicker", speed: 0.5 } },
+	},
+	{
+		id: "fire",
+		name: "Fire",
+		group: "styled",
+		sample: "HOT DEAL",
+		params: {
+			fontFamily: "Bangers", fontSize: 19, color: "#fff176", letterSpacing: 2,
+			"gradient.enabled": true, "gradient.color": "#ff3d00", "gradient.angle": 180,
+			"glow.enabled": true, "glow.color": "#ff6d00", "glow.size": 22,
+			"stroke.width": 0, ...NO_BOX, ...NO_SHADOW,
+		},
+		motion: { loop: { type: "loop-pulse", speed: 0.6 } },
+	},
+	{
+		id: "ice",
+		name: "Ice",
+		group: "styled",
+		sample: "FROZEN",
+		params: {
+			fontFamily: "Bungee", fontSize: 15, color: "#ffffff",
+			"gradient.enabled": true, "gradient.color": "#7dd3fc", "gradient.angle": 160,
+			"glow.enabled": true, "glow.color": "#bae6fd", "glow.size": 14,
+			"stroke.width": 2, "stroke.color": "#0369a1",
+			...NO_BOX, ...NO_SHADOW,
+		},
+	},
+	{
+		id: "ar-gold-3d",
+		name: "ذهبي مجسم",
+		group: "arabic",
+		sample: "مبارك",
+		params: {
+			fontFamily: "Lalezar", fontSize: 22, color: "#fff3b0",
+			"gradient.enabled": true, "gradient.color": "#d4a017", "gradient.angle": 180,
+			"extrude.depth": 6, "extrude.color": "#6b4500",
+			"stroke.width": 0, ...NO_BOX, ...NO_SHADOW,
+		},
+		motion: { in: { type: "in-pop", duration: 0.5 } },
+	},
+	{
+		id: "ar-neon-green",
+		name: "نيون أخضر",
+		group: "arabic",
+		sample: "مفتوح",
+		params: {
+			fontFamily: "Reem Kufi", fontWeight: "bold", fontSize: 18, color: "#eaffe9",
+			"glow.enabled": true, "glow.color": "#22ff6a", "glow.size": 28,
+			"stroke.width": 0, ...NO_BOX, ...NO_SHADOW,
+		},
+	},
+	{
+		id: "ar-sunset",
+		name: "غروب",
+		group: "arabic",
+		sample: "مساء الخير",
+		params: {
+			fontFamily: "Changa", fontWeight: "bold", fontSize: 17, color: "#ffd23f",
+			"gradient.enabled": true, "gradient.color": "#ff3c78", "gradient.angle": 90,
+			"stroke.width": 0, ...NO_BOX, ...shadow("#00000080", 16, 0, 5),
+		},
+	},
 ];
 
 /** Params that make up a style; content and position are left alone. */
@@ -361,6 +498,9 @@ export function presetStyleParams(preset: TextPreset): Record<string, string | n
 		"stroke.color": "#000000",
 		"shadow.enabled": false,
 		"background.enabled": false,
+		"gradient.enabled": false,
+		"glow.enabled": false,
+		"extrude.depth": 0,
 	};
 	return { ...base, ...preset.params };
 }

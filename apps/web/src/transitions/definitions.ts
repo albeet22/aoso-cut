@@ -859,6 +859,98 @@ add({
 	}),
 });
 
+// ------------------------------------------------------------------ more (AOSO CUT)
+add({
+	id: "whip-pan",
+	name: "Whip pan",
+	group: "slide",
+	keywords: ["whip", "pan", "swish", "fast", "blur", "slide"],
+	outgoing: (p) => {
+		const e = easeInOut(p);
+		return { dx: -0.6 * e, blurX: 60 * Math.sin(p * Math.PI), opacity: 1 - clamp01((p - 0.5) * 4) };
+	},
+	incoming: (p) => {
+		const e = easeInOut(p);
+		return { dx: 0.6 * (1 - e), blurX: 60 * Math.sin(p * Math.PI), opacity: clamp01((p - 0.35) * 4) };
+	},
+});
+add({
+	id: "whip-pan-up",
+	name: "Whip up",
+	group: "slide",
+	keywords: ["whip", "tilt", "swish", "up", "blur"],
+	outgoing: (p) => ({ dy: -0.6 * easeInOut(p), blurY: 60 * Math.sin(p * Math.PI), opacity: 1 - clamp01((p - 0.5) * 4) }),
+	incoming: (p) => ({ dy: 0.6 * (1 - easeInOut(p)), blurY: 60 * Math.sin(p * Math.PI), opacity: clamp01((p - 0.35) * 4) }),
+});
+add({
+	id: "zoom-punch",
+	name: "Zoom punch",
+	group: "zoom",
+	keywords: ["punch", "zoom", "impact", "beat", "hit"],
+	outgoing: (p) => ({ scale: 1 + 0.5 * easeInOut(p) ** 2, opacity: 1 - clamp01((p - 0.45) * 5) }),
+	incoming: (p) => {
+		const e = easeOut(clamp01((p - 0.4) / 0.6));
+		return { scale: 1.25 - 0.25 * e, opacity: clamp01((p - 0.4) * 5), blurX: 20 * (1 - e), blurY: 20 * (1 - e) };
+	},
+});
+add({
+	id: "film-roll",
+	name: "Film roll",
+	group: "slide",
+	keywords: ["film", "roll", "reel", "vertical", "cinema"],
+	outgoing: (p) => ({ dy: -easeInOut(p), blurY: 25 * Math.sin(p * Math.PI) }),
+	incoming: (p) => ({ dy: 1 - easeInOut(p), blurY: 25 * Math.sin(p * Math.PI) }),
+});
+add({
+	id: "light-flash",
+	name: "Light leak flash",
+	group: "fx",
+	keywords: ["light", "leak", "flash", "warm", "glow", "burn"],
+	outgoing: (p) => ({ overlay: { color: "#ffb347", opacity: clamp01(p * 2) * 0.85 } }),
+	incoming: (p) => ({
+		opacity: clamp01((p - 0.4) * 3),
+		overlay: { color: "#ffb347", opacity: clamp01((1 - p) * 2) * 0.85 },
+	}),
+});
+add({
+	id: "iris-square",
+	name: "Square iris",
+	group: "shape",
+	keywords: ["square", "box", "iris", "shape", "reveal"],
+	outgoing: () => NONE,
+	incoming: (p) => ({
+		mask: pathReveal("iris-square", easeInOut(p), (ctx, w, h, e) => {
+			const size = e * Math.hypot(w, h);
+			ctx.rect(w / 2 - size / 2, h / 2 - size / 2, size, size);
+		}),
+	}),
+});
+add({
+	id: "rotate-zoom",
+	name: "Twist zoom",
+	group: "zoom",
+	keywords: ["twist", "rotate", "zoom", "spin", "vortex"],
+	outgoing: (p) => ({ rotate: 90 * easeInOut(p), scale: 1 + 1.2 * easeInOut(p), opacity: 1 - clamp01((p - 0.5) * 3) }),
+	incoming: (p) => ({
+		rotate: -90 * (1 - easeInOut(p)),
+		scale: 0.3 + 0.7 * easeInOut(p),
+		opacity: clamp01((p - 0.3) * 3),
+	}),
+});
+add({
+	id: "split-vertical",
+	name: "Center reveal",
+	group: "wipe",
+	keywords: ["split", "open", "doors", "vertical", "middle"],
+	outgoing: () => NONE,
+	incoming: (p) => ({
+		mask: pathReveal("split-vertical", easeInOut(p), (ctx, w, h, e) => {
+			const half = (e * h) / 2;
+			ctx.rect(0, h / 2 - half, w, half * 2);
+		}),
+	}),
+});
+
 export const TRANSITIONS: TransitionDefinition[] = defs;
 const byId = new Map(defs.map((d) => [d.id, d]));
 

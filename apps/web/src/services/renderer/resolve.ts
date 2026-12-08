@@ -26,6 +26,7 @@ import { applyColorFilter } from "@/filters/apply";
 import { resolveMotionFrame } from "@/motion/runtime";
 import { revealFrame } from "@/text/reveal";
 import { applyClipFx } from "@/fx/engine";
+import { applyGrade } from "@/grade/apply";
 import { combineFx } from "@/fx/layers";
 import type { CanvasRenderer } from "./canvas-renderer";
 import type { AnyBaseNode } from "./nodes/base-node";
@@ -302,12 +303,19 @@ async function resolveVideoNode({
 		...visualState,
 		source: applyClipFx({
 			owner: node,
-			source: applyColorFilter({
+			source: applyGrade({
 				owner: node,
-				source: frame.canvas,
+				source: applyColorFilter({
+					owner: node,
+					source: frame.canvas,
+					width: frame.canvas.width,
+					height: frame.canvas.height,
+					css: node.params.colorFilterCss ?? "",
+					frameKey: frame.timestamp,
+				}),
 				width: frame.canvas.width,
 				height: frame.canvas.height,
-				css: node.params.colorFilterCss ?? "",
+				grade: node.params.grade,
 				frameKey: frame.timestamp,
 			}),
 			width: frame.canvas.width,
@@ -346,12 +354,19 @@ async function resolveImageNode({
 		...visualState,
 		source: applyClipFx({
 			owner: node,
-			source: applyColorFilter({
+			source: applyGrade({
 				owner: node,
-				source: source.source,
+				source: applyColorFilter({
+					owner: node,
+					source: source.source,
+					width: source.width,
+					height: source.height,
+					css: node.params.colorFilterCss ?? "",
+					frameKey: 0,
+				}),
 				width: source.width,
 				height: source.height,
-				css: node.params.colorFilterCss ?? "",
+				grade: node.params.grade,
 				frameKey: 0,
 			}),
 			width: source.width,

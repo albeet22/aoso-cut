@@ -119,6 +119,7 @@ function buildTrackNodes({
 						videoFx: element.videoFx,
 						fxLayers,
 							colorFilterCss: buildCssFilter(element.colorFilter),
+							grade: element.grade,
 						}),
 					);
 				}
@@ -141,6 +142,7 @@ function buildTrackNodes({
 						videoFx: element.videoFx,
 						fxLayers,
 							colorFilterCss: buildCssFilter(element.colorFilter),
+							grade: element.grade,
 							...(isPreview && {
 								maxSourceSize: PREVIEW_MAX_IMAGE_SIZE,
 							}),
