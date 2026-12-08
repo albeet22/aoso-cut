@@ -1,0 +1,24 @@
+# Runs the editor's tests on every push.
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - run: bun install
+      - name: Type check
+        working-directory: apps/web
+        run: npx tsc --noEmit -p .
+      - name: Tests
+        working-directory: apps/web
+        run: bun test

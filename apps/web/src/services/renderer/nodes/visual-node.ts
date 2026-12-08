@@ -1,0 +1,52 @@
+import { BaseNode } from "./base-node";
+import type { Effect, EffectPass } from "@/effects/types";
+import type { Mask } from "@/masks/types";
+import type { BlendMode, Transform } from "@/rendering";
+import type { RetimeConfig, VisualElement } from "@/timeline";
+import type { NodeTransitionSide } from "@/transitions/runtime";
+import type { ClipMotion } from "@/motion/definitions";
+import type { ClipFx } from "@/fx/definitions";
+import type { FxLayer } from "@/fx/layers";
+import type { TransitionFrame } from "@/transitions/definitions";
+
+export interface VisualNodeParams {
+	duration: number;
+	timeOffset: number;
+	trimStart: number;
+	trimEnd: number;
+	retime?: RetimeConfig;
+	transform: Transform;
+	animations?: VisualElement["animations"];
+	opacity: number;
+	blendMode?: BlendMode;
+	effects?: Effect[];
+	masks?: Mask[];
+	transitions?: NodeTransitionSide[];
+	/** CSS filter string for colour filters; empty = none. */
+	colorFilterCss?: string;
+	/** In / Out / Loop clip animation. */
+	motion?: ClipMotion;
+	/** Clip video effects. */
+	videoFx?: ClipFx[];
+	/** Effect clips on tracks above this clip (applied while active). */
+	fxLayers?: FxLayer[];
+}
+
+export interface ResolvedVisualNodeState {
+	localTime: number;
+	transform: Transform;
+	opacity: number;
+	effectPasses: EffectPass[][];
+	transition?: TransitionFrame | null;
+}
+
+export interface ResolvedVisualSourceNodeState extends ResolvedVisualNodeState {
+	source: CanvasImageSource;
+	sourceWidth: number;
+	sourceHeight: number;
+}
+
+export abstract class VisualNode<
+	Params extends VisualNodeParams = VisualNodeParams,
+	Resolved extends ResolvedVisualNodeState = ResolvedVisualNodeState,
+> extends BaseNode<Params, Resolved> {}

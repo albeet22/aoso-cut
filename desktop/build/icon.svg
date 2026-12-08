@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- AOSO CUT app icon. Copyright (C) 2026 AWS ALRAMMAHI. LGPL-3.0-or-later. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1E4FE0"/>
+      <stop offset="0.55" stop-color="#5B3BF0"/>
+      <stop offset="1" stop-color="#B23CE8"/>
+    </linearGradient>
+    <linearGradient id="shine" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.22"/>
+      <stop offset="0.5" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <mask id="cut">
+      <rect width="1024" height="1024" fill="white"/>
+      <path d="M150 690 L874 402" stroke="black" stroke-width="58" stroke-linecap="round"/>
+    </mask>
+  </defs>
+  <rect x="32" y="32" width="960" height="960" rx="216" fill="url(#bg)"/>
+  <rect x="32" y="32" width="960" height="960" rx="216" fill="url(#shine)"/>
+  <g mask="url(#cut)">
+    <path d="M512 176 L828 820 H640 L512 560 L384 820 H196 Z" fill="#ffffff"/>
+  </g>
+</svg>

@@ -1,0 +1,346 @@
+"use client";
+// SPDX-License-Identifier: LGPL-3.0-or-later
+// Copyright (C) 2026 AWS ALRAMMAHI
+
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
+import { PanelView } from "@/components/editor/panels/assets/views/base-panel";
+import { Button } from "@/components/ui/button";
+import { Slider } from "@/components/ui/slider";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useEditor } from "@/editor/use-editor";
+import type { EditorCore } from "@/core";
+import type { TimelineElement, TimelineTrack } from "@/timeline";
+import type { TransitionFrame } from "@/transitions/definitions";
+import { cn } from "@/utils/ui";
+import {
+	type ClipMotion,
+	DEFAULT_LOOP_SPEED,
+	DEFAULT_MOTION_DURATION,
+	MAX_MOTION_DURATION,
+	MIN_MOTION_DURATION,
+	type MotionKind,
+	type MotionPreset,
+	presetsOfKind,
+	getMotionPreset,
+} from "@/motion/definitions";
+import { clampMotionSeconds } from "@/motion/runtime";
+
+const MOTION_TARGET_TYPES = new Set(["video", "image", "sticker", "graphic", "text"]);
+const KIND_LABELS: Record<MotionKind, string> = { in: "In", out: "Out", loop: "Loop" };
+
+type Target = { track: TimelineTrack; element: TimelineElement };
+
+function getTargets(editor: EditorCore): Target[] {
+	const selected = editor.timeline
+		.getElementsWithTracks({ elements: editor.selection.getSelectedElements() })
+		.filter(({ element }) => MOTION_TARGET_TYPES.has(element.type));
+	if (selected.length > 0) return selected;
+
+	const scene = editor.scenes.getActiveSceneOrNull();
+	if (!scene) return [];
+	const time = editor.playback.getCurrentTime();
+	const main = scene.tracks.main;
+	const under = main.elements.find(
+		(element) =>
+			MOTION_TARGET_TYPES.has(element.type) &&
+			time >= element.startTime &&
+			time < element.startTime + element.duration,
+	);
+	return under ? [{ track: main, element: under }] : [];
+}
+
+function updateMotion({
+	editor,
+	targets,
+	kind,
+	slot,
+	pushHistory = true,
+}: {
+	editor: EditorCore;
+	targets: Target[];
+	kind: MotionKind;
+	slot: ClipMotion[MotionKind] | undefined;
+	pushHistory?: boolean;
+}) {
+	editor.timeline.updateElements({
+		pushHistory,
+		updates: targets.map(({ track, element }) => {
+			const next: ClipMotion = { ...(element.motion ?? {}) };
+			if (slot) next[kind] = slot;
+			else delete next[kind];
+			const isEmpty = !next.in && !next.out && !next.loop;
+			return {
+				trackId: track.id,
+				elementId: element.id,
+				patch: { motion: isEmpty ? undefined : next },
+			};
+		}),
+	});
+}
+
+export function AnimationView() {
+	const editor = useEditor();
+	const [kind, setKind] = useState<MotionKind>("in");
+	const dragStart = useRef<number | null>(null);
+
+	const targetKey = useEditor((e) =>
+		getTargets(e)
+			.map(({ element }) => `${element.id}:${JSON.stringify(element.motion ?? null)}`)
+			.join("|"),
+	);
+	const targets = useMemo(() => getTargets(editor), [editor, targetKey]);
+	const slot = targets[0]?.element.motion?.[kind];
+	const currentPreset = getMotionPreset(slot?.type);
+	const presets = useMemo(() => presetsOfKind(kind), [kind]);
+
+	const isLoop = kind === "loop";
+	const value = isLoop
+		? (slot?.speed ?? DEFAULT_LOOP_SPEED)
+		: clampMotionSeconds(slot?.duration);
+
+	const pick = (preset: MotionPreset | null) => {
+		const live = getTargets(editor);
+		if (live.length === 0) {
+			toast.error("Select a clip first", {
+				description: "Click a clip or text on the timeline, then pick an animation.",
+			});
+			return;
+		}
+		if (!preset) {
+			updateMotion({ editor, targets: live, kind, slot: undefined });
+			return;
+		}
+		const existing = live[0].element.motion?.[kind];
+		updateMotion({
+			editor,
+			targets: live,
+			kind,
+			slot: isLoop
+				? { type: preset.id, speed: existing?.speed ?? DEFAULT_LOOP_SPEED }
+				: { type: preset.id, duration: existing?.duration ?? DEFAULT_MOTION_DURATION },
+		});
+	};
+
+	const setValue = (next: number, pushHistory: boolean) => {
+		if (!slot) return;
+		updateMotion({
+			editor,
+			targets,
+			kind,
+			slot: isLoop ? { ...slot, speed: next } : { ...slot, duration: next },
+			pushHistory,
+		});
+	};
+
+	return (
+		<PanelView title="Animation" contentClassName="flex flex-col gap-4 pb-4">
+			<Tabs value={kind} onValueChange={(v) => setKind(v as MotionKind)} variant="underline">
+				<TabsList aria-label="Animation type">
+					{(Object.keys(KIND_LABELS) as MotionKind[]).map((k) => (
+						<TabsTrigger key={k} value={k}>
+							{KIND_LABELS[k]}
+						</TabsTrigger>
+					))}
+				</TabsList>
+			</Tabs>
+
+			<div className="bg-muted/40 rounded-md border p-3">
+				{targets.length === 0 ? (
+					<p className="text-muted-foreground text-xs">
+						Select a clip, sticker or text on the timeline, then pick an
+						animation below.
+					</p>
+				) : (
+					<div className="flex flex-col gap-3">
+						<div className="min-w-0">
+							<p className="text-muted-foreground text-xs">
+								{targets.length > 1
+									? `${targets.length} items selected`
+									: targets[0].element.name}
+							</p>
+							<p className="truncate text-sm font-medium">
+								{currentPreset
+									? `${KIND_LABELS[kind]}: ${currentPreset.name}`
+									: `No ${KIND_LABELS[kind].toLowerCase()} animation`}
+							</p>
+						</div>
+						{slot && (
+							<div className="flex flex-col gap-1.5">
+								<div className="flex items-center justify-between text-xs">
+									<span className="text-muted-foreground">{isLoop ? "Speed" : "Duration"}</span>
+									<span className="tabular-nums">
+										{isLoop ? `${value.toFixed(1)}x` : `${value.toFixed(1)}s`}
+									</span>
+								</div>
+								<Slider
+									min={isLoop ? 0.2 : MIN_MOTION_DURATION}
+									max={isLoop ? 4 : MAX_MOTION_DURATION}
+									step={0.1}
+									value={[value]}
+									onValueChange={(values) => {
+										if (dragStart.current === null) dragStart.current = value;
+										setValue(values[0], false);
+									}}
+									onValueCommit={(values) => {
+										const start = dragStart.current;
+										dragStart.current = null;
+										if (start !== null) setValue(start, false);
+										setValue(values[0], true);
+									}}
+								/>
+							</div>
+						)}
+					</div>
+				)}
+			</div>
+
+			<div className="grid gap-2" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(92px, 1fr))" }}>
+				<NoneCard isActive={!slot} onPick={() => pick(null)} />
+				{presets.map((preset) => (
+					<MotionCard
+						key={preset.id}
+						preset={preset}
+						isActive={slot?.type === preset.id}
+						onPick={() => pick(preset)}
+					/>
+				))}
+			</div>
+		</PanelView>
+	);
+}
+
+function NoneCard({ isActive, onPick }: { isActive: boolean; onPick: () => void }) {
+	return (
+		<button
+			type="button"
+			onClick={onPick}
+			className={cn(
+				"flex flex-col gap-1 rounded-md p-1 text-left transition-colors hover:bg-accent",
+				isActive && "bg-primary/10 ring-1 ring-primary",
+			)}
+		>
+			<div className="bg-muted text-muted-foreground flex aspect-video w-full items-center justify-center rounded-sm text-lg">
+				⦸
+			</div>
+			<span className="truncate px-0.5 text-[11px]">None</span>
+		</button>
+	);
+}
+
+function MotionCard({
+	preset,
+	isActive,
+	onPick,
+}: {
+	preset: MotionPreset;
+	isActive: boolean;
+	onPick: () => void;
+}) {
+	const canvasRef = useRef<HTMLCanvasElement>(null);
+	const [isHovered, setIsHovered] = useState(false);
+
+	useEffect(() => {
+		const canvas = canvasRef.current;
+		if (!canvas) return;
+		const restFrame = (): TransitionFrame =>
+			preset.kind === "in" ? preset.frame(0.55, 0, 1) : preset.kind === "out" ? preset.frame(0.45, 0, 1) : preset.frame(0, 0.4, 1);
+		if (!isHovered) {
+			drawPreview({ canvas, frame: restFrame() });
+			return;
+		}
+		let raf = 0;
+		const started = performance.now();
+		const loop = (now: number) => {
+			const elapsed = (now - started) / 1000;
+			let frame: TransitionFrame;
+			if (preset.kind === "loop") {
+				frame = preset.frame(0, elapsed, 1);
+			} else {
+				// 0.8s animation, then a short hold.
+				const p = Math.min(1, (elapsed % 1.4) / 0.8);
+				frame = preset.frame(p, elapsed, 1);
+			}
+			drawPreview({ canvas, frame });
+			raf = requestAnimationFrame(loop);
+		};
+		raf = requestAnimationFrame(loop);
+		return () => cancelAnimationFrame(raf);
+	}, [preset, isHovered]);
+
+	return (
+		<button
+			type="button"
+			onClick={onPick}
+			onMouseEnter={() => setIsHovered(true)}
+			onMouseLeave={() => setIsHovered(false)}
+			className={cn(
+				"flex flex-col gap-1 rounded-md p-1 text-left transition-colors hover:bg-accent",
+				isActive && "bg-primary/10 ring-1 ring-primary",
+			)}
+			title={preset.name}
+		>
+			<canvas ref={canvasRef} width={160} height={90} className="aspect-video w-full rounded-sm bg-[#16161a]" />
+			<span className="truncate px-0.5 text-[11px]">{preset.name}</span>
+		</button>
+	);
+}
+
+function drawPreview({ canvas, frame }: { canvas: HTMLCanvasElement; frame: TransitionFrame }) {
+	const ctx = canvas.getContext("2d");
+	if (!ctx) return;
+	const { width: w, height: h } = canvas;
+	ctx.clearRect(0, 0, w, h);
+	ctx.fillStyle = "#16161a";
+	ctx.fillRect(0, 0, w, h);
+
+	const opacity = frame.opacity ?? 1;
+	if (opacity <= 0.001) return;
+	const layer = document.createElement("canvas");
+	layer.width = w;
+	layer.height = h;
+	const l = layer.getContext("2d");
+	if (!l) return;
+	const blur = Math.max(frame.blurX ?? 0, frame.blurY ?? 0) * (w / 1920) * 3;
+	if (blur > 0.2) l.filter = `blur(${blur.toFixed(1)}px)`;
+	l.translate(w / 2 + (frame.dx ?? 0) * w, h / 2 + (frame.dy ?? 0) * h);
+	l.rotate(((frame.rotate ?? 0) * Math.PI) / 180);
+	const s = frame.scale ?? 1;
+	l.scale(s * (frame.scaleX ?? 1), s * (frame.scaleY ?? 1));
+	// The sample object: a rounded card with a star.
+	const cw = w * 0.42;
+	const ch = h * 0.56;
+	const g = l.createLinearGradient(-cw / 2, -ch / 2, cw / 2, ch / 2);
+	g.addColorStop(0, "#2f6bff");
+	g.addColorStop(1, "#ff3d7f");
+	l.fillStyle = g;
+	l.beginPath();
+	l.roundRect(-cw / 2, -ch / 2, cw, ch, 8);
+	l.fill();
+	l.fillStyle = "rgba(255,255,255,0.95)";
+	l.beginPath();
+	for (let i = 0; i < 10; i++) {
+		const r = i % 2 === 0 ? ch * 0.3 : ch * 0.13;
+		const a = -Math.PI / 2 + (i * Math.PI) / 5;
+		l.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+	}
+	l.closePath();
+	l.fill();
+	l.setTransform(1, 0, 0, 1, 0, 0);
+	l.filter = "none";
+	if (frame.mask) {
+		const m = document.createElement("canvas");
+		m.width = w;
+		m.height = h;
+		const mctx = m.getContext("2d");
+		if (mctx) {
+			frame.mask.draw(mctx, w, h);
+			l.globalCompositeOperation = "destination-in";
+			l.drawImage(m, 0, 0);
+		}
+	}
+	ctx.globalAlpha = opacity;
+	ctx.drawImage(layer, 0, 0);
+	ctx.globalAlpha = 1;
+}

@@ -1,0 +1,199 @@
+// SPDX-License-Identifier: LGPL-3.0-or-later
+// Copyright (C) 2026 AWS ALRAMMAHI
+const { app, BrowserWindow, dialog, shell, Menu } = require("electron");
+const { fork } = require("child_process");
+const path = require("path");
+const http = require("http");
+
+// A fixed port keeps the page origin stable, so projects and imported media
+// stored in the app's browser storage survive between launches.
+const PORT = 38417;
+const HOST = "127.0.0.1";
+const URL_ROOT = `http://${HOST}:${PORT}`;
+const APP_NAME = "AOSO CUT";
+
+// Projects and media live in this folder; it keeps its original name so the
+// rename to AOSO CUT never hides existing work.
+app.setPath("userData", path.join(app.getPath("appData"), "opencut-desktop"));
+app.setName(APP_NAME);
+
+// GPU video decode/encode and rasterisation for faster preview and export.
+app.commandLine.appendSwitch("enable-gpu-rasterization");
+app.commandLine.appendSwitch("ignore-gpu-blocklist");
+app.commandLine.appendSwitch("enable-zero-copy");
+
+let serverProcess = null;
+let mainWindow = null;
+
+function serverDir() {
+  return app.isPackaged
+    ? path.join(process.resourcesPath, "server")
+    : path.join(__dirname, "server");
+}
+
+function startServer() {
+  const dir = serverDir();
+  const entry = path.join(dir, "apps", "web", "server.js");
+  serverProcess = fork(entry, [], {
+    cwd: path.join(dir, "apps", "web"),
+    stdio: "ignore",
+    env: {
+      ...process.env,
+      ELECTRON_RUN_AS_NODE: "1",
+      NODE_ENV: "production",
+      PORT: String(PORT),
+      HOSTNAME: HOST,
+      NEXT_TELEMETRY_DISABLED: "1",
+      // Values required by the app's env schema. Nothing here is a real
+      // service: the editor runs fully offline on this machine.
+      NEXT_PUBLIC_SITE_URL: URL_ROOT,
+      NEXT_PUBLIC_MARBLE_API_URL: "https://api.marblecms.com",
+      DATABASE_URL: "postgresql://opencut:opencut@localhost:5432/opencut",
+      BETTER_AUTH_SECRET: "opencut-desktop-local-secret-0123456789abcdef",
+      UPSTASH_REDIS_REST_URL: "http://localhost:8079",
+      UPSTASH_REDIS_REST_TOKEN: "local",
+      MARBLE_WORKSPACE_KEY: "local",
+      FREESOUND_CLIENT_ID: "local",
+      FREESOUND_API_KEY: "local",
+    },
+  });
+  serverProcess.on("exit", () => {
+    serverProcess = null;
+  });
+}
+
+function waitForServer({ timeoutMs }) {
+  const startedAt = Date.now();
+  return new Promise((resolve, reject) => {
+    const attempt = () => {
+      const req = http.get(`${URL_ROOT}/api/health`, (res) => {
+        res.resume();
+        resolve();
+      });
+      req.on("error", retry);
+      req.setTimeout(1500, () => {
+        req.destroy();
+        retry();
+      });
+    };
+    const retry = () => {
+      if (Date.now() - startedAt > timeoutMs) {
+        reject(new Error(`The ${APP_NAME} engine did not start in time.`));
+        return;
+      }
+      setTimeout(attempt, 400);
+    };
+    attempt();
+  });
+}
+
+function createWindow() {
+  mainWindow = new BrowserWindow({
+    width: 1500,
+    height: 900,
+    minWidth: 1000,
+    minHeight: 640,
+    show: false,
+    backgroundColor: "#0a0a0a",
+    title: APP_NAME,
+    icon: path.join(__dirname, "build", "icon.ico"),
+    autoHideMenuBar: true,
+    webPreferences: {
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      // Keep exporting at full speed when the window is minimised or behind others.
+      backgroundThrottling: false,
+    },
+  });
+  mainWindow.maximize();
+  mainWindow.once("ready-to-show", () => mainWindow.show());
+  mainWindow.loadURL(`${URL_ROOT}/projects`);
+
+  // The very first load after an install can come up blank while the engine
+  // warms up. If the page has no content a few seconds after loading, or the
+  // load failed, reload it (at most three times).
+  let reloads = 0;
+  const reloadIfBlank = () => {
+    if (!mainWindow || reloads >= 3) return;
+    mainWindow.webContents
+      .executeJavaScript("document.body ? document.body.innerText.trim().length : 0")
+      .then((length) => {
+        if (length === 0 && mainWindow) {
+          reloads++;
+          mainWindow.reload();
+        }
+      })
+      .catch(() => {});
+  };
+  // On Windows the first page after start sometimes paints blank even though
+  // it has content; one quick reload (what Ctrl+R does) always fixes it.
+  let firstLoad = true;
+  mainWindow.webContents.on("did-finish-load", () => {
+    if (firstLoad) {
+      firstLoad = false;
+      setTimeout(() => mainWindow && mainWindow.reload(), 800);
+      return;
+    }
+    setTimeout(reloadIfBlank, 4000);
+  });
+  mainWindow.webContents.on("did-fail-load", () => {
+    if (reloads < 3 && mainWindow) {
+      reloads++;
+      setTimeout(() => mainWindow && mainWindow.reload(), 1000);
+    }
+  });
+
+  // Links to other sites open in the normal system browser, not inside the app.
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (!url.startsWith(URL_ROOT)) {
+      shell.openExternal(url);
+      return { action: "deny" };
+    }
+    return { action: "allow" };
+  });
+  mainWindow.on("closed", () => {
+    mainWindow = null;
+  });
+}
+
+function stopServer() {
+  if (serverProcess) {
+    serverProcess.kill();
+    serverProcess = null;
+  }
+}
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on("second-instance", () => {
+    if (mainWindow) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.focus();
+    }
+  });
+
+  app.whenReady().then(async () => {
+    Menu.setApplicationMenu(null);
+    app.setAboutPanelOptions({
+      applicationName: APP_NAME,
+      copyright: "Copyright (C) 2026 AWS ALRAMMAHI. Licensed under LGPL-3.0-or-later.",
+    });
+    try {
+      startServer();
+      await waitForServer({ timeoutMs: 60000 });
+      createWindow();
+    } catch (error) {
+      dialog.showErrorBox(APP_NAME, String(error && error.message ? error.message : error));
+      stopServer();
+      app.quit();
+    }
+  });
+
+  app.on("window-all-closed", () => {
+    stopServer();
+    app.quit();
+  });
+  app.on("before-quit", stopServer);
+}

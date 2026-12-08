@@ -1,0 +1,50 @@
+import { ThemeProvider } from "next-themes";
+import Script from "next/script";
+import "./globals.css";
+import { Toaster } from "../components/ui/sonner";
+import { LanguageSync } from "@/i18n/language-sync";
+import { ChangelogNotification } from "@/changelog/components/changelog-notification";
+import { TooltipProvider } from "../components/ui/tooltip";
+import { baseMetaData } from "./metadata";
+import { webEnv } from "@/env/web";
+import { Inter } from "next/font/google";
+
+const siteFont = Inter({ subsets: ["latin"] });
+
+export const metadata = baseMetaData;
+
+
+export default function RootLayout({
+	children,
+}: Readonly<{
+	children: React.ReactNode;
+}>) {
+	return (
+		<html lang="en" suppressHydrationWarning>
+			<head>
+				{process.env.NODE_ENV === "development" && (
+					<>
+						<Script
+							src="//unpkg.com/react-scan/dist/auto.global.js"
+							crossOrigin="anonymous"
+							strategy="beforeInteractive"
+						/>
+					</>
+				)}
+			</head>
+			<body className={`${siteFont.className} font-sans antialiased`}>
+				<ThemeProvider
+					attribute="class"
+					defaultTheme="system"
+					disableTransitionOnChange={true}
+				>
+					<TooltipProvider>
+						<Toaster />
+						<LanguageSync />
+						{children}
+					</TooltipProvider>
+				</ThemeProvider>
+			</body>
+		</html>
+	);
+}

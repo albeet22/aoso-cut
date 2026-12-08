@@ -1,0 +1,352 @@
+import type { ClipMotion } from "@/motion/definitions";
+import type { SceneTracks, TimelineTrack } from "@/timeline";
+import type { MediaAsset } from "@/media/types";
+import { RootNode } from "./nodes/root-node";
+import { VideoNode } from "./nodes/video-node";
+import { ImageNode } from "./nodes/image-node";
+import { TextNode } from "./nodes/text-node";
+import { StickerNode } from "./nodes/sticker-node";
+import { GraphicNode } from "./nodes/graphic-node";
+import { ColorNode } from "./nodes/color-node";
+import { BlurBackgroundNode } from "./nodes/blur-background-node";
+import { EffectLayerNode } from "./nodes/effect-layer-node";
+import type { AnyBaseNode } from "./nodes/base-node";
+import type { TBackground, TCanvasSize } from "@/project/types";
+import { DEFAULT_BACKGROUND_BLUR_INTENSITY } from "@/background/blur";
+import {
+	buildTransformFromParams,
+	readBlendModeFromParams,
+	readOpacityFromParams,
+} from "@/rendering";
+import { buildTrackTransitions } from "@/transitions/runtime";
+import { buildCssFilter } from "@/filters/definitions";
+import { getPreviewProxy } from "@/media/proxy";
+import { fxLayerFromElement } from "@/fx/layers";
+
+const PREVIEW_MAX_IMAGE_SIZE = 2048;
+/**
+ * Preview decodes video at most this size; export always uses full size.
+ * 1280 keeps decoding and GPU uploads light while still sharp in the panel.
+ */
+const PREVIEW_MAX_VIDEO_SIZE = 1280;
+/** The blurred background is soft anyway, so it can decode much smaller. */
+const PREVIEW_MAX_BACKDROP_SIZE = 480;
+
+function getVisibleSortedElements({ track }: { track: TimelineTrack }) {
+	return track.elements
+		.filter((element) => !("hidden" in element && element.hidden))
+		.slice()
+		.sort((a, b) => {
+			if (a.startTime !== b.startTime) return a.startTime - b.startTime;
+			return a.id.localeCompare(b.id);
+		});
+}
+
+function previewMotion(
+	motion: ClipMotion | undefined,
+	isPreview: boolean | undefined,
+): ClipMotion | undefined {
+	return motion && isPreview ? { ...motion, previewHoldStart: true } : motion;
+}
+
+function buildTrackNodes({
+	tracks,
+	mediaMap,
+	canvasSize,
+	isPreview,
+}: {
+	tracks: TimelineTrack[];
+	mediaMap: Map<string, MediaAsset>;
+	canvasSize: TCanvasSize;
+	isPreview?: boolean;
+}): AnyBaseNode[] {
+	const nodes: AnyBaseNode[] = [];
+
+	// Effect clips (fx engine) apply to every clip on the tracks below them.
+	const layersByTrack = tracks.map((track) =>
+		getVisibleSortedElements({ track }).flatMap((element) => {
+			if (element.type !== "effect") return [];
+			const layer = fxLayerFromElement(element);
+			return layer ? [layer] : [];
+		}),
+	);
+
+	for (const [trackIndex, track] of tracks.entries()) {
+		const fxLayers = layersByTrack.slice(trackIndex + 1).flat();
+		const elements = getVisibleSortedElements({ track });
+		const transitionsById = buildTrackTransitions({ track });
+
+		for (const element of elements) {
+			const transitions = transitionsById.get(element.id);
+			if (element.type === "effect") {
+				nodes.push(
+					new EffectLayerNode({
+						effectType: element.effectType,
+						effectParams: element.params,
+						timeOffset: element.startTime,
+						duration: element.duration,
+					}),
+				);
+				continue;
+			}
+
+			if (element.type === "video" || element.type === "image") {
+				const mediaAsset = mediaMap.get(element.mediaId);
+				if (!mediaAsset?.file || !mediaAsset?.url) {
+					continue;
+				}
+
+				if (element.type === "video" && mediaAsset.type === "video") {
+					nodes.push(
+						new VideoNode({
+							...previewSource({ mediaAsset, isPreview }),
+							url: mediaAsset.url,
+							streamKey: element.id,
+							...(isPreview && { maxDecodeSize: PREVIEW_MAX_VIDEO_SIZE }),
+							duration: element.duration,
+							timeOffset: element.startTime,
+							trimStart: element.trimStart,
+							trimEnd: element.trimEnd,
+							retime: element.retime,
+							transform: buildTransformFromParams({ params: element.params }),
+							animations: element.animations,
+							opacity: readOpacityFromParams({ params: element.params }),
+							blendMode: readBlendModeFromParams({ params: element.params }),
+							effects: element.effects ?? [],
+							masks: element.masks ?? [],
+							transitions,
+						motion: previewMotion(element.motion, isPreview),
+						videoFx: element.videoFx,
+						fxLayers,
+							colorFilterCss: buildCssFilter(element.colorFilter),
+						}),
+					);
+				}
+				if (element.type === "image" && mediaAsset.type === "image") {
+					nodes.push(
+						new ImageNode({
+							url: mediaAsset.url,
+							duration: element.duration,
+							timeOffset: element.startTime,
+							trimStart: element.trimStart,
+							trimEnd: element.trimEnd,
+							transform: buildTransformFromParams({ params: element.params }),
+							animations: element.animations,
+							opacity: readOpacityFromParams({ params: element.params }),
+							blendMode: readBlendModeFromParams({ params: element.params }),
+							effects: element.effects ?? [],
+							masks: element.masks ?? [],
+							transitions,
+						motion: previewMotion(element.motion, isPreview),
+						videoFx: element.videoFx,
+						fxLayers,
+							colorFilterCss: buildCssFilter(element.colorFilter),
+							...(isPreview && {
+								maxSourceSize: PREVIEW_MAX_IMAGE_SIZE,
+							}),
+						}),
+					);
+				}
+			}
+
+			if (element.type === "text") {
+				nodes.push(
+					new TextNode({
+						...element,
+						motion: previewMotion(element.motion, isPreview),
+						transform: buildTransformFromParams({ params: element.params }),
+						opacity: readOpacityFromParams({ params: element.params }),
+						blendMode: readBlendModeFromParams({ params: element.params }),
+						canvasCenter: { x: canvasSize.width / 2, y: canvasSize.height / 2 },
+						canvasHeight: canvasSize.height,
+						textBaseline: "middle",
+						effects: element.effects ?? [],
+					}),
+				);
+			}
+
+			if (element.type === "sticker") {
+				nodes.push(
+					new StickerNode({
+						stickerId: element.stickerId,
+						intrinsicWidth: element.intrinsicWidth,
+						intrinsicHeight: element.intrinsicHeight,
+						duration: element.duration,
+						timeOffset: element.startTime,
+						trimStart: element.trimStart,
+						trimEnd: element.trimEnd,
+						transform: buildTransformFromParams({ params: element.params }),
+						animations: element.animations,
+						opacity: readOpacityFromParams({ params: element.params }),
+						blendMode: readBlendModeFromParams({ params: element.params }),
+						effects: element.effects ?? [],
+						transitions,
+						motion: previewMotion(element.motion, isPreview),
+						videoFx: element.videoFx,
+						fxLayers,
+					}),
+				);
+			}
+
+			if (element.type === "graphic") {
+				nodes.push(
+					new GraphicNode({
+						definitionId: element.definitionId,
+						params: element.params,
+						duration: element.duration,
+						timeOffset: element.startTime,
+						trimStart: element.trimStart,
+						trimEnd: element.trimEnd,
+						transform: buildTransformFromParams({ params: element.params }),
+						animations: element.animations,
+						opacity: readOpacityFromParams({ params: element.params }),
+						blendMode: readBlendModeFromParams({ params: element.params }),
+						effects: element.effects ?? [],
+						masks: element.masks ?? [],
+						transitions,
+						motion: previewMotion(element.motion, isPreview),
+						videoFx: element.videoFx,
+						fxLayers,
+					}),
+				);
+			}
+		}
+	}
+
+	return nodes;
+}
+
+/**
+ * The file a video node decodes: in the preview, the lightweight proxy once it
+ * is ready (see media/proxy.ts); otherwise, and always for export, the original.
+ */
+function previewSource({
+	mediaAsset,
+	isPreview,
+}: {
+	mediaAsset: MediaAsset;
+	isPreview?: boolean;
+}): { mediaId: string; file: File } {
+	if (isPreview && mediaAsset.type === "video") {
+		const proxy = getPreviewProxy({
+			mediaId: mediaAsset.id,
+			file: mediaAsset.file,
+			name: mediaAsset.name,
+		});
+		if (proxy) return { mediaId: `${mediaAsset.id}#proxy`, file: proxy };
+	}
+	return { mediaId: mediaAsset.id, file: mediaAsset.file };
+}
+
+function buildBlurBackgroundNodes({
+	track,
+	mediaMap,
+	blurIntensity,
+	isPreview,
+}: {
+	track: TimelineTrack | undefined;
+	mediaMap: Map<string, MediaAsset>;
+	blurIntensity: number;
+	isPreview?: boolean;
+}): AnyBaseNode[] {
+	if (!track) {
+		return [];
+	}
+
+	const nodes: AnyBaseNode[] = [];
+	const elements = getVisibleSortedElements({ track });
+
+	for (const element of elements) {
+		if (element.type !== "video" && element.type !== "image") {
+			continue;
+		}
+
+		const mediaAsset = mediaMap.get(element.mediaId);
+		if (
+			!mediaAsset?.file ||
+			!mediaAsset?.url ||
+			(mediaAsset.type !== "video" && mediaAsset.type !== "image")
+		) {
+			continue;
+		}
+
+		nodes.push(
+			new BlurBackgroundNode({
+				...(mediaAsset.type === "video"
+					? previewSource({ mediaAsset, isPreview })
+					: { mediaId: mediaAsset.id, file: mediaAsset.file }),
+				url: mediaAsset.url,
+				mediaType: mediaAsset.type,
+				duration: element.duration,
+				timeOffset: element.startTime,
+				trimStart: element.trimStart,
+				trimEnd: element.trimEnd,
+				retime: element.type === "video" ? element.retime : undefined,
+				blurIntensity,
+				streamKey: `backdrop:${element.id}`,
+				maxDecodeSize: isPreview ? PREVIEW_MAX_BACKDROP_SIZE : undefined,
+			}),
+		);
+	}
+
+	return nodes;
+}
+
+export type BuildSceneParams = {
+	canvasSize: TCanvasSize;
+	tracks: SceneTracks;
+	mediaAssets: MediaAsset[];
+	duration: number;
+	background: TBackground;
+	isPreview?: boolean;
+};
+
+export function buildScene({
+	canvasSize,
+	tracks,
+	mediaAssets,
+	duration,
+	background,
+	isPreview,
+}: BuildSceneParams) {
+	const rootNode = new RootNode({ duration });
+	const mediaMap = new Map(mediaAssets.map((m) => [m.id, m]));
+
+	const visibleTracks = [
+		...tracks.overlay.filter((track) => !("hidden" in track && track.hidden)),
+		...(!tracks.main.hidden ? [tracks.main] : []),
+	];
+	const orderedTracksBottomToTop = visibleTracks.slice().reverse();
+	const mainTrack = tracks.main.hidden ? undefined : tracks.main;
+
+	const allNodes = buildTrackNodes({
+		tracks: orderedTracksBottomToTop,
+		mediaMap,
+		canvasSize,
+		isPreview,
+	});
+
+	if (background.type === "blur") {
+		const blurNodes = buildBlurBackgroundNodes({
+			track: mainTrack,
+			mediaMap,
+			blurIntensity:
+				background.blurIntensity ?? DEFAULT_BACKGROUND_BLUR_INTENSITY,
+			isPreview,
+		});
+		for (const node of blurNodes) {
+			rootNode.add(node);
+		}
+	} else if (
+		background.type === "color" &&
+		background.color !== "transparent"
+	) {
+		rootNode.add(new ColorNode({ color: background.color }));
+	}
+
+	for (const node of allNodes) {
+		rootNode.add(node);
+	}
+
+	return rootNode;
+}

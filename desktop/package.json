@@ -1,0 +1,77 @@
+{
+  "name": "opencut-desktop",
+  "version": "1.0.0",
+  "description": "AOSO CUT video editor by AWS ALRAMMAHI (based on OpenCut)",
+  "main": "main.js",
+  "author": "AWS ALRAMMAHI",
+  "license": "LGPL-3.0-or-later",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis --x64"
+  },
+  "devDependencies": {
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "app.opencut.desktop",
+    "productName": "AOSO CUT",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "package.json",
+      "build/icon.ico",
+      "!server/**",
+      "!dist/**"
+    ],
+    "asar": true,
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "signExecutable": false,
+      "executableName": "AOSO CUT",
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "AOSO CUT",
+      "uninstallDisplayName": "AOSO CUT",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico"
+    },
+    "afterPack": "after-pack.js",
+    "copyright": "Copyright (C) 2026 AWS ALRAMMAHI",
+    "extraFiles": [
+      {
+        "from": "../LICENSE",
+        "to": "LICENSE.txt"
+      },
+      {
+        "from": "../COPYING.LESSER",
+        "to": "COPYING.LESSER.txt"
+      },
+      {
+        "from": "../COPYING",
+        "to": "COPYING.txt"
+      },
+      {
+        "from": "../NOTICE.md",
+        "to": "NOTICE.md"
+      }
+    ]
+  },
+  "trustedDependencies": [
+    "electron"
+  ]
+}

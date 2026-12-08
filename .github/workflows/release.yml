@@ -1,0 +1,86 @@
+# Builds the AOSO CUT Windows installer and publishes it as a GitHub Release.
+# Run it from Actions -> "Build AOSO CUT" -> Run workflow, or push a tag like v1.0.1.
+name: Build AOSO CUT
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version number (for example 1.0.1)"
+        required: true
+        default: "1.0.0"
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      CSC_IDENTITY_AUTO_DISCOVERY: "false"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version
+        id: v
+        shell: pwsh
+        run: |
+          $v = "${{ github.event.inputs.version }}"
+          if (-not $v) { $v = "${{ github.ref_name }}".TrimStart("v") }
+          "version=$v" >> $env:GITHUB_OUTPUT
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: bun install
+
+      - name: Build the editor
+        shell: pwsh
+        working-directory: apps/web
+        run: |
+          Copy-Item .env.example .env.local -Force
+          (Get-Content .env.local) | Where-Object { $_ -notmatch '^NODE_ENV=' } | Set-Content .env.local
+          bun run build
+
+      - name: Prepare the engine
+        shell: pwsh
+        run: |
+          $server = "desktop/server"
+          if (Test-Path $server) { Remove-Item $server -Recurse -Force }
+          Copy-Item apps/web/.next/standalone $server -Recurse
+          New-Item -ItemType Directory -Force "$server/apps/web/.next" | Out-Null
+          Copy-Item apps/web/.next/static "$server/apps/web/.next/static" -Recurse
+          Copy-Item apps/web/public "$server/apps/web/public" -Recurse
+          if (-not (Test-Path "$server/apps/web/server.js")) { throw "engine missing" }
+
+      - name: Package the installer
+        working-directory: desktop
+        shell: pwsh
+        run: |
+          npm install --no-audit --no-fund
+          npm version "${{ steps.v.outputs.version }}" --no-git-tag-version --allow-same-version
+          npx electron-builder --win nsis --x64 --publish never
+
+      - name: Publish the release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.v.outputs.version }}
+          name: AOSO CUT ${{ steps.v.outputs.version }}
+          body: |
+            Download **AOSO CUT Setup ${{ steps.v.outputs.version }}.exe** below and run it to install or update.
+            Your projects are kept.
+          files: desktop/dist/*.exe

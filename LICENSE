@@ -1,0 +1,23 @@
+AOSO CUT (based on OpenCut)
+Copyright (C) 2026 AWS ALRAMMAHI
+
+This program is free software: you can redistribute it and/or modify it
+under the terms of the GNU Lesser General Public License as published by
+the Free Software Foundation, either version 3 of the License, or (at your
+option) any later version.
+
+This program is distributed in the hope that it will be useful, but
+WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY
+or FITNESS FOR A PARTICULAR PURPOSE. See the GNU Lesser General Public
+License for more details.
+
+You should have received a copy of the GNU Lesser General Public License
+(COPYING.LESSER) and the GNU General Public License (COPYING) along with
+this program. If not, see <https://www.gnu.org/licenses/>.
+
+SPDX-License-Identifier: LGPL-3.0-or-later
+
+This edition is based on OpenCut, which is distributed under the MIT
+License. The original OpenCut copyright and permission notice, and the
+notices for bundled third-party material, are kept in NOTICE.md as those
+licenses require.
