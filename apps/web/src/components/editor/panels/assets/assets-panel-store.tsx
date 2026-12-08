@@ -13,11 +13,13 @@ import {
 	SlidersHorizontalIcon,
 	ColorsIcon,
 	Motion02Icon,
+	LayoutTemplate,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
 
 export const TAB_KEYS = [
 	"media",
+	"templates",
 	"sounds",
 	"text",
 	"stickers",
@@ -41,6 +43,10 @@ export const tabs = {
 	media: {
 		icon: createHugeiconsIcon({ icon: Folder03Icon }),
 		label: "Media",
+	},
+	templates: {
+		icon: createHugeiconsIcon({ icon: LayoutTemplate }),
+		label: "Templates",
 	},
 	sounds: {
 		icon: createHugeiconsIcon({ icon: HeadphonesIcon }),

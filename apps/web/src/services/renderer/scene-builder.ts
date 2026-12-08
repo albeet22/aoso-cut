@@ -120,6 +120,7 @@ function buildTrackNodes({
 						fxLayers,
 							colorFilterCss: buildCssFilter(element.colorFilter),
 							grade: element.grade,
+							stabilize: element.stabilize,
 						}),
 					);
 				}

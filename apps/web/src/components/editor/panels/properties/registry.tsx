@@ -23,6 +23,7 @@ import {
 	MagicWand05Icon,
 	DashboardSpeed02Icon,
 	PaintBoardIcon,
+	Target02Icon,
 } from "@hugeicons/core-free-icons";
 import { ElementParamsTab } from "./components/element-params-tab";
 import { ClipEffectsTab, StandaloneEffectTab } from "@/effects/components/effects-tab";
@@ -30,6 +31,7 @@ import { MasksTab } from "@/masks/components/masks-tab";
 import { SpeedTab } from "@/speed/components/speed-tab";
 import { ChromaKeyTab } from "@/chroma/components/chroma-key-tab";
 import { ColorGradeTab } from "@/grade/components/color-tab";
+import { FollowMotionSection, VideoMotionTab } from "@/tracking/components/motion-tab";
 import { VoiceEffectsSection } from "@/audio-effects/components/voice-effects-section";
 import { BeatsSection } from "@/audio-effects/components/beats-section";
 import { SmartAudioSection } from "@/audio-effects/components/smart-audio-section";
@@ -100,12 +102,15 @@ function buildTransformTab({
 		label: "Transform",
 		icon: <HugeiconsIcon icon={ArrowExpandIcon} size={16} />,
 		content: ({ trackId }) => (
-			<ElementParamsTab
-				element={element}
-				trackId={trackId}
-				paramKeys={TRANSFORM_PARAM_KEYS}
-				sectionKey="transform"
-			/>
+			<>
+				<ElementParamsTab
+					element={element}
+					trackId={trackId}
+					paramKeys={TRANSFORM_PARAM_KEYS}
+					sectionKey="transform"
+				/>
+				{element.type !== "video" && <FollowMotionSection element={element} trackId={trackId} />}
+			</>
 		),
 	};
 }
@@ -191,6 +196,15 @@ function buildColorTab({
 		label: "Color grading",
 		icon: <HugeiconsIcon icon={PaintBoardIcon} size={16} />,
 		content: ({ trackId }) => <ColorGradeTab element={element} trackId={trackId} />,
+	};
+}
+
+function buildMotionTab({ element }: { element: VideoElement }): PropertiesTabDef {
+	return {
+		id: "motion-tracking",
+		label: "Stabilize & track",
+		icon: <HugeiconsIcon icon={Target02Icon} size={16} />,
+		content: ({ trackId }) => <VideoMotionTab element={element} trackId={trackId} />,
 	};
 }
 
@@ -295,6 +309,7 @@ function getVideoConfig({
 			buildTransformTab({ element }),
 			...(showAudioTab ? [buildAudioTab({ element })] : []),
 			buildSpeedTab({ element }),
+			buildMotionTab({ element }),
 			buildBlendingTab({ element }),
 			buildColorTab({ element }),
 			buildChromaTab({ element }),

@@ -36,6 +36,12 @@ import {
 import { useEditor } from "@/editor/use-editor";
 import { DEFAULT_EXPORT_OPTIONS } from "@/export/defaults";
 import { exportSizeFor } from "@/services/renderer/scene-exporter";
+import {
+	canvasForPreset,
+	matchesAspect,
+	PLATFORM_PRESETS,
+	type PlatformPreset,
+} from "@/export/platform-presets";
 
 const RESOLUTION_OPTIONS = [
 	{ value: "project", label: "Project size" },
@@ -121,6 +127,20 @@ function ExportPopover({
 	const [shouldIncludeAudio, setShouldIncludeAudio] = useState<boolean>(
 		DEFAULT_EXPORT_OPTIONS.includeAudio ?? true,
 	);
+	const [platform, setPlatform] = useState<string | null>(null);
+	const platformPreset = PLATFORM_PRESETS.find((p) => p.id === platform) ?? null;
+
+	const applyPlatform = (preset: PlatformPreset) => {
+		if (platform === preset.id) {
+			setPlatform(null);
+			return;
+		}
+		setPlatform(preset.id);
+		setFormat(preset.format);
+		setQuality(preset.quality);
+		setResolution(preset.resolution);
+		setShouldIncludeAudio(true);
+	};
 
 	const handleExport = async () => {
 		if (!activeProject) return;
@@ -218,6 +238,56 @@ function ExportPopover({
 						{!isExporting && (
 							<>
 								<div className="flex flex-col">
+									<div className="flex flex-col gap-2 p-3 pb-1">
+										<span className="text-muted-foreground text-xs">Ready for</span>
+										<div className="grid grid-cols-2 gap-1.5">
+											{PLATFORM_PRESETS.map((preset) => (
+												<button
+													key={preset.id}
+													type="button"
+													title={preset.hint}
+													aria-pressed={platform === preset.id}
+													onClick={() => applyPlatform(preset)}
+													className={cn(
+														"rounded-md border px-1.5 py-1 text-left text-xs",
+														platform === preset.id
+															? "border-primary bg-primary/15 text-primary"
+															: "border-border hover:bg-accent",
+													)}
+												>
+													{preset.name}
+												</button>
+											))}
+										</div>
+										{platformPreset && (
+											<p className="text-muted-foreground text-xs" dir="ltr">
+												{platformPreset.hint}
+											</p>
+										)}
+										{platformPreset &&
+											activeProject &&
+											!matchesAspect(activeProject.settings.canvasSize, platformPreset) && (
+												<div className="flex flex-col gap-1.5 rounded-md border border-amber-500/40 bg-amber-500/10 p-2">
+													<span className="text-xs">
+														{`The project is not ${platformPreset.aspect.width}:${platformPreset.aspect.height}; the video keeps the project shape.`}
+													</span>
+													<Button
+														size="sm"
+														variant="outline"
+														onClick={() =>
+															void editor.project.updateSettings({
+																settings: {
+																	canvasSize: canvasForPreset(platformPreset),
+																	canvasSizeMode: "preset",
+																},
+															})
+														}
+													>
+														{`Switch project to ${platformPreset.aspect.width}:${platformPreset.aspect.height}`}
+													</Button>
+												</div>
+											)}
+									</div>
 									<Section
 										collapsible
 										defaultOpen={false}

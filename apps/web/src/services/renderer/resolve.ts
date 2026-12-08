@@ -27,6 +27,8 @@ import { resolveMotionFrame } from "@/motion/runtime";
 import { revealFrame } from "@/text/reveal";
 import { applyClipFx } from "@/fx/engine";
 import { applyGrade } from "@/grade/apply";
+import { sampleAt } from "@/tracking/core";
+import type { StabilizeData } from "@/tracking/types";
 import { combineFx } from "@/fx/layers";
 import type { CanvasRenderer } from "./canvas-renderer";
 import type { AnyBaseNode } from "./nodes/base-node";
@@ -289,15 +291,26 @@ async function resolveVideoNode({
 		return null;
 	}
 
-	const visualState = resolveVisualState({
+	const resolvedState = resolveVisualState({
 		params: node.params,
 		context,
 		sourceWidth: frame.canvas.width,
 		sourceHeight: frame.canvas.height,
 	});
-	if (!visualState) {
+	if (!resolvedState) {
 		return null;
 	}
+	const visualState = node.params.stabilize
+		? stabilizeTransform({
+				state: resolvedState,
+				data: node.params.stabilize,
+				sourceSeconds: sourceTimeTicks / TICKS_PER_SECOND,
+				sourceWidth: frame.canvas.width,
+				sourceHeight: frame.canvas.height,
+				canvasWidth: context.renderer.width,
+				canvasHeight: context.renderer.height,
+			})
+		: resolvedState;
 
 	return {
 		...visualState,
@@ -634,5 +647,43 @@ function resolveEffectLayerNode({
 
 	return {
 		passes,
+	};
+}
+
+/** Moves and slightly zooms a frame to cancel camera shake. */
+function stabilizeTransform<T extends { transform: ResolvedVisualNodeState["transform"] }>({
+	state,
+	data,
+	sourceSeconds,
+	sourceWidth,
+	sourceHeight,
+	canvasWidth,
+	canvasHeight,
+}: {
+	state: T;
+	data: StabilizeData;
+	sourceSeconds: number;
+	sourceWidth: number;
+	sourceHeight: number;
+	canvasWidth: number;
+	canvasHeight: number;
+}): T {
+	if (data.times.length === 0) return state;
+	const contain = Math.min(canvasWidth / sourceWidth, canvasHeight / sourceHeight);
+	const zoom = data.zoom || 1;
+	const scaleX = state.transform.scaleX * zoom;
+	const scaleY = state.transform.scaleY * zoom;
+	const width = sourceWidth * contain * scaleX;
+	const height = sourceHeight * contain * scaleY;
+	const dx = sampleAt(data.times, data.dx, sourceSeconds) * width;
+	const dy = sampleAt(data.times, data.dy, sourceSeconds) * height;
+	return {
+		...state,
+		transform: {
+			...state.transform,
+			scaleX,
+			scaleY,
+			position: { x: state.transform.position.x + dx, y: state.transform.position.y + dy },
+		},
 	};
 }

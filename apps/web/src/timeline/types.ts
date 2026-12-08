@@ -1,4 +1,6 @@
 import type { ClipGrade } from "@/grade/types";
+import type { CompoundInfo } from "@/compound/tracks";
+import type { StabilizeData, TrackingData } from "@/tracking/types";
 import type { TextReveal } from "@/text/reveal";
 import type { SpeedCurve } from "@/retime/curve";
 import type { VoiceEffect } from "@/audio-effects/voice-effects";
@@ -179,6 +181,12 @@ export interface VideoElement extends BaseTimelineElement {
 	};
 	isSourceAudioEnabled?: boolean;
 	hidden?: boolean;
+	/** Set on a compound clip: the clips it was made from. */
+	compound?: CompoundInfo;
+	/** Camera-shake correction from "Stabilize". */
+	stabilize?: StabilizeData;
+	/** Path of an object followed with "Track motion". */
+	tracking?: TrackingData;
 	retime?: RetimeConfig;
 	effects?: Effect[];
 	masks?: Mask[];

@@ -7,6 +7,7 @@ import type { NodeTransitionSide } from "@/transitions/runtime";
 import type { ClipMotion } from "@/motion/definitions";
 import type { ClipFx } from "@/fx/definitions";
 import type { ClipGrade } from "@/grade/types";
+import type { StabilizeData } from "@/tracking/types";
 import type { FxLayer } from "@/fx/layers";
 import type { TransitionFrame } from "@/transitions/definitions";
 
@@ -27,6 +28,8 @@ export interface VisualNodeParams {
 	colorFilterCss?: string;
 	/** Colour grade (wheels, curves, HSL, LUT). */
 	grade?: ClipGrade;
+	/** Camera-shake correction (video clips). */
+	stabilize?: StabilizeData;
 	/** In / Out / Loop clip animation. */
 	motion?: ClipMotion;
 	/** Clip video effects. */

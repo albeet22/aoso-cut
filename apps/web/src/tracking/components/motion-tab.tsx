@@ -1,0 +1,361 @@
+// SPDX-License-Identifier: LGPL-3.0-or-later
+// Copyright (C) 2026 AWS ALRAMMAHI
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { toast } from "sonner";
+import { useEditor } from "@/editor/use-editor";
+import type { EditorCore } from "@/core";
+import type { MediaAsset } from "@/media/types";
+import type { TimelineElement, VideoElement } from "@/timeline";
+import { Button } from "@/components/ui/button";
+import { Slider } from "@/components/ui/slider";
+import { Section, SectionContent, SectionHeader, SectionTitle } from "@/components/section";
+import { cn } from "@/utils/ui";
+import { getSourceTimeAtClipTime } from "@/retime";
+import { TICKS_PER_SECOND } from "@/wasm";
+import { AnalysisCancelled, analyzeStabilization, analyzeTracking } from "@/tracking/analyze";
+import { followAnimations, trackedPointsOnCanvas } from "@/tracking/follow";
+import type { StabilizeStrength } from "@/tracking/types";
+
+const STRENGTHS: Array<{ id: StabilizeStrength; label: string }> = [
+	{ id: "light", label: "Light" },
+	{ id: "medium", label: "Medium" },
+	{ id: "strong", label: "Strong" },
+];
+
+function num(value: unknown, fallback: number): number {
+	return typeof value === "number" && Number.isFinite(value) ? value : fallback;
+}
+
+function assetOf(editor: EditorCore, element: VideoElement): MediaAsset | null {
+	return editor.media.getAssets().find((a) => a.id === element.mediaId) ?? null;
+}
+
+/** Source second under the playhead (or the clip's first frame). */
+function sourceSecondsAtPlayhead(editor: EditorCore, element: VideoElement): number {
+	const now = editor.playback.getCurrentTime();
+	const clipTime = Math.min(Math.max(0, now - element.startTime), Math.max(0, element.duration - 1));
+	return (element.trimStart + getSourceTimeAtClipTime({ clipTime, retime: element.retime })) / TICKS_PER_SECOND;
+}
+
+/** Runs a long analysis with a progress toast that has a Cancel button. */
+async function withProgress<T>(label: string, run: (p: (v: number) => void, cancelled: () => boolean) => Promise<T>) {
+	let cancelled = false;
+	const id = toast.loading(`${label} 0%`, {
+		action: { label: "Cancel", onClick: () => (cancelled = true) },
+		duration: Number.POSITIVE_INFINITY,
+	});
+	let last = 0;
+	try {
+		const result = await run(
+			(v) => {
+				const now = performance.now();
+				if (now - last < 250) return;
+				last = now;
+				toast.loading(`${label} ${Math.round(v * 100)}%`, {
+					id,
+					action: { label: "Cancel", onClick: () => (cancelled = true) },
+					duration: Number.POSITIVE_INFINITY,
+				});
+			},
+			() => cancelled,
+		);
+		toast.dismiss(id);
+		return result;
+	} catch (error) {
+		toast.dismiss(id);
+		if (error instanceof AnalysisCancelled) return null;
+		throw error;
+	}
+}
+
+/** Stabilisation and object tracking for a video clip. */
+export function VideoMotionTab({ element, trackId }: { element: VideoElement; trackId: string }) {
+	const editor = useEditor();
+	const [strength, setStrength] = useState<StabilizeStrength>(element.stabilize?.strength ?? "medium");
+	const [box, setBox] = useState(element.tracking?.box ?? 0.12);
+	const [busy, setBusy] = useState(false);
+	const [picking, setPicking] = useState(false);
+
+	const patch = (changes: Partial<VideoElement>) =>
+		editor.timeline.updateElements({ updates: [{ trackId, elementId: element.id, patch: changes }] });
+
+	const stabilize = async () => {
+		const asset = assetOf(editor, element);
+		if (!asset) return;
+		setBusy(true);
+		try {
+			const data = await withProgress("Analysing camera shake…", (onProgress, isCancelled) =>
+				analyzeStabilization({ element, asset, strength, onProgress, isCancelled }),
+			);
+			if (data) {
+				patch({ stabilize: data });
+				toast.success("Video stabilized", { description: `Zoomed in ${Math.round((data.zoom - 1) * 100)}% to hide the edges.` });
+			}
+		} catch (error) {
+			toast.error("Couldn't stabilize", { description: error instanceof Error ? error.message : undefined });
+		} finally {
+			setBusy(false);
+		}
+	};
+
+	const track = async (point: { x: number; y: number }) => {
+		const asset = assetOf(editor, element);
+		if (!asset) return;
+		setBusy(true);
+		try {
+			const data = await withProgress("Tracking…", (onProgress, isCancelled) =>
+				analyzeTracking({
+					element,
+					asset,
+					startSeconds: sourceSecondsAtPlayhead(editor, element),
+					x: point.x,
+					y: point.y,
+					box,
+					onProgress,
+					isCancelled,
+				}),
+			);
+			if (data) {
+				patch({ tracking: data });
+				toast.success("Object tracked", {
+					description: "Now select a text or sticker and press “Follow” in its Transform tab.",
+				});
+			}
+		} catch (error) {
+			toast.error("Couldn't track", { description: error instanceof Error ? error.message : undefined });
+		} finally {
+			setBusy(false);
+		}
+	};
+
+	const stab = element.stabilize;
+	const tracked = element.tracking;
+
+	return (
+		<>
+			<Section collapsible sectionKey={`${element.id}:stabilize`}>
+				<SectionHeader>
+					<SectionTitle>Stabilize</SectionTitle>
+				</SectionHeader>
+				<SectionContent>
+					<div className="flex flex-col gap-3">
+						<p className="text-muted-foreground text-xs">Smooths shaky handheld video. The picture zooms in a little.</p>
+						<div className="grid grid-cols-3 gap-1.5">
+							{STRENGTHS.map((s) => (
+								<button
+									key={s.id}
+									type="button"
+									aria-pressed={strength === s.id}
+									onClick={() => setStrength(s.id)}
+									className={cn(
+										"rounded-md border px-1 py-1 text-xs",
+										strength === s.id ? "border-primary bg-primary/15 text-primary" : "border-border hover:bg-accent",
+									)}
+								>
+									{s.label}
+								</button>
+							))}
+						</div>
+						<Button size="sm" disabled={busy} onClick={() => void stabilize()}>
+							{stab ? "Stabilize again" : "Stabilize"}
+						</Button>
+						{stab && (
+							<Button size="sm" variant="outline" disabled={busy} onClick={() => patch({ stabilize: undefined })}>
+								Remove stabilization
+							</Button>
+						)}
+					</div>
+				</SectionContent>
+			</Section>
+
+			<Section collapsible sectionKey={`${element.id}:tracking`}>
+				<SectionHeader>
+					<SectionTitle>Track motion</SectionTitle>
+				</SectionHeader>
+				<SectionContent>
+					<div className="flex flex-col gap-3">
+						<p className="text-muted-foreground text-xs">
+							Move the playhead to a frame where the object is visible, then click it on the preview. A text or sticker
+							can then follow it.
+						</p>
+						<div className="flex flex-col gap-1.5">
+							<div className="flex items-center justify-between text-xs">
+								<span className="text-muted-foreground">Box size</span>
+								<span dir="ltr">{`${Math.round(box * 100)}%`}</span>
+							</div>
+							<Slider
+								value={[Math.round(box * 100)]}
+								min={4}
+								max={30}
+								step={1}
+								aria-label="Box size"
+								onValueChange={([v]) => setBox(v / 100)}
+							/>
+						</div>
+						<Button size="sm" disabled={busy} onClick={() => setPicking(true)}>
+							{tracked ? "Track again" : "Pick the object on the preview"}
+						</Button>
+						{tracked && (
+							<>
+								<p className="text-xs" dir="ltr">
+									{`${(tracked.times[tracked.times.length - 1] - tracked.times[0]).toFixed(1)}s tracked`}
+								</p>
+								<Button size="sm" variant="outline" disabled={busy} onClick={() => patch({ tracking: undefined })}>
+									Remove tracking
+								</Button>
+							</>
+						)}
+					</div>
+				</SectionContent>
+			</Section>
+			{picking && (
+				<PreviewPicker
+					editor={editor}
+					element={element}
+					box={box}
+					onPick={(point) => {
+						setPicking(false);
+						if (point) void track(point);
+					}}
+				/>
+			)}
+		</>
+	);
+}
+
+/** A crosshair over the preview; a click returns the point in the clip's own frame (0..1). */
+function PreviewPicker({
+	editor,
+	element,
+	box,
+	onPick,
+}: {
+	editor: EditorCore;
+	element: VideoElement;
+	box: number;
+	onPick: (point: { x: number; y: number } | null) => void;
+}) {
+	const [rect, setRect] = useState<DOMRect | null>(null);
+	const [mouse, setMouse] = useState<{ x: number; y: number } | null>(null);
+	const onPickRef = useRef(onPick);
+	onPickRef.current = onPick;
+
+	useEffect(() => {
+		const target = document.querySelector("[data-preview-canvas]");
+		if (!target) {
+			toast.error("The preview isn't visible");
+			onPickRef.current(null);
+			return;
+		}
+		setRect(target.getBoundingClientRect());
+		const onKey = (event: KeyboardEvent) => {
+			if (event.key === "Escape") onPickRef.current(null);
+		};
+		window.addEventListener("keydown", onKey);
+		return () => window.removeEventListener("keydown", onKey);
+	}, []);
+
+	if (!rect) return null;
+	const canvas = editor.project.getActive().settings.canvasSize;
+	const asset = assetOf(editor, element);
+	const source = { width: asset?.width || canvas.width, height: asset?.height || canvas.height };
+	const contain = Math.min(canvas.width / source.width, canvas.height / source.height);
+	const scaleX = num(element.params["transform.scaleX"], 1);
+	const scaleY = num(element.params["transform.scaleY"], scaleX);
+	const shownWidth = source.width * contain * scaleX;
+	const shownHeight = source.height * contain * scaleY;
+	const pxPerCanvas = rect.width / canvas.width;
+	const boxPx = box * shownWidth * pxPerCanvas;
+
+	return createPortal(
+		<div
+			className="fixed z-[300] cursor-crosshair"
+			style={{ left: rect.left, top: rect.top, width: rect.width, height: rect.height }}
+			onMouseMove={(event) => setMouse({ x: event.clientX - rect.left, y: event.clientY - rect.top })}
+			onMouseLeave={() => setMouse(null)}
+			onContextMenu={(event) => {
+				event.preventDefault();
+				onPick(null);
+			}}
+			onClick={(event) => {
+				const cx = ((event.clientX - rect.left) / rect.width - 0.5) * canvas.width;
+				const cy = ((event.clientY - rect.top) / rect.height - 0.5) * canvas.height;
+				const x = (cx - num(element.params["transform.positionX"], 0)) / shownWidth + 0.5;
+				const y = (cy - num(element.params["transform.positionY"], 0)) / shownHeight + 0.5;
+				if (x < 0 || y < 0 || x > 1 || y > 1) {
+					toast.info("Click on the video itself");
+					return;
+				}
+				onPick({ x, y });
+			}}
+		>
+			<div className="absolute inset-0 bg-black/20" />
+			<div className="pointer-events-none absolute top-2 left-1/2 -translate-x-1/2 rounded-md bg-black/75 px-2 py-1 text-xs text-white">
+				Click the object to track · Esc to cancel
+			</div>
+			{mouse && (
+				<div
+					className="pointer-events-none absolute border-2 border-yellow-300"
+					style={{ left: mouse.x - boxPx / 2, top: mouse.y - boxPx / 2, width: boxPx, height: boxPx }}
+				/>
+			)}
+		</div>,
+		document.body,
+	);
+}
+
+/** For texts, stickers and pictures: follow an object tracked in a video. */
+export function FollowMotionSection({ element, trackId }: { element: TimelineElement; trackId: string }) {
+	const editor = useEditor();
+	const tracks = useEditor((e) => e.scenes.getActiveScene().tracks);
+	const videos: VideoElement[] = [];
+	for (const track of [tracks.main, ...tracks.overlay]) {
+		for (const candidate of track.elements as TimelineElement[]) {
+			if (candidate.type !== "video" || candidate.id === element.id || !candidate.tracking) continue;
+			const overlaps =
+				candidate.startTime < element.startTime + element.duration &&
+				candidate.startTime + candidate.duration > element.startTime;
+			if (overlaps) videos.push(candidate);
+		}
+	}
+	if (videos.length === 0) return null;
+
+	const follow = (video: VideoElement) => {
+		if (!video.tracking) return;
+		const asset = assetOf(editor, video);
+		const canvas = editor.project.getActive().settings.canvasSize;
+		const points = trackedPointsOnCanvas({
+			video,
+			tracking: video.tracking,
+			source: { width: asset?.width || canvas.width, height: asset?.height || canvas.height },
+			canvas,
+		});
+		const animations = followAnimations({ target: element, points });
+		if (!animations) {
+			toast.info("This clip and the tracked part don't overlap in time");
+			return;
+		}
+		editor.timeline.updateElements({ updates: [{ trackId, elementId: element.id, patch: { animations } }] });
+		toast.success("Following the tracked object");
+	};
+
+	return (
+		<Section collapsible sectionKey={`${element.id}:follow`}>
+			<SectionHeader>
+				<SectionTitle>Follow motion</SectionTitle>
+			</SectionHeader>
+			<SectionContent>
+				<div className="flex flex-col gap-2">
+					{videos.map((video) => (
+						<Button key={video.id} size="sm" variant="outline" onClick={() => follow(video)}>
+							<span className="truncate">{`Follow ${video.name}`}</span>
+						</Button>
+					))}
+				</div>
+			</SectionContent>
+		</Section>
+	);
+}

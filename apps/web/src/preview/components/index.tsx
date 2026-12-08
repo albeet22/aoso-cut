@@ -350,6 +350,7 @@ function PreviewCanvas({
 							>
 							<div
 								ref={canvasMountRef}
+								data-preview-canvas
 								className="absolute block border"
 								style={{
 									left: viewport.sceneLeft,

@@ -43,6 +43,8 @@ import {
 	Layers01Icon,
 	Chart03Icon,
 	Unlink02Icon,
+	GroupItemsIcon,
+	UngroupItemsIcon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { OcRippleIcon } from "@/components/icons";
@@ -51,6 +53,7 @@ import { PopoverTrigger } from "@/components/ui/popover";
 import { useGraphEditorController } from "./graph-editor/use-controller";
 import { freezeFrame } from "@/speed/actions";
 import { VoiceoverButton } from "@/audio-effects/components/voiceover-button";
+import { createCompound, isCompound, splitCompound } from "@/compound/actions";
 
 export function TimelineToolbar({
 	zoomLevel,
@@ -199,6 +202,28 @@ function ToolbarLeftSection() {
 						});
 					}}
 				/>
+
+				{selectedElement && isCompound(selectedElement.element) ? (
+					<ToolbarButton
+						icon={<HugeiconsIcon icon={UngroupItemsIcon} />}
+						tooltip="Split compound clip"
+						onClick={({ event }) => {
+							event.stopPropagation();
+							const element = selectedElement.element;
+							if (isCompound(element)) splitCompound(editor, element);
+						}}
+					/>
+				) : (
+					<ToolbarButton
+						icon={<HugeiconsIcon icon={GroupItemsIcon} />}
+						tooltip="Combine into one clip"
+						disabled={selectedElements.length < 2}
+						onClick={({ event }) => {
+							event.stopPropagation();
+							void createCompound(editor);
+						}}
+					/>
+				)}
 
 				<ToolbarButton
 					icon={<HugeiconsIcon icon={Delete02Icon} />}
@@ -361,6 +386,7 @@ function ToolbarButton({
 		<Button
 			variant={isActive ? "secondary" : "text"}
 			size="icon"
+			aria-label={tooltip}
 			disabled={disabled}
 			onClick={onClick ? (event) => onClick({ event }) : undefined}
 			className={cn(
