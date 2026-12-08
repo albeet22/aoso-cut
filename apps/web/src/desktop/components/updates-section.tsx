@@ -37,7 +37,9 @@ export function UpdatesSection() {
 		const next = await desktop.updates.check();
 		setResult(next);
 		setBusy(null);
-		if (!next.ok) toast.error("Couldn't check for updates", { description: next.error });
+		if (!next.ok && next.error !== "needs-token") {
+			toast.error("Couldn't check for updates", { description: next.error });
+		}
 	};
 
 	const saveToken = async () => {
@@ -76,11 +78,11 @@ export function UpdatesSection() {
 							{`AOSO CUT ${version}`}
 						</p>
 					)}
-					{!hasToken ? (
+					{!hasToken && result && !result.ok && result.error === "needs-token" ? (
 						<>
 							<p className="text-muted-foreground text-xs">
-								Updates come from your private GitHub repository. Create a token with read-only access to
-								it (Contents: Read) and paste it here once.
+								The update repository is private. Create a token with read-only access to it (Contents:
+								Read) and paste it here once.
 							</p>
 							<a href={TOKEN_URL} target="_blank" rel="noreferrer" className="text-primary text-xs underline">
 								Create a token on GitHub
@@ -115,17 +117,19 @@ export function UpdatesSection() {
 									{busy === "check" ? "Checking…" : "Check for updates"}
 								</Button>
 							)}
-							<button
-								type="button"
-								className="text-muted-foreground self-start text-xs underline"
-								onClick={async () => {
-									await desktop.updates.setToken("");
-									setHasToken(false);
-									setResult(null);
-								}}
-							>
-								Remove token
-							</button>
+							{hasToken && (
+								<button
+									type="button"
+									className="text-muted-foreground self-start text-xs underline"
+									onClick={async () => {
+										await desktop.updates.setToken("");
+										setHasToken(false);
+										setResult(null);
+									}}
+								>
+									Remove token
+								</button>
+							)}
 						</>
 					)}
 				</div>
@@ -147,8 +151,6 @@ export function UpdateNotifier() {
 			// Ignore: check anyway.
 		}
 		const timer = setTimeout(async () => {
-			const status = await desktop.updates.status();
-			if (!status.hasToken) return;
 			const result = await desktop.updates.check();
 			if (result.ok && result.available) {
 				toast.info(`AOSO CUT ${result.latest} is available`, {

@@ -83,11 +83,15 @@ function request(url, { token, accept, onData } = {}) {
 }
 
 async function latestRelease() {
+  // A public repository needs no token; a saved token is used if there is one.
   const token = readToken();
-  if (!token) return { ok: false, error: "no-token" };
   const res = await request(`${API}/repos/${REPO}/releases/latest`, { token });
   if (res.status === 401) return { ok: false, error: "The token was refused. Create a new one." };
-  if (res.status === 404) return { ok: false, error: "No release found, or the token can't read this repository." };
+  if (res.status === 404) {
+    return token
+      ? { ok: false, error: "No release found, or the token can't read this repository." }
+      : { ok: false, error: "needs-token" };
+  }
   if (res.status !== 200) return { ok: false, error: `GitHub answered ${res.status}` };
   const release = JSON.parse(res.body.toString("utf8"));
   const latest = String(release.tag_name || "").replace(/^v/, "");

@@ -68,12 +68,24 @@ jobs:
           npm version "${{ steps.v.outputs.version }}" --no-git-tag-version --allow-same-version
           npx electron-builder --win nsis --x64 --publish never
 
+      - name: Name the installer
+        shell: pwsh
+        run: |
+          # A fixed name keeps one download link working for every version:
+          # https://github.com/<owner>/<repo>/releases/latest/download/AOSO-CUT-Setup.exe
+          New-Item -ItemType Directory -Force desktop/dist/upload | Out-Null
+          $exe = Get-ChildItem desktop/dist -Filter "*Setup*.exe" | Select-Object -First 1
+          Copy-Item $exe.FullName desktop/dist/upload/AOSO-CUT-Setup.exe
+
       - name: Publish the release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.v.outputs.version }}
           name: AOSO CUT ${{ steps.v.outputs.version }}
           body: |
-            Download **AOSO CUT Setup ${{ steps.v.outputs.version }}.exe** below and run it to install or update.
-            Your projects are kept.
-          files: desktop/dist/*.exe
+            **Download:** AOSO-CUT-Setup.exe below. Run it to install or update; your projects are kept.
+
+            تنزيل: ملف AOSO-CUT-Setup.exe في الأسفل. شغّله للتثبيت أو التحديث، ومشاريعك تبقى كما هي.
+
+            Windows may show "Windows protected your PC" because the installer is not signed: click **More info → Run anyway**.
+          files: desktop/dist/upload/AOSO-CUT-Setup.exe

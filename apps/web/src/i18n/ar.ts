@@ -778,7 +778,7 @@ export const AR: Record<string, string> = {
 	"Free up space": "تحرير المساحة",
 	// Updates
 	Updates: "التحديثات",
-	"Updates come from your private GitHub repository. Create a token with read-only access to it (Contents: Read) and paste it here once.": "التحديثات تأتي من مستودعك الخاص على GitHub. أنشئ رمز وصول للقراءة فقط (Contents: Read) والصقه هنا مرة واحدة.",
+	"The update repository is private. Create a token with read-only access to it (Contents: Read) and paste it here once.": "مستودع التحديثات خاص. أنشئ رمز وصول للقراءة فقط (Contents: Read) والصقه هنا مرة واحدة.",
 	"Create a token on GitHub": "إنشاء رمز على GitHub",
 	"Save token": "حفظ الرمز",
 	"Token saved securely": "تم حفظ الرمز بأمان",

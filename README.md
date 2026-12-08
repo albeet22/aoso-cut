@@ -2,13 +2,21 @@
 
 محرر فيديو لسطح المكتب على Windows، بواجهة عربية، ولا يحتوي على أي ميزات ذكاء اصطناعي. يعمل كله على جهازك.
 
-A private Windows desktop video editor with an Arabic interface. No AI features; everything runs on your device.
+A free Windows desktop video editor with an Arabic interface. No AI features; everything runs on your device.
 
 © 2026 AWS ALRAMMAHI. Licensed under LGPL-3.0-or-later. Based on [OpenCut](https://github.com/OpenCut-app/OpenCut-classic) (MIT); see `NOTICE.md` and `README.OpenCut.md`.
 
 ## التنزيل / Download
 
-من صفحة **Releases** في هذا المستودع نزّل الملف `AOSO CUT Setup x.y.z.exe` وشغّله. التثبيت يحدّث النسخة القديمة ويحافظ على مشاريعك.
+### ⬇️ [تنزيل AOSO CUT لـ Windows](https://github.com/albeet22/aoso-cut/releases/latest/download/AOSO-CUT-Setup.exe)
+
+الرابط يعطي دائمًا أحدث إصدار. شغّل الملف وسيُثبَّت التطبيق ويفتح مباشرة. التطبيق يحدّث نفسه بعد ذلك من الإعدادات ← التحديثات.
+
+إذا ظهرت رسالة "Windows protected your PC" فهذا لأن الملف غير موقّع رقميًا: اضغط **More info** ثم **Run anyway**.
+
+Always the latest version. If Windows SmartScreen warns, choose **More info → Run anyway** (the installer is not code-signed).
+
+Requirements: Windows 10/11, 64-bit.
 
 ## بناء نسخة جديدة / Build a new installer
 
