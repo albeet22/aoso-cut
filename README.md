@@ -14,7 +14,7 @@ A private Windows desktop video editor with an Arabic interface. No AI features;
 
 **Actions → Build AOSO CUT → Run workflow**، اكتب رقم الإصدار (مثل `1.0.1`). بعد حوالي 20 دقيقة يظهر المثبّت في **Releases**.
 
-You can also push a tag such as `v1.0.1`.
+Pushing to the `release` branch also builds, using the version in `desktop/package.json`.
 
 ## الميزات / Features
 

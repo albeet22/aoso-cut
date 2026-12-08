@@ -1,5 +1,6 @@
 # Builds the AOSO CUT Windows installer and publishes it as a GitHub Release.
-# Run it from Actions -> "Build AOSO CUT" -> Run workflow, or push a tag like v1.0.1.
+# Run it from Actions -> "Build AOSO CUT" -> Run workflow, or push to the "release"
+# branch (the version then comes from desktop/package.json).
 name: Build AOSO CUT
 
 on:
@@ -10,7 +11,7 @@ on:
         required: true
         default: "1.0.0"
   push:
-    tags: ["v*"]
+    branches: [release]
 
 permissions:
   contents: write
@@ -34,7 +35,7 @@ jobs:
         shell: pwsh
         run: |
           $v = "${{ github.event.inputs.version }}"
-          if (-not $v) { $v = "${{ github.ref_name }}".TrimStart("v") }
+          if (-not $v) { $v = (Get-Content desktop/package.json -Raw | ConvertFrom-Json).version }
           "version=$v" >> $env:GITHUB_OUTPUT
 
       - uses: oven-sh/setup-bun@v2
