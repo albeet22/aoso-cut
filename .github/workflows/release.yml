@@ -40,7 +40,7 @@ jobs:
 
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: latest
+          bun-version: 1.4.4
 
       - uses: actions/setup-node@v4
         with:
@@ -58,15 +58,13 @@ jobs:
           bun run build
 
       - name: Prepare the engine
-        shell: pwsh
+        shell: cmd
         run: |
-          $server = "desktop/server"
-          if (Test-Path $server) { Remove-Item $server -Recurse -Force }
-          Copy-Item apps/web/.next/standalone $server -Recurse
-          New-Item -ItemType Directory -Force "$server/apps/web/.next" | Out-Null
-          Copy-Item apps/web/.next/static "$server/apps/web/.next/static" -Recurse
-          Copy-Item apps/web/public "$server/apps/web/public" -Recurse
-          if (-not (Test-Path "$server/apps/web/server.js")) { throw "engine missing" }
+          if exist desktop\server rmdir /s /q desktop\server
+          xcopy /E /I /Y /Q apps\web\.next\standalone desktop\server >nul || exit /b 1
+          xcopy /E /I /Y /Q apps\web\.next\static desktop\server\apps\web\.next\static >nul || exit /b 1
+          xcopy /E /I /Y /Q apps\web\public desktop\server\apps\web\public >nul || exit /b 1
+          if not exist desktop\server\apps\web\server.js exit /b 1
 
       - name: Package the installer
         working-directory: desktop
