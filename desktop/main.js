@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 // Copyright (C) 2026 AWS ALRAMMAHI
-const { app, BrowserWindow, dialog, shell, Menu } = require("electron");
+const { app, BrowserWindow, dialog, shell, Menu, screen } = require("electron");
 const { fork } = require("child_process");
+const fs = require("fs");
 const path = require("path");
 const http = require("http");
 const { registerUpdater } = require("./updater");
@@ -94,10 +95,73 @@ function waitForServer({ timeoutMs }) {
   });
 }
 
+// Where the window was and which page was open, so the app comes back the
+// same way: the window always, the page only right after an update.
+function windowStateFile() {
+  return path.join(app.getPath("userData"), "window-state.json");
+}
+function resumeFile() {
+  return path.join(app.getPath("userData"), "resume-after-update.json");
+}
+
+function readJson(file) {
+  try {
+    return JSON.parse(fs.readFileSync(file, "utf8"));
+  } catch {
+    return null;
+  }
+}
+
+function writeJson(file, value) {
+  try {
+    fs.writeFileSync(file, JSON.stringify(value));
+  } catch {
+    // Not important enough to stop anything.
+  }
+}
+
+function savedBounds() {
+  const state = readJson(windowStateFile());
+  if (!state || !state.bounds) return null;
+  const { x, y, width, height } = state.bounds;
+  if (![x, y, width, height].every(Number.isFinite) || width < 400 || height < 300) return null;
+  // Only if the spot is still on a connected screen.
+  const area = screen.getDisplayMatching({ x, y, width, height }).workArea;
+  const overlapX = Math.min(x + width, area.x + area.width) - Math.max(x, area.x);
+  const overlapY = Math.min(y + height, area.y + area.height) - Math.max(y, area.y);
+  if (overlapX < 100 || overlapY < 100) return null;
+  return { bounds: { x, y, width, height }, maximized: Boolean(state.maximized), fullScreen: Boolean(state.fullScreen) };
+}
+
+function saveWindowState() {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  writeJson(windowStateFile(), {
+    bounds: mainWindow.getNormalBounds(),
+    maximized: mainWindow.isMaximized(),
+    fullScreen: mainWindow.isFullScreen(),
+  });
+}
+
+/** The page to open after an update, once, if the update was recent. */
+function takeResumeUrl() {
+  const resume = readJson(resumeFile());
+  try {
+    fs.rmSync(resumeFile(), { force: true });
+  } catch {
+    // Ignore.
+  }
+  if (!resume || typeof resume.url !== "string") return null;
+  if (!(Date.now() - Number(resume.at) < 30 * 60 * 1000)) return null;
+  if (!resume.url.startsWith(`${URL_ROOT}/`)) return null;
+  return resume.url;
+}
+
 function createWindow() {
+  const saved = savedBounds();
   mainWindow = new BrowserWindow({
     width: 1500,
     height: 900,
+    ...(saved ? saved.bounds : {}),
     minWidth: 1000,
     minHeight: 640,
     show: false,
@@ -114,9 +178,11 @@ function createWindow() {
       backgroundThrottling: false,
     },
   });
-  mainWindow.maximize();
+  if (!saved || saved.maximized) mainWindow.maximize();
+  if (saved && saved.fullScreen) mainWindow.setFullScreen(true);
   mainWindow.once("ready-to-show", () => mainWindow.show());
-  mainWindow.loadURL(`${URL_ROOT}/projects`);
+  mainWindow.loadURL(takeResumeUrl() || `${URL_ROOT}/projects`);
+  mainWindow.on("close", saveWindowState);
 
   // The very first load after an install can come up blank while the engine
   // warms up. If the page has no content a few seconds after loading, or the
@@ -184,7 +250,18 @@ if (!app.requestSingleInstanceLock()) {
 
   app.whenReady().then(async () => {
     Menu.setApplicationMenu(null);
-    registerUpdater({ allowedOrigin: URL_ROOT });
+    registerUpdater({
+      allowedOrigin: URL_ROOT,
+      childPids: () => (serverProcess && serverProcess.pid ? [serverProcess.pid] : []),
+      // The page has already saved the project. Remember the window and the
+      // open page, then close without the "unsaved changes" check.
+      beforeExit: ({ url }) => {
+        saveWindowState();
+        if (url && url.startsWith(`${URL_ROOT}/`)) writeJson(resumeFile(), { url, at: Date.now() });
+        if (mainWindow && !mainWindow.isDestroyed()) mainWindow.destroy();
+        stopServer();
+      },
+    });
     registerCapture({ allowedOrigin: URL_ROOT });
     registerShare({ allowedOrigin: URL_ROOT });
     app.setAboutPanelOptions({

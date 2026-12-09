@@ -11,7 +11,10 @@ export interface DesktopBridge {
 		status: () => Promise<{ ok: boolean; version?: string; hasToken?: boolean; error?: string }>;
 		setToken: (token: string) => Promise<{ ok: boolean; error?: string }>;
 		check: () => Promise<UpdateResult>;
-		install: () => Promise<{ ok: boolean; version?: string; error?: string }>;
+		/** Downloads the new version; `ready` means it waits for restart(). */
+		install: () => Promise<{ ok: boolean; version?: string; ready?: boolean; error?: string }>;
+		/** Closes the app, installs in the same folder and opens it again (absent in older builds). */
+		restart?: (options: { url: string }) => Promise<{ ok: boolean; version?: string; error?: string }>;
 		onProgress: (listener: (value: number) => void) => () => void;
 	};
 	/** Saving exports to a chosen file (absent in older app builds). */

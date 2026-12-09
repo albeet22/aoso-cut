@@ -77,6 +77,13 @@ jobs:
           $exe = Get-ChildItem desktop/dist -Filter "*Setup*.exe" | Select-Object -First 1
           Copy-Item $exe.FullName desktop/dist/upload/AOSO-CUT-Setup.exe
 
+      - name: Test the in-app update
+        shell: powershell
+        run: |
+          node desktop/extract-helper.js "$env:RUNNER_TEMP/aoso-helper.ps1"
+          & desktop/test-update.ps1 -Setup "$PWD/desktop/dist/upload/AOSO-CUT-Setup.exe" -Helper "$env:RUNNER_TEMP/aoso-helper.ps1"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
       - name: Publish the release
         uses: softprops/action-gh-release@v2
         with:

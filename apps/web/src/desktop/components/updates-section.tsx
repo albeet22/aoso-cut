@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Section, SectionContent, SectionHeader, SectionTitle } from "@/components/section";
 import { getDesktop, type UpdateResult } from "@/desktop/bridge";
+import { EditorCore } from "@/core";
 
 const TOKEN_URL = "https://github.com/settings/personal-access-tokens/new";
 
@@ -61,6 +62,25 @@ export function UpdatesSection() {
 		if (!done.ok) {
 			setBusy(null);
 			toast.error("Update failed", { description: done.error });
+			return;
+		}
+		if (done.ready && desktop.updates.restart) {
+			// Save the open project fully before the app closes for the update.
+			try {
+				await saveOpenProject();
+			} catch (error) {
+				setBusy(null);
+				toast.error("Couldn't save the project, so the update waits", {
+					description: error instanceof Error ? error.message : String(error),
+				});
+				return;
+			}
+			toast.success("Installing the update… AOSO CUT will reopen here by itself.");
+			const restarted = await desktop.updates.restart({ url: window.location.href });
+			if (!restarted.ok) {
+				setBusy(null);
+				toast.error("Update failed", { description: restarted.error });
+			}
 			return;
 		}
 		toast.success("Installing the update… AOSO CUT will reopen by itself.");
@@ -136,6 +156,20 @@ export function UpdatesSection() {
 			</SectionContent>
 		</Section>
 	);
+}
+
+/** Saves the open project and waits until nothing is left to save. */
+async function saveOpenProject(): Promise<void> {
+	const editor = EditorCore.getInstance();
+	if (!editor.project.getActiveOrNull()) return;
+	await editor.save.flush();
+	const deadline = Date.now() + 20_000;
+	while (editor.save.getIsDirty()) {
+		if (Date.now() > deadline) throw new Error("Saving took too long");
+		await new Promise((resolve) => setTimeout(resolve, 100));
+		if (!editor.save.getIsDirty()) break;
+		await editor.save.flush();
+	}
 }
 
 /** Once per launch: a quiet check, and a toast when a new version exists. */

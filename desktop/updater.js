@@ -107,8 +107,36 @@ async function latestRelease() {
 }
 
 let installing = false;
+/** The downloaded installer, waiting for the page to save and restart. */
+let ready = null;
 
-async function downloadAndInstall(sender) {
+// Runs after the app has fully closed: waits for every AOSO CUT process to
+// end, installs silently into the same folder, and opens the app again. If
+// the installer fails or the app does not come back, it starts the app that
+// is there, so the app never just disappears.
+const HELPER = String.raw`param([string]$Installer, [string]$InstallDir, [string]$AppExe, [string]$WaitPids, [string]$LogFile)
+$ErrorActionPreference = 'SilentlyContinue'
+function Log($m) { Add-Content -LiteralPath $LogFile -Value ((Get-Date).ToString('s') + ' ' + $m) }
+function AppProcesses { Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith($InstallDir, [System.StringComparison]::OrdinalIgnoreCase) } }
+Log "update helper started"
+foreach ($p in ($WaitPids -split ',')) { if ($p) { Wait-Process -Id ([int]$p) -Timeout 60 } }
+$deadline = (Get-Date).AddSeconds(30)
+while ((Get-Date) -lt $deadline -and (AppProcesses)) { Start-Sleep -Milliseconds 500 }
+AppProcesses | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
+Start-Sleep -Milliseconds 500
+$code = -1
+try {
+  $proc = Start-Process -FilePath $Installer -ArgumentList ('/S --updated --force-run /D=' + $InstallDir) -PassThru
+  $proc.WaitForExit()
+  $code = $proc.ExitCode
+} catch { Log ("installer did not start: " + $_) }
+Log ("installer finished: " + $code)
+for ($i = 0; $i -lt 20; $i++) { if (AppProcesses) { break }; Start-Sleep -Milliseconds 500 }
+if (-not (AppProcesses) -and (Test-Path -LiteralPath $AppExe)) { Start-Process -FilePath $AppExe; Log "app started by the helper" }
+Remove-Item -LiteralPath $Installer -Force
+`;
+
+async function download(sender) {
   if (installing) return { ok: false, error: "An update is already being installed" };
   if (process.platform !== "win32" || !app.isPackaged) {
     return { ok: false, error: "Updates install only in the Windows app" };
@@ -116,6 +144,9 @@ async function downloadAndInstall(sender) {
   const info = await latestRelease();
   if (!info.ok) return info;
   if (!info.available || !info.asset) return { ok: false, error: "You already have the latest version" };
+  if (ready && ready.version === info.latest && fs.existsSync(ready.target)) {
+    return { ok: true, version: info.latest, ready: true };
+  }
   installing = true;
   const token = readToken();
   const target = path.join(os.tmpdir(), `AOSO-CUT-Setup-${info.latest}.exe`);
@@ -140,19 +171,89 @@ async function downloadAndInstall(sender) {
     if (res.status !== 200) throw new Error(`Download failed (${res.status})`);
     if (fs.statSync(target).size !== info.asset.size) throw new Error("The download is incomplete");
   } catch (error) {
-    installing = false;
     out.destroy();
     fs.rmSync(target, { force: true });
     return { ok: false, error: String((error && error.message) || error) };
+  } finally {
+    installing = false;
   }
   if (!sender.isDestroyed()) sender.send("aoso:update:progress", 1);
-  // Silent install, then the installer starts the new version.
-  spawn(target, ["/S", "--updated", "--force-run"], { detached: true, stdio: "ignore" }).unref();
-  setTimeout(() => app.quit(), 800);
-  return { ok: true, version: info.latest };
+  ready = { target, version: info.latest };
+  return { ok: true, version: info.latest, ready: true };
 }
 
-function registerUpdater({ allowedOrigin }) {
+/**
+ * Starts the helper that installs the downloaded version once this app has
+ * closed. Resolves false if the helper could not be started.
+ */
+function startHelper({ pids }) {
+  const installDir = path.dirname(process.execPath);
+  const stamp = Date.now();
+  const script = path.join(os.tmpdir(), `aoso-cut-update-${stamp}.ps1`);
+  const log = path.join(app.getPath("userData"), "update.log");
+  fs.writeFileSync(script, "\ufeff" + HELPER, "utf8");
+  const shellPath = path.join(
+    process.env.SystemRoot || "C:\\Windows",
+    "System32",
+    "WindowsPowerShell",
+    "v1.0",
+    "powershell.exe",
+  );
+  return new Promise((resolve) => {
+    let child;
+    try {
+      child = spawn(
+        shellPath,
+        [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-WindowStyle",
+          "Hidden",
+          "-File",
+          script,
+          "-Installer",
+          ready.target,
+          "-InstallDir",
+          installDir,
+          "-AppExe",
+          process.execPath,
+          "-WaitPids",
+          pids.join(","),
+          "-LogFile",
+          log,
+        ],
+        { detached: true, stdio: "ignore", windowsHide: true },
+      );
+    } catch {
+      resolve(false);
+      return;
+    }
+    child.once("error", () => resolve(false));
+    child.once("spawn", () => {
+      child.unref();
+      resolve(true);
+    });
+  });
+}
+
+async function restartIntoUpdate(hooks) {
+  if (!ready || !fs.existsSync(ready.target)) {
+    return { ok: false, error: "Download the update first" };
+  }
+  const pids = [process.pid, ...(hooks.childPids ? hooks.childPids() : [])];
+  const started = await startHelper({ pids });
+  if (!started) {
+    // No PowerShell: let the installer close the app itself.
+    spawn(ready.target, ["/S", "--updated", "--force-run"], { detached: true, stdio: "ignore" }).unref();
+  }
+  hooks.beforeExit();
+  setTimeout(() => app.exit(0), 150);
+  return { ok: true, version: ready.version };
+}
+
+function registerUpdater({ allowedOrigin, childPids, beforeExit }) {
   const allowed = (event) => {
     const url = (event.senderFrame && event.senderFrame.url) || "";
     return url.startsWith(allowedOrigin);
@@ -168,7 +269,16 @@ function registerUpdater({ allowedOrigin }) {
   ipcMain.handle("aoso:update:status", guard(() => ({ ok: true, version: app.getVersion(), hasToken: Boolean(readToken()) })));
   ipcMain.handle("aoso:update:set-token", guard((_e, token) => saveToken(token)));
   ipcMain.handle("aoso:update:check", guard(() => latestRelease()));
-  ipcMain.handle("aoso:update:install", guard((event) => downloadAndInstall(event.sender)));
+  ipcMain.handle("aoso:update:install", guard((event) => download(event.sender)));
+  ipcMain.handle(
+    "aoso:update:restart",
+    guard((event, options) =>
+      restartIntoUpdate({
+        childPids,
+        beforeExit: () => beforeExit({ url: options && typeof options.url === "string" ? options.url : null }),
+      }),
+    ),
+  );
 }
 
 module.exports = { registerUpdater, compareVersions };

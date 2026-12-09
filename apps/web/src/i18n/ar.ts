@@ -2333,6 +2333,10 @@ export const AR: Record<string, string> = {
 	"Light copies of these videos are being prepared for editing. Export still uses the originals.": "تُجهَّز نسخ خفيفة من هذه الفيديوهات للتعديل. التصدير يستخدم الأصلية دائماً.",
 	"This computer is not on a network": "هذا الجهاز غير متصل بشبكة",
 	"Not a file chosen for export": "ليس ملفاً اختير للتصدير",
+	// Updates: save then restart in place
+	"Couldn't save the project, so the update waits": "تعذّر حفظ المشروع، لذلك أُجّل التحديث",
+	"Installing the update… AOSO CUT will reopen here by itself.": "جارٍ تثبيت التحديث… سيعود AOSO CUT إلى هنا تلقائياً.",
+	"Saving took too long": "استغرق الحفظ وقتاً طويلاً",
 };
 
 /** Dynamic text: patterns with numbers or names. */

@@ -9,6 +9,8 @@ contextBridge.exposeInMainWorld("aosoDesktop", {
     setToken: (token) => ipcRenderer.invoke("aoso:update:set-token", String(token || "")),
     check: () => ipcRenderer.invoke("aoso:update:check"),
     install: () => ipcRenderer.invoke("aoso:update:install"),
+    restart: (options) =>
+      ipcRenderer.invoke("aoso:update:restart", { url: String((options && options.url) || "") }),
     onProgress: (listener) => {
       const handler = (_event, value) => listener(Number(value) || 0);
       ipcRenderer.on("aoso:update:progress", handler);
