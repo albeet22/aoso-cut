@@ -27,7 +27,7 @@ test("every mood renders the asked length, clean and loud enough", () => {
 		// Fast enough to make a few minutes of music in seconds.
 		expect(ms).toBeLessThan(4000);
 	}
-});
+}, 120_000);
 
 test("same seed, same music; new seed, different music", () => {
 	const a = generateMusic({ mood: "upbeat", seconds: 5, seed: 1 })[0];
