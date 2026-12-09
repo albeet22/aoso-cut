@@ -402,6 +402,27 @@ const textElementParams: ElementParamDefinition[] = [
 		dependencies: [{ param: "glow.enabled", equals: true }],
 	},
 	{
+		key: "curve.amount",
+		label: "Curve",
+		type: "number",
+		default: 0,
+		min: -100,
+		max: 100,
+		step: 1,
+		keyframable: false,
+	},
+	{
+		key: "curve.style",
+		label: "Curve Style",
+		type: "select",
+		default: "arc",
+		keyframable: false,
+		options: [
+			{ value: "arc", label: "Arc" },
+			{ value: "wave", label: "Wave" },
+		],
+	},
+	{
 		key: "extrude.depth",
 		label: "3D Depth",
 		type: "number",

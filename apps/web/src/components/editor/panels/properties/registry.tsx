@@ -35,6 +35,7 @@ import { ClipStyleSection } from "@/clip-style/components/clip-style-section";
 import { FollowMotionSection, VideoMotionTab } from "@/tracking/components/motion-tab";
 import { VoiceEffectsSection } from "@/audio-effects/components/voice-effects-section";
 import { BeatsSection } from "@/audio-effects/components/beats-section";
+import { ClipToolsSection, SilenceSection } from "@/smart-cut/components/smart-cut-sections";
 import { SmartAudioSection } from "@/audio-effects/components/smart-audio-section";
 import { GraphicTab } from "@/graphics/components/graphic-tab";
 import { OcShapesIcon } from "@/components/icons";
@@ -66,6 +67,8 @@ const TEXT_PARAM_KEYS = [
 	"glow.enabled",
 	"glow.color",
 	"glow.size",
+	"curve.amount",
+	"curve.style",
 	"extrude.depth",
 	"extrude.color",
 	"background.enabled",
@@ -161,6 +164,7 @@ function buildAudioTab({
 				<VoiceEffectsSection element={element} trackId={trackId} />
 				<SmartAudioSection element={element} trackId={trackId} />
 				<BeatsSection element={element} trackId={trackId} />
+				<SilenceSection element={element} trackId={trackId} />
 			</>
 		),
 	};
@@ -175,7 +179,12 @@ function buildSpeedTab({
 		id: "speed",
 		label: "Speed",
 		icon: <HugeiconsIcon icon={DashboardSpeed02Icon} size={16} />,
-		content: ({ trackId }) => <SpeedTab element={element} trackId={trackId} />,
+		content: ({ trackId }) => (
+			<>
+				<SpeedTab element={element} trackId={trackId} />
+				{element.type === "video" && <ClipToolsSection element={element} trackId={trackId} />}
+			</>
+		),
 	};
 }
 

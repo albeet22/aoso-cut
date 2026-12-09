@@ -201,7 +201,10 @@ export function applyClipFx({
 		.map((item) => {
 			const animated = getFxDefinition(item.type)?.animated;
 			const t = animated ? Math.round((item.time ?? time) * 60) : 0;
-			const key = item.color ? `:${item.color}:${item.soft ?? 0}:${item.spill ?? 0}` : "";
+			const r = item.region;
+			const key =
+				(item.color ? `:${item.color}:${item.soft ?? 0}:${item.spill ?? 0}` : "") +
+				(r ? `:${r.x.toFixed(4)},${r.y.toFixed(4)},${r.w.toFixed(3)},${r.h.toFixed(3)},${r.oval ? 1 : 0}` : "");
 			return `${item.type}:${item.amount.toFixed(3)}:${t}${key}`;
 		})
 		.join(",");
@@ -258,6 +261,10 @@ export function applyClipFx({
 		gl.uniform3f(gl.getUniformLocation(program, "u_color"), r, g, b);
 		gl.uniform1f(gl.getUniformLocation(program, "u_soft"), clamp01(item.soft ?? 0.2));
 		gl.uniform1f(gl.getUniformLocation(program, "u_spill"), clamp01(item.spill ?? 0.5));
+		const region = item.region ?? { x: 0.5, y: 0.5, w: 2, h: 2 };
+		// Texture coordinates start at the bottom-left; regions are measured from the top.
+		gl.uniform4f(gl.getUniformLocation(program, "u_region"), region.x, 1 - region.y, region.w, region.h);
+		gl.uniform1f(gl.getUniformLocation(program, "u_oval"), region.oval ? 1 : 0);
 		gl.clearColor(0, 0, 0, 0);
 		gl.clear(gl.COLOR_BUFFER_BIT);
 		gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);

@@ -1,3 +1,4 @@
+import { placeFollowingRegions } from "@/tracking/privacy";
 import { mediaTimeToSeconds, roundMediaTime, TICKS_PER_SECOND } from "@/wasm";
 import { getElementLocalTime } from "@/animation";
 import { resolveEffectParamsAtTime } from "@/animation/effect-param-channel";
@@ -367,7 +368,11 @@ async function resolveVideoNode({
 			}),
 			width: frame.canvas.width,
 			height: frame.canvas.height,
-			fx: combineFx({ clipFx: node.params.videoFx, layers: node.params.fxLayers, time: context.time }),
+			fx: combineFx({
+				clipFx: placeFollowingRegions(node.params.videoFx, node.params.tracking, sourceSeconds),
+				layers: node.params.fxLayers,
+				time: context.time,
+			}),
 			time: visualState.localTime / TICKS_PER_SECOND,
 			frameKey: frame.timestamp,
 		}),

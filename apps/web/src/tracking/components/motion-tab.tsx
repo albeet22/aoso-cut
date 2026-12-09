@@ -19,6 +19,9 @@ import { AnalysisCancelled, analyzeStabilization, analyzeTracking } from "@/trac
 import { followAnimations, trackedPointsOnCanvas } from "@/tracking/follow";
 import { analyzeReframe, reframeElement } from "@/tracking/reframe-action";
 import type { StabilizeStrength } from "@/tracking/types";
+import { isPrivacyFx, type PrivacyType } from "@/tracking/privacy";
+import type { ClipFx } from "@/fx/definitions";
+import { generateUUID } from "@/utils/id";
 
 const STRENGTHS: Array<{ id: StabilizeStrength; label: string }> = [
 	{ id: "light", label: "Light" },
@@ -30,7 +33,7 @@ function num(value: unknown, fallback: number): number {
 	return typeof value === "number" && Number.isFinite(value) ? value : fallback;
 }
 
-function assetOf(editor: EditorCore, element: VideoElement): MediaAsset | null {
+export function assetOf(editor: EditorCore, element: VideoElement): MediaAsset | null {
 	return editor.media.getAssets().find((a) => a.id === element.mediaId) ?? null;
 }
 
@@ -42,7 +45,7 @@ function sourceSecondsAtPlayhead(editor: EditorCore, element: VideoElement): num
 }
 
 /** Runs a long analysis with a progress toast that has a Cancel button. */
-async function withProgress<T>(label: string, run: (p: (v: number) => void, cancelled: () => boolean) => Promise<T>) {
+export async function withProgress<T>(label: string, run: (p: (v: number) => void, cancelled: () => boolean) => Promise<T>) {
 	let cancelled = false;
 	const id = toast.loading(`${label} 0%`, {
 		action: { label: "Cancel", onClick: () => (cancelled = true) },
@@ -78,7 +81,13 @@ export function VideoMotionTab({ element, trackId }: { element: VideoElement; tr
 	const [strength, setStrength] = useState<StabilizeStrength>(element.stabilize?.strength ?? "medium");
 	const [box, setBox] = useState(element.tracking?.box ?? 0.12);
 	const [busy, setBusy] = useState(false);
-	const [picking, setPicking] = useState(false);
+	const [picking, setPicking] = useState<"track" | "privacy" | false>(false);
+	const [privacy, setPrivacy] = useState<{ type: PrivacyType; oval: boolean; size: number; amount: number }>({
+		type: "privacy-blur",
+		oval: true,
+		size: 0.18,
+		amount: 0.7,
+	});
 
 	const patch = (changes: Partial<VideoElement>) =>
 		editor.timeline.updateElements({ updates: [{ trackId, elementId: element.id, patch: changes }] });
@@ -171,6 +180,38 @@ export function VideoMotionTab({ element, trackId }: { element: VideoElement; tr
 
 	const stab = element.stabilize;
 	const tracked = element.tracking;
+	const areas = (element.videoFx ?? []).filter(isPrivacyFx);
+
+	const addArea = (point: { x: number; y: number }, follow: boolean) => {
+		const area: ClipFx = {
+			id: generateUUID(),
+			type: privacy.type,
+			amount: privacy.amount,
+			enabled: true,
+			region: { x: point.x, y: point.y, w: privacy.size, h: privacy.size * 1.15, oval: privacy.oval, follow },
+		};
+		patch({ videoFx: [...(element.videoFx ?? []), area] });
+		toast.success(follow ? "The blur follows the tracked object" : "Area blurred");
+	};
+
+	/** New settings apply to every area of this clip, so they all match. */
+	const changePrivacy = (next: Partial<typeof privacy>) => {
+		const merged = { ...privacy, ...next };
+		setPrivacy(merged);
+		if (areas.length === 0) return;
+		patch({
+			videoFx: (element.videoFx ?? []).map((fx) =>
+				isPrivacyFx(fx) && fx.region
+					? {
+							...fx,
+							type: merged.type,
+							amount: merged.amount,
+							region: { ...fx.region, w: merged.size, h: merged.size * 1.15, oval: merged.oval },
+						}
+					: fx,
+			),
+		});
+	};
 
 	return (
 		<>
@@ -263,7 +304,7 @@ export function VideoMotionTab({ element, trackId }: { element: VideoElement; tr
 								onValueChange={([v]) => setBox(v / 100)}
 							/>
 						</div>
-						<Button size="sm" disabled={busy} onClick={() => setPicking(true)}>
+						<Button size="sm" disabled={busy} onClick={() => setPicking("track")}>
 							{tracked ? "Track again" : "Pick the object on the preview"}
 						</Button>
 						{tracked && (
@@ -279,14 +320,127 @@ export function VideoMotionTab({ element, trackId }: { element: VideoElement; tr
 					</div>
 				</SectionContent>
 			</Section>
+			<Section collapsible sectionKey={`${element.id}:privacy`}>
+				<SectionHeader>
+					<SectionTitle>Hide faces & plates</SectionTitle>
+				</SectionHeader>
+				<SectionContent>
+					<div className="flex flex-col gap-3">
+						<p className="text-muted-foreground text-xs">
+							Blurs part of the picture. After “Track motion” the blur moves with the object.
+						</p>
+						<div className="grid grid-cols-2 gap-1.5">
+							{(
+								[
+									{ id: "privacy-blur", label: "Blur" },
+									{ id: "privacy-pixelate", label: "Mosaic" },
+								] as const
+							).map((option) => (
+								<button
+									key={option.id}
+									type="button"
+									aria-pressed={privacy.type === option.id}
+									onClick={() => changePrivacy({ type: option.id })}
+									className={cn(
+										"rounded-md border px-1 py-1 text-xs",
+										privacy.type === option.id ? "border-primary bg-primary/15 text-primary" : "border-border hover:bg-accent",
+									)}
+								>
+									{option.label}
+								</button>
+							))}
+							{[
+								{ oval: true, label: "Oval" },
+								{ oval: false, label: "Box" },
+							].map((option) => (
+								<button
+									key={option.label}
+									type="button"
+									aria-pressed={privacy.oval === option.oval}
+									onClick={() => changePrivacy({ oval: option.oval })}
+									className={cn(
+										"rounded-md border px-1 py-1 text-xs",
+										privacy.oval === option.oval ? "border-primary bg-primary/15 text-primary" : "border-border hover:bg-accent",
+									)}
+								>
+									{option.label}
+								</button>
+							))}
+						</div>
+						<div className="flex flex-col gap-1.5">
+							<div className="flex items-center justify-between text-xs">
+								<span className="text-muted-foreground">Area size</span>
+								<span dir="ltr">{`${Math.round(privacy.size * 100)}%`}</span>
+							</div>
+							<Slider
+								value={[Math.round(privacy.size * 100)]}
+								min={4}
+								max={70}
+								step={1}
+								aria-label="Area size"
+								onValueChange={([v]) => changePrivacy({ size: v / 100 })}
+							/>
+						</div>
+						<div className="flex flex-col gap-1.5">
+							<div className="flex items-center justify-between text-xs">
+								<span className="text-muted-foreground">Strength</span>
+								<span dir="ltr">{`${Math.round(privacy.amount * 100)}%`}</span>
+							</div>
+							<Slider
+								value={[Math.round(privacy.amount * 100)]}
+								min={10}
+								max={100}
+								step={5}
+								aria-label="Strength"
+								onValueChange={([v]) => changePrivacy({ amount: v / 100 })}
+							/>
+						</div>
+						{tracked && (
+							<Button
+								size="sm"
+								disabled={busy}
+								onClick={() => addArea({ x: tracked.x[0], y: tracked.y[0] }, true)}
+							>
+								Blur the tracked object
+							</Button>
+						)}
+						<Button size="sm" variant="outline" disabled={busy} onClick={() => setPicking("privacy")}>
+							Pick an area to blur
+						</Button>
+						{areas.length > 0 && (
+							<div className="flex flex-col gap-1">
+								{areas.map((area, index) => (
+									<div key={area.id} className="flex items-center justify-between rounded-md border px-2 py-1 text-xs">
+										<span>{`${index + 1}. ${area.region?.follow ? "Follows the object" : "Fixed area"}`}</span>
+										<button
+											type="button"
+											className="text-muted-foreground hover:text-foreground"
+											aria-label="Remove area"
+											onClick={() =>
+												patch({ videoFx: (element.videoFx ?? []).filter((fx) => fx.id !== area.id) })
+											}
+										>
+											✕
+										</button>
+									</div>
+								))}
+							</div>
+						)}
+					</div>
+				</SectionContent>
+			</Section>
 			{picking && (
 				<PreviewPicker
 					editor={editor}
 					element={element}
-					box={box}
+					box={picking === "privacy" ? privacy.size : box}
+					label={picking === "privacy" ? "Click the face or plate to blur · Esc to cancel" : undefined}
 					onPick={(point) => {
+						const mode = picking;
 						setPicking(false);
-						if (point) void track(point);
+						if (!point) return;
+						if (mode === "privacy") addArea(point, false);
+						else void track(point);
 					}}
 				/>
 			)}
@@ -299,11 +453,13 @@ function PreviewPicker({
 	editor,
 	element,
 	box,
+	label,
 	onPick,
 }: {
 	editor: EditorCore;
 	element: VideoElement;
 	box: number;
+	label?: string;
 	onPick: (point: { x: number; y: number } | null) => void;
 }) {
 	const [rect, setRect] = useState<DOMRect | null>(null);
@@ -362,7 +518,7 @@ function PreviewPicker({
 		>
 			<div className="absolute inset-0 bg-black/20" />
 			<div className="pointer-events-none absolute top-2 left-1/2 -translate-x-1/2 rounded-md bg-black/75 px-2 py-1 text-xs text-white">
-				Click the object to track · Esc to cancel
+				{label ?? "Click the object to track · Esc to cancel"}
 			</div>
 			{mouse && (
 				<div

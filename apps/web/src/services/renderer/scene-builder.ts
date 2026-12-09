@@ -121,6 +121,7 @@ function buildTrackNodes({
 							colorFilterCss: buildCssFilter(element.colorFilter),
 							grade: element.grade,
 							stabilize: element.stabilize,
+							tracking: element.tracking,
 							clipStyle: element.clipStyle,
 						}),
 					);

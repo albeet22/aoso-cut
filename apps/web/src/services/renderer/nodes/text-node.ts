@@ -3,6 +3,7 @@ import type { TextElement } from "@/timeline";
 import type { EffectPass } from "@/effects/types";
 import type { BlendMode, Transform } from "@/rendering";
 import { drawMeasuredTextLayout } from "@/text/primitives";
+import { drawCurved, readTextCurve } from "@/text/curve";
 import type { MeasuredTextElement } from "@/text/measure-element";
 import type { RevealFrame } from "@/text/reveal";
 
@@ -51,19 +52,35 @@ export function renderTextToContext({
 		ctx.rotate((resolved.transform.rotate * Math.PI) / 180);
 	}
 
-	drawMeasuredTextLayout({
-		ctx,
-		layout: resolved.measuredText,
-		textColor: resolved.textColor,
-		background: resolved.measuredText.resolvedBackground,
-		backgroundColor: resolved.backgroundColor,
-		textBaseline: baseline,
-		reveal: resolved.reveal,
-		...readTextOutlineAndShadow({
-			params: node.params.params,
-			fontSize: resolved.measuredText.scaledFontSize,
-		}),
-	});
+	const paint = (target: typeof ctx | OffscreenCanvasRenderingContext2D) =>
+		drawMeasuredTextLayout({
+			ctx: target,
+			layout: resolved.measuredText,
+			textColor: resolved.textColor,
+			background: resolved.measuredText.resolvedBackground,
+			backgroundColor: resolved.backgroundColor,
+			textBaseline: baseline,
+			reveal: resolved.reveal,
+			...readTextOutlineAndShadow({
+				params: node.params.params,
+				fontSize: resolved.measuredText.scaledFontSize,
+			}),
+		});
+	const curve = readTextCurve(node.params.params);
+	if (curve) {
+		const layout = resolved.measuredText;
+		const width = layout.block.maxWidth;
+		const left = layout.textAlign === "left" ? 0 : layout.textAlign === "right" ? -width : -width / 2;
+		drawCurved({
+			ctx,
+			curve,
+			box: { left, top: -layout.block.height / 2, width, height: layout.block.height },
+			pad: layout.scaledFontSize * 0.9,
+			draw: paint,
+		});
+	} else {
+		paint(ctx);
+	}
 
 	ctx.restore();
 }

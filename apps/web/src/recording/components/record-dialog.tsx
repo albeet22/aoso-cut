@@ -21,6 +21,7 @@ import { useEditor } from "@/editor/use-editor";
 import { addRecordingToTimeline } from "@/recording/apply";
 import { ScreenRecording } from "@/recording/recorder";
 import { cn } from "@/utils/ui";
+import { loadPrompter, PrompterSetup, PrompterView, type PrompterSettings, savePrompter } from "./teleprompter";
 
 type Stage = "setup" | "countdown" | "recording" | "saving";
 
@@ -86,6 +87,12 @@ function RecordDialog({ onClose }: { onClose: () => void }) {
 	const [systemAudio, setSystemAudio] = useState(false);
 	const [autoZoom, setAutoZoom] = useState(true);
 	const [stage, setStage] = useState<Stage>("setup");
+	const [prompter, setPrompterState] = useState<PrompterSettings>(() => loadPrompter());
+	const setPrompter = (value: PrompterSettings) => {
+		setPrompterState(value);
+		savePrompter(value);
+	};
+	const showPrompter = prompter.enabled && prompter.script.trim().length > 0;
 	const [count, setCount] = useState(3);
 	const [elapsed, setElapsed] = useState(0);
 	const recording = useRef<ScreenRecording | null>(null);
@@ -185,7 +192,7 @@ function RecordDialog({ onClose }: { onClose: () => void }) {
 				if (!open && stage !== "recording" && stage !== "saving") onClose();
 			}}
 		>
-			<DialogContent className="max-w-xl" data-record-dialog>
+			<DialogContent className={showPrompter && stage !== "setup" ? "max-w-3xl" : "max-w-xl"} data-record-dialog>
 				<DialogHeader>
 					<DialogTitle>Record screen</DialogTitle>
 				</DialogHeader>
@@ -238,6 +245,7 @@ function RecordDialog({ onClose }: { onClose: () => void }) {
 									onChange={setAutoZoom}
 								/>
 							</div>
+							<PrompterSetup value={prompter} onChange={setPrompter} />
 						</>
 					)}
 					{stage === "countdown" && (
@@ -245,6 +253,13 @@ function RecordDialog({ onClose }: { onClose: () => void }) {
 							<span className="text-6xl font-bold tabular-nums">{count}</span>
 							<span className="text-muted-foreground text-sm">Recording starts…</span>
 						</div>
+					)}
+					{showPrompter && (stage === "countdown" || stage === "recording") && (
+						<PrompterView
+							value={prompter}
+							running={stage === "recording"}
+							onSpeed={(speed) => setPrompter({ ...prompter, speed })}
+						/>
 					)}
 					{stage === "recording" && (
 						<div className="flex flex-col items-center gap-3 py-4">

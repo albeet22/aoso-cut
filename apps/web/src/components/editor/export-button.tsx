@@ -5,6 +5,7 @@ import type { FitMode } from "@/export/adapt";
 import { CoverDialog } from "@/thumbnail/components/cover-dialog";
 import { isQueueRunning, queueExport, useExportQueue } from "@/export/queue";
 import { ExportQueueIndicator } from "@/export/components/queue-indicator";
+import { InterchangeSection } from "@/export/components/interchange-section";
 import { ChaptersDialog } from "@/chapters/components/chapters-dialog";
 import { toast } from "sonner";
 import { TransitionTopIcon } from "@hugeicons/core-free-icons";
@@ -698,6 +699,8 @@ function ExportPopover({
 											</div>
 										</SectionContent>
 									</Section>
+
+									<InterchangeSection onDone={() => onOpenChange(false)} />
 
 									{!AUDIO_ONLY_FORMATS.includes(format) && (
 										<Section collapsible defaultOpen={false}>

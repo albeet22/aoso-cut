@@ -42,6 +42,21 @@ export interface ClipFx {
 	soft?: number;
 	/** Colour spill removal, 0..1 (chroma key). */
 	spill?: number;
+	/** Area the effect is limited to (privacy blur). */
+	region?: FxRegion;
+}
+
+/**
+ * Centre (0..1, from the top-left of the frame) and size as fractions of the
+ * frame width. `follow` moves the centre with the clip's tracked object.
+ */
+export interface FxRegion {
+	x: number;
+	y: number;
+	w: number;
+	h: number;
+	oval?: boolean;
+	follow?: boolean;
 }
 
 export const FX_GROUPS: Array<{ key: FxGroup; title: string }> = [
@@ -65,10 +80,20 @@ uniform float u_amount;
 uniform vec3 u_color;
 uniform float u_soft;
 uniform float u_spill;
+uniform vec4 u_region;
+uniform float u_oval;
 in vec2 v_uv;
 out vec4 outColor;
 
 const float PI = 3.14159265;
+
+/** 1 inside u_region (centre xy, size zw in frame-width units), soft edge. */
+float inRegion(vec2 uv) {
+	vec2 d = (uv - u_region.xy) * vec2(1.0, u_res.y / u_res.x);
+	vec2 q = d / max(u_region.zw * 0.5, vec2(1e-4));
+	float r = u_oval > 0.5 ? length(q) : max(abs(q.x), abs(q.y));
+	return 1.0 - smoothstep(0.9, 1.0, r);
+}
 
 float hash(vec2 p) {
 	p = fract(p * vec2(123.34, 456.21));
@@ -279,6 +304,50 @@ vec4 fx(vec2 uv) {
 	float bar = smoothstep(0.03, 0.0, abs(fract(uv.y * 0.7 + u_time * 0.9) - 0.5) - 0.45);
 	c.rgb = mix(c.rgb, vec3(n), u_amount * (0.55 + 0.4 * bar));
 	return c;
+}`,
+	},
+	{
+		id: "privacy-blur",
+		name: "Privacy blur",
+		group: "key",
+		keywords: ["privacy", "blur", "hide", "face"],
+		animated: false,
+		defaultAmount: 0.7,
+		glsl: /* glsl */ `
+vec4 fx(vec2 uv) {
+	vec4 base = tex(uv);
+	float m = inRegion(uv);
+	if (m <= 0.0) return base;
+	// Blur radius follows the area's size, so faces stay unrecognisable at any resolution.
+	float radius = u_region.z * mix(0.06, 0.3, u_amount);
+	vec2 r = vec2(radius, radius * u_res.x / u_res.y);
+	vec4 sum = vec4(0.0);
+	float n = 0.0;
+	for (int i = -4; i <= 4; i++) {
+		for (int j = -4; j <= 4; j++) {
+			sum += tex(uv + vec2(float(i), float(j)) * r / 4.0);
+			n += 1.0;
+		}
+	}
+	return mix(base, sum / n, m);
+}`,
+	},
+	{
+		id: "privacy-pixelate",
+		name: "Privacy mosaic",
+		group: "key",
+		keywords: ["privacy", "mosaic", "pixelate", "hide", "face"],
+		animated: false,
+		defaultAmount: 0.6,
+		glsl: /* glsl */ `
+vec4 fx(vec2 uv) {
+	vec4 base = tex(uv);
+	float m = inRegion(uv);
+	if (m <= 0.0) return base;
+	// About 12 blocks across the area at low strength, 4 at full.
+	float cell = max(2.0, u_region.z * u_res.x / mix(12.0, 4.0, u_amount));
+	vec2 g = (floor(uv * u_res / cell) + 0.5) * cell / u_res;
+	return mix(base, tex(g), m);
 }`,
 	},
 	{
