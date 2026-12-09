@@ -1,4 +1,5 @@
 import { isRtlText, type RevealFrame } from "@/text/reveal";
+import { type LetterFrame, letterPose, letterUnits, startsRightToLeft } from "@/text/letters";
 import type { TextCanvasContext, TextBlockMeasurement } from "@/text/layout";
 import { DEFAULTS } from "@/timeline/defaults";
 import { clamp } from "@/utils/math";
@@ -152,6 +153,7 @@ export function drawMeasuredTextLayout({
 	gradient,
 	glow,
 	extrude,
+	letters,
 }: {
 	ctx: TextCanvasContext;
 	layout: MeasuredTextLayout;
@@ -171,6 +173,8 @@ export function drawMeasuredTextLayout({
 	glow?: { color: string; size: number } | null;
 	/** Solid 3D depth below-right of the letters, in px. */
 	extrude?: { depth: number; color: string } | null;
+	/** Letter-by-letter animation for this frame. */
+	letters?: LetterFrame | null;
 }): void {
 	ctx.font = layout.fontString;
 	ctx.textAlign = layout.textAlign;
@@ -231,6 +235,11 @@ export function drawMeasuredTextLayout({
 		ctx.miterLimit = 2;
 	}
 
+	// Letters are numbered across all lines so they follow on from one another.
+	const letterCounter = { value: 0 };
+	const letterTotal = letters
+		? layout.lines.reduce((n, line) => n + letterUnits(line).filter((u) => !u.space).length, 0)
+		: 0;
 	let lineStartChar = 0;
 	for (let index = 0; index < layout.lines.length; index++) {
 		const lineY = index * layout.lineHeightPx - layout.block.visualCenterOffset;
@@ -257,6 +266,23 @@ export function drawMeasuredTextLayout({
 			continue;
 		}
 
+		if (letters && !reveal) {
+			drawLetterLine({
+				ctx,
+				layout,
+				lineIndex: index,
+				lineY,
+				frame: letters,
+				counter: letterCounter,
+				total: letterTotal,
+				fill: mainFill,
+				outline: hasOutline ? outline : null,
+				shadow: hasShadow ? shadow : null,
+				glow: glow && glow.size > 0.5 ? glow : null,
+				extrude: extrude && extrude.depth > 0.5 ? extrude : null,
+			});
+			continue;
+		}
 		if (extrude && extrude.depth > 0.5) {
 			drawExtrusion({ ctx, text: layout.lines[index], y: lineY, extrude, outline: hasOutline ? outline : null });
 		}
@@ -413,6 +439,79 @@ function buildTextGradient({
 }
 
 /** Stacked copies of the line, stepping down-right, for a solid 3D look. */
+/** Draws one line a letter (or a joined word) at a time, each in its own pose. */
+function drawLetterLine({
+	ctx,
+	layout,
+	lineIndex,
+	lineY,
+	frame,
+	counter,
+	total,
+	fill,
+	outline,
+	shadow,
+	glow,
+	extrude,
+}: {
+	ctx: TextCanvasContext;
+	layout: MeasuredTextLayout;
+	lineIndex: number;
+	lineY: number;
+	frame: LetterFrame;
+	counter: { value: number };
+	total: number;
+	fill: string | CanvasGradient;
+	outline: { width: number; color: string } | null | undefined;
+	shadow: { color: string; blur: number; offsetX: number; offsetY: number } | null | undefined;
+	glow: { color: string; size: number } | null;
+	extrude: { depth: number; color: string } | null;
+}): void {
+	const line = layout.lines[lineIndex];
+	const width = layout.lineMetrics[lineIndex].width;
+	const left = layout.textAlign === "left" ? 0 : layout.textAlign === "right" ? -width : -width / 2;
+	const rtl = startsRightToLeft(line);
+	const em = layout.scaledFontSize;
+	for (const unit of letterUnits(line)) {
+		if (unit.space) continue;
+		const before = ctx.measureText(line.slice(0, unit.start)).width;
+		const own = ctx.measureText(unit.text).width;
+		const x0 = rtl ? left + width - before - own : left + before;
+		const pose = letterPose(frame, counter.value++, total);
+		if (pose.alpha <= 0.001 || pose.scale <= 0.001) continue;
+		ctx.save();
+		ctx.translate(x0 + own / 2 + pose.dx * em, lineY + pose.dy * em);
+		if (pose.rotate) ctx.rotate(pose.rotate);
+		if (pose.scale !== 1) ctx.scale(pose.scale, pose.scale);
+		ctx.globalAlpha *= pose.alpha;
+		ctx.textAlign = "center";
+		if (extrude) drawExtrusion({ ctx, text: unit.text, y: 0, extrude, outline });
+		if (glow) {
+			ctx.save();
+			ctx.shadowColor = glow.color;
+			ctx.shadowBlur = glow.size;
+			ctx.fillStyle = glow.color;
+			ctx.fillText(unit.text, 0, 0);
+			ctx.restore();
+		}
+		if (shadow) {
+			ctx.save();
+			ctx.shadowColor = shadow.color;
+			ctx.shadowBlur = shadow.blur;
+			ctx.shadowOffsetX = shadow.offsetX;
+			ctx.shadowOffsetY = shadow.offsetY;
+			if (outline) ctx.strokeText(unit.text, 0, 0);
+			else ctx.fillText(unit.text, 0, 0);
+			ctx.restore();
+		} else if (outline) {
+			ctx.strokeText(unit.text, 0, 0);
+		}
+		ctx.fillStyle = fill;
+		ctx.fillText(unit.text, 0, 0);
+		ctx.restore();
+	}
+}
+
 function drawExtrusion({
 	ctx,
 	text,

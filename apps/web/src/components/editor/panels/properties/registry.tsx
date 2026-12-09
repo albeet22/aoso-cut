@@ -34,6 +34,8 @@ import { ColorGradeTab } from "@/grade/components/color-tab";
 import { ClipStyleSection } from "@/clip-style/components/clip-style-section";
 import { FollowMotionSection, VideoMotionTab } from "@/tracking/components/motion-tab";
 import { VoiceEffectsSection } from "@/audio-effects/components/voice-effects-section";
+import { LetterAnimSection } from "@/text/components/letter-anim-section";
+import { ClipPanSection } from "@/mixer/components/pan-section";
 import { BeatsSection } from "@/audio-effects/components/beats-section";
 import { ClipToolsSection, SilenceSection } from "@/smart-cut/components/smart-cut-sections";
 import { SmartAudioSection } from "@/audio-effects/components/smart-audio-section";
@@ -161,6 +163,7 @@ function buildAudioTab({
 					paramKeys={AUDIO_PARAM_KEYS}
 					sectionKey="audio"
 				/>
+				<ClipPanSection element={element} trackId={trackId} />
 				<VoiceEffectsSection element={element} trackId={trackId} />
 				<SmartAudioSection element={element} trackId={trackId} />
 				<BeatsSection element={element} trackId={trackId} />
@@ -257,12 +260,15 @@ function buildTextTab({ element }: { element: TextElement }): PropertiesTabDef {
 		label: "Text",
 		icon: <HugeiconsIcon icon={TextFontIcon} size={16} />,
 		content: ({ trackId }) => (
-			<ElementParamsTab
-				element={element}
-				trackId={trackId}
-				paramKeys={TEXT_PARAM_KEYS}
-				sectionKey="text"
-			/>
+			<>
+				<ElementParamsTab
+					element={element}
+					trackId={trackId}
+					paramKeys={TEXT_PARAM_KEYS}
+					sectionKey="text"
+				/>
+				<LetterAnimSection element={element} trackId={trackId} />
+			</>
 		),
 	};
 }

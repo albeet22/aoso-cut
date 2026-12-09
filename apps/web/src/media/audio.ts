@@ -1,3 +1,4 @@
+import { elementPan, panChannelGain } from "@/timeline/track-mix";
 import { withTrackMix } from "@/timeline/track-mix";
 import type {
 	AudioElement,
@@ -863,10 +864,13 @@ function mixAudioChannels({
 	const renderedLength = Math.ceil(elementDuration * sampleRate);
 
 	const outputChannels = 2;
+	const pan = elementPan(element.timelineElement);
 	for (let channel = 0; channel < outputChannels; channel++) {
 		const outputData = outputBuffer.getChannelData(channel);
 		const sourceChannel = Math.min(channel, buffer.numberOfChannels - 1);
 		const sourceData = buffer.getChannelData(sourceChannel);
+		const side = panChannelGain(pan, channel);
+		if (side === 0) continue;
 
 		for (let i = 0; i < renderedLength; i++) {
 			const outputIndex = outputStartSample + i;
@@ -890,7 +894,8 @@ function mixAudioChannels({
 			outputData[outputIndex] +=
 				(sourceData[lowerIndex] * (1 - fraction) +
 					sourceData[upperIndex] * fraction) *
-				gain;
+				gain *
+				side;
 		}
 	}
 }

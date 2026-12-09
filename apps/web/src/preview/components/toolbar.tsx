@@ -25,6 +25,7 @@ import { usePreviewViewport } from "./preview-viewport";
 import { GridPopover } from "./guide-popover";
 import { usePreviewStore } from "@/preview/preview-store";
 import { DrawButton } from "@/graphics/components/draw-tool";
+import { SaveFrameButton } from "@/export/components/images-section";
 import { ScopesButton } from "@/scopes/components/scopes-panel";
 import type { MediaTime } from "@/wasm";
 
@@ -38,6 +39,7 @@ export function PreviewToolbar({
 			<TimecodeDisplay />
 			<PlayPauseButton />
 			<div className="justify-self-end flex items-center gap-2.5">
+				<SaveFrameButton />
 				<ScopesButton />
 				<DrawButton />
 				<Separator orientation="vertical" className="h-4" />

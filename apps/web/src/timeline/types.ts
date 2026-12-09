@@ -46,6 +46,8 @@ interface BaseTrack {
 
 /** Mixer settings shared by tracks that carry sound. */
 export interface TrackMix {
+	/** Left/right balance, -1 .. 1. */
+	pan?: number;
 	/** Track volume as a gain multiplier (1 = unchanged, 0..2). */
 	volume?: number;
 	/** When any track is soloed, only soloed tracks are heard. */
@@ -144,6 +146,10 @@ export type AudioElement = UploadAudioElement | LibraryAudioElement;
 interface BaseTimelineElement {
 	/** Transient: the track's mixer gain, set only while mixing sound (never saved). */
 	mixGain?: number;
+	/** Transient: the track's pan, set only while mixing sound (never saved). */
+	mixPan?: number;
+	/** Left/right balance of the clip's sound, -1 (left) .. 1 (right). */
+	pan?: number;
 	id: string;
 	name: string;
 	duration: MediaTime;
@@ -227,6 +233,8 @@ export interface TextElement extends BaseTimelineElement {
 	effects?: Effect[];
 	/** Animated caption reveal (typewriter, word by word, karaoke). */
 	textReveal?: TextReveal;
+	/** Letter-by-letter animation. */
+	letterAnim?: import("@/text/letters").LetterAnim;
 }
 
 export interface StickerElement extends BaseTimelineElement {

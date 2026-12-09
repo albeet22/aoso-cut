@@ -6,6 +6,7 @@ import { drawMeasuredTextLayout } from "@/text/primitives";
 import { drawCurved, readTextCurve } from "@/text/curve";
 import type { MeasuredTextElement } from "@/text/measure-element";
 import type { RevealFrame } from "@/text/reveal";
+import type { LetterFrame } from "@/text/letters";
 
 export type TextNodeParams = TextElement & {
 	transform: Transform;
@@ -25,6 +26,8 @@ export interface ResolvedTextNodeState {
 	measuredText: MeasuredTextElement;
 	/** Animated caption state for this frame. */
 	reveal?: RevealFrame | null;
+	/** Letter-by-letter animation for this frame. */
+	letters?: LetterFrame | null;
 }
 
 export class TextNode extends BaseNode<TextNodeParams, ResolvedTextNodeState> {}
@@ -61,6 +64,7 @@ export function renderTextToContext({
 			backgroundColor: resolved.backgroundColor,
 			textBaseline: baseline,
 			reveal: resolved.reveal,
+			letters: resolved.letters,
 			...readTextOutlineAndShadow({
 				params: node.params.params,
 				fontSize: resolved.measuredText.scaledFontSize,

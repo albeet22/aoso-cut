@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import type {
 	ParamDefinition,
 	NumberParamDefinition,
@@ -137,24 +138,11 @@ function ParamInput({
 	}
 
 	if (param.type === "text") {
-		return (
-			<Textarea
-				value={String(value)}
-				onChange={(event) => onPreview(event.currentTarget.value)}
-				onBlur={onCommit}
-			/>
-		);
+		return <DraftTextField multiline value={String(value)} onPreview={onPreview} onCommit={onCommit} />;
 	}
 
 	if (param.type === "font") {
-		return (
-			<input
-				className="border-input bg-accent h-9 w-full rounded-md border px-3 text-sm outline-none"
-				value={String(value)}
-				onChange={(event) => onPreview(event.currentTarget.value)}
-				onBlur={onCommit}
-			/>
-		);
+		return <DraftTextField value={String(value)} onPreview={onPreview} onCommit={onCommit} />;
 	}
 
 	return null;
@@ -219,6 +207,51 @@ function NumberParamField({
 			onScrub={previewFromDisplay}
 			onScrubEnd={onCommit}
 			onReset={handleReset}
+		/>
+	);
+}
+
+/**
+ * Text typed here is only previewed until the field loses focus, and the
+ * panel shows the saved element; keep what is being typed locally so every
+ * key press stays in the box.
+ */
+function DraftTextField({
+	value,
+	multiline,
+	onPreview,
+	onCommit,
+}: {
+	value: string;
+	multiline?: boolean;
+	onPreview: (value: string) => void;
+	onCommit: () => void;
+}) {
+	const [draft, setDraft] = useState<string | null>(null);
+	const change = (next: string) => {
+		setDraft(next);
+		onPreview(next);
+	};
+	const commit = () => {
+		onCommit();
+		setDraft(null);
+	};
+	if (multiline) {
+		return (
+			<Textarea
+				value={draft ?? value}
+				onChange={(event) => change(event.currentTarget.value)}
+				onBlur={commit}
+				dir="auto"
+			/>
+		);
+	}
+	return (
+		<input
+			className="border-input bg-accent h-9 w-full rounded-md border px-3 text-sm outline-none"
+			value={draft ?? value}
+			onChange={(event) => change(event.currentTarget.value)}
+			onBlur={commit}
 		/>
 	);
 }

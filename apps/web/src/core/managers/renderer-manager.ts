@@ -100,6 +100,38 @@ export class RendererManager {
 		return canvas;
 	}
 
+	/**
+	 * Draws the project at each time (ticks) into one reused canvas and hands
+	 * it to `onFrame` before the next one. Stops early when `isCancelled`.
+	 */
+	async renderFrames({
+		times,
+		onFrame,
+		isCancelled,
+	}: {
+		times: number[];
+		onFrame: (canvas: HTMLCanvasElement, index: number) => Promise<void>;
+		isCancelled?: () => boolean;
+	}): Promise<number> {
+		const renderTree = this.getRenderTree();
+		const activeProject = this.editor.project.getActive();
+		if (!renderTree || !activeProject) return 0;
+		const { canvasSize, fps } = activeProject.settings;
+		const renderer = new CanvasRenderer({ width: canvasSize.width, height: canvasSize.height, fps });
+		const canvas = document.createElement("canvas");
+		canvas.width = canvasSize.width;
+		canvas.height = canvasSize.height;
+		const last = this.editor.timeline.getLastFrameTime();
+		let done = 0;
+		for (const [index, time] of times.entries()) {
+			if (isCancelled?.()) break;
+			await renderer.renderToCanvas({ node: renderTree, time: Math.max(0, Math.min(time, last)), targetCanvas: canvas });
+			await onFrame(canvas, index);
+			done++;
+		}
+		return done;
+	}
+
 	private async createSnapshot(): Promise<SnapshotResult> {
 		try {
 			const renderTree = this.getRenderTree();

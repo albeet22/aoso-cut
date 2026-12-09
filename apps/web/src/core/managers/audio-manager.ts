@@ -1,3 +1,5 @@
+import { LoudnessMeter } from "@/mixer/loudness";
+import { elementPan } from "@/timeline/track-mix";
 import type { EditorCore } from "@/core";
 import { TICKS_PER_SECOND } from "@/wasm";
 import { clampRetimeRate, shouldMaintainPitch } from "@/retime/rate";
@@ -136,13 +138,83 @@ export class AudioManager {
 		if (typeof window === "undefined") return null;
 
 		this.audioContext = createAudioContext();
+		// Everything passes through `tap` on its way out, so loudness can be measured.
+		const tap = this.audioContext.createGain();
+		tap.connect(this.audioContext.destination);
+		this.attachLoudnessTap(this.audioContext, tap);
 		const { input } = createAudioMasteringChain({
 			audioContext: this.audioContext,
-			destination: this.audioContext.destination,
+			destination: tap,
 		});
 		this.masterGain = input;
 		this.masterGain.gain.value = this.lastVolume;
 		return this.audioContext;
+	}
+
+	private loudnessAnalysers: AnalyserNode[] = [];
+	private loudnessBuffer: Float32Array<ArrayBuffer> | null = null;
+	readonly loudness = new LoudnessMeter();
+
+	/** K-weighting (high shelf + low cut) then one analyser per channel. */
+	private attachLoudnessTap(context: AudioContext, tap: GainNode): void {
+		try {
+			const shelf = context.createBiquadFilter();
+			shelf.type = "highshelf";
+			shelf.frequency.value = 1681.97;
+			shelf.gain.value = 4;
+			const lowCut = context.createBiquadFilter();
+			lowCut.type = "highpass";
+			lowCut.frequency.value = 38.13;
+			lowCut.Q.value = 0.5;
+			const split = context.createChannelSplitter(2);
+			tap.connect(shelf);
+			shelf.connect(lowCut);
+			lowCut.connect(split);
+			this.loudnessAnalysers = [0, 1].map((channel) => {
+				const analyser = context.createAnalyser();
+				analyser.fftSize = 2048;
+				analyser.smoothingTimeConstant = 0;
+				split.connect(analyser, channel);
+				return analyser;
+			});
+		} catch {
+			this.loudnessAnalysers = [];
+		}
+	}
+
+	/** Takes a loudness reading of what is playing now (call it every frame while showing a meter). */
+	sampleLoudness(): void {
+		if (!this.editor.playback.getIsPlaying() || this.loudnessAnalysers.length === 0 || !this.audioContext) return;
+		let power = 0;
+		for (const analyser of this.loudnessAnalysers) {
+			if (!this.loudnessBuffer || this.loudnessBuffer.length !== analyser.fftSize) {
+				this.loudnessBuffer = new Float32Array(analyser.fftSize);
+			}
+			analyser.getFloatTimeDomainData(this.loudnessBuffer);
+			let sum = 0;
+			for (let i = 0; i < this.loudnessBuffer.length; i++) sum += this.loudnessBuffer[i] * this.loudnessBuffer[i];
+			power += sum / this.loudnessBuffer.length;
+		}
+		this.loudness.push(this.audioContext.currentTime, power);
+	}
+
+	/** Audio-clock seconds, for reading the loudness meter. */
+	getAudioClock(): number {
+		return this.audioContext?.currentTime ?? 0;
+	}
+
+	/** Sends the clip's sound to its track meter, through a panner when it is panned. */
+	private routeClip(clipGain: GainNode, clip: AudioClipSource, audioContext: AudioContext): void {
+		const target = this.meterFor(clip) ?? this.masterGain ?? audioContext.destination;
+		const pan = elementPan(clip.timelineElement as { pan?: number; mixPan?: number });
+		if (Math.abs(pan) < 0.001) {
+			clipGain.connect(target);
+			return;
+		}
+		const panner = audioContext.createStereoPanner();
+		panner.pan.value = pan;
+		clipGain.connect(panner);
+		panner.connect(target);
 	}
 
 	private meterFor(clip: AudioClipSource): AnalyserNode | null {
@@ -336,7 +408,7 @@ export class AudioManager {
 			const clipGain = audioContext.createGain();
 			clipGain.gain.value = clip.volume;
 			node.connect(clipGain);
-			clipGain.connect(this.meterFor(clip) ?? this.masterGain ?? audioContext.destination);
+			this.routeClip(clipGain, clip, audioContext);
 
 			const startTimestamp =
 				this.playbackStartContextTime +
@@ -428,7 +500,7 @@ export class AudioManager {
 		node.buffer = buffer;
 		const clipGain = audioContext.createGain();
 		node.connect(clipGain);
-		clipGain.connect(this.meterFor(clip) ?? this.masterGain ?? audioContext.destination);
+		this.routeClip(clipGain, clip, audioContext);
 
 		const startTimestamp =
 			this.playbackStartContextTime +

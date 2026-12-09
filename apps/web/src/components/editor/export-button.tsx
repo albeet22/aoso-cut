@@ -5,6 +5,7 @@ import type { FitMode } from "@/export/adapt";
 import { CoverDialog } from "@/thumbnail/components/cover-dialog";
 import { isQueueRunning, queueExport, useExportQueue } from "@/export/queue";
 import { ExportQueueIndicator } from "@/export/components/queue-indicator";
+import { ImagesSection } from "@/export/components/images-section";
 import { InterchangeSection } from "@/export/components/interchange-section";
 import { ChaptersDialog } from "@/chapters/components/chapters-dialog";
 import { toast } from "sonner";
@@ -699,6 +700,8 @@ function ExportPopover({
 											</div>
 										</SectionContent>
 									</Section>
+
+									<ImagesSection onDone={() => onOpenChange(false)} />
 
 									<InterchangeSection onDone={() => onOpenChange(false)} />
 

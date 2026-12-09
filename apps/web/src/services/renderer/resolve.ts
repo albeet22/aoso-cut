@@ -598,6 +598,13 @@ function resolveTextNode({
 			localTime: (context.time - node.params.startTime) / TICKS_PER_SECOND,
 			duration: node.params.duration / TICKS_PER_SECOND,
 		}),
+		letters: node.params.letterAnim
+			? {
+					anim: node.params.letterAnim,
+					time: (context.time - node.params.startTime) / TICKS_PER_SECOND,
+					duration: node.params.duration / TICKS_PER_SECOND,
+				}
+			: null,
 	};
 }
 

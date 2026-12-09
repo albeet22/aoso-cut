@@ -18,6 +18,102 @@ import type { AudioTrack, TimelineTrack, VideoTrack } from "@/timeline";
 import { canTrackHaveAudio } from "@/timeline/track-capabilities";
 import { patchTrack } from "@/timeline/track-actions";
 import { cn } from "@/utils/ui";
+import { PanSlider } from "./pan-section";
+
+const TARGETS = [
+	{ id: "-14", label: "YouTube · Spotify", value: -14 },
+	{ id: "-16", label: "Podcasts · Apple", value: -16 },
+	{ id: "-23", label: "TV (EBU R128)", value: -23 },
+];
+
+function lufsText(value: number): string {
+	return Number.isFinite(value) ? value.toFixed(1) : "—";
+}
+
+/** Whole-mix loudness while playing, against a platform target. */
+function LoudnessPanel() {
+	const editor = useEditor();
+	const [target, setTarget] = useState(-14);
+	const [values, setValues] = useState({ m: Number.NEGATIVE_INFINITY, s: Number.NEGATIVE_INFINITY, i: Number.NEGATIVE_INFINITY });
+	useEffect(() => {
+		let frame = 0;
+		let last = 0;
+		const tick = (now: number) => {
+			editor.audio.sampleLoudness();
+			if (now - last > 200) {
+				last = now;
+				const clock = editor.audio.getAudioClock();
+				const meter = editor.audio.loudness;
+				setValues({ m: meter.momentary(clock), s: meter.shortTerm(clock), i: meter.integrated() });
+			}
+			frame = requestAnimationFrame(tick);
+		};
+		frame = requestAnimationFrame(tick);
+		return () => cancelAnimationFrame(frame);
+	}, [editor]);
+	const diff = Number.isFinite(values.i) ? values.i - target : null;
+	const verdict =
+		diff === null ? "Play the video from the start to measure." : Math.abs(diff) <= 1 ? "On target" : diff > 0 ? "Too loud" : "Too quiet";
+	const bar = (value: number) => `${Math.max(0, Math.min(100, ((value + 40) / 40) * 100))}%`;
+	return (
+		<div className="flex flex-col gap-2 rounded-md border p-2" data-loudness>
+			<div className="flex items-center justify-between">
+				<span className="text-sm font-medium">Loudness (LUFS)</span>
+				<button
+					type="button"
+					className="text-muted-foreground hover:text-foreground text-xs"
+					onClick={() => {
+						editor.audio.loudness.reset();
+						setValues({ m: Number.NEGATIVE_INFINITY, s: Number.NEGATIVE_INFINITY, i: Number.NEGATIVE_INFINITY });
+					}}
+				>
+					Reset
+				</button>
+			</div>
+			<div className="grid grid-cols-3 gap-2 text-center" dir="ltr">
+				{[
+					{ key: "Now", value: values.m },
+					{ key: "3 s", value: values.s },
+					{ key: "Overall", value: values.i },
+				].map((item) => (
+					<div key={item.key} className="flex flex-col">
+						<span className="text-lg font-semibold tabular-nums">{lufsText(item.value)}</span>
+						<span className="text-muted-foreground text-[0.65rem]">{item.key}</span>
+					</div>
+				))}
+			</div>
+			<div className="bg-muted relative h-2 overflow-hidden rounded" dir="ltr">
+				<div className="h-full rounded bg-sky-500 transition-[width] duration-150" style={{ width: Number.isFinite(values.s) ? bar(values.s) : "0%" }} />
+				<div className="absolute top-0 h-full w-0.5 bg-amber-400" style={{ left: bar(target) }} />
+			</div>
+			<div className="flex flex-wrap items-center gap-1.5">
+				{TARGETS.map((t) => (
+					<button
+						key={t.id}
+						type="button"
+						aria-pressed={target === t.value}
+						onClick={() => setTarget(t.value)}
+						className={cn(
+							"rounded-md border px-2 py-0.5 text-[0.7rem]",
+							target === t.value ? "border-primary bg-primary/15 text-primary" : "border-border hover:bg-accent",
+						)}
+					>
+						<span dir="ltr">{`${t.value}`}</span> {t.label}
+					</button>
+				))}
+			</div>
+			<span
+				className={cn(
+					"text-xs",
+					diff === null ? "text-muted-foreground" : Math.abs(diff) <= 1 ? "text-green-600" : "text-amber-600",
+				)}
+			>
+				{verdict}
+				{diff !== null && Math.abs(diff) > 1 ? ` (${diff > 0 ? "+" : ""}${diff.toFixed(1)} LU)` : ""}
+			</span>
+		</div>
+	);
+}
 
 type SoundTrack = VideoTrack | AudioTrack;
 
@@ -41,6 +137,7 @@ export function MixerDialog({ onClose }: { onClose: () => void }) {
 	const anySolo = sound.some((t) => t.solo);
 	const meters = useRef(new Map<string, HTMLDivElement>());
 	const dragFrom = useRef(new Map<string, number>());
+	const panFrom = useRef(new Map<string, number>());
 	const [, force] = useState(0);
 
 	useEffect(() => {
@@ -118,6 +215,19 @@ export function MixerDialog({ onClose }: { onClose: () => void }) {
 											patchTrack(editor, track.id, { volume: v }, { from: { volume: from } });
 										}}
 									/>
+									<PanSlider
+										label="Track pan"
+										value={track.pan ?? 0}
+										onChange={(pan) => {
+											if (!panFrom.current.has(track.id)) panFrom.current.set(track.id, track.pan ?? 0);
+											patchTrack(editor, track.id, { pan }, { history: false });
+										}}
+										onCommit={(pan) => {
+											const from = panFrom.current.get(track.id) ?? track.pan ?? 0;
+											panFrom.current.delete(track.id);
+											patchTrack(editor, track.id, { pan }, { from: { pan: from } });
+										}}
+									/>
 									<div className="bg-muted h-1.5 overflow-hidden rounded" dir="ltr">
 										<div
 											ref={(el) => {
@@ -131,6 +241,7 @@ export function MixerDialog({ onClose }: { onClose: () => void }) {
 							);
 						})
 					)}
+					<LoudnessPanel />
 					<p className="text-muted-foreground text-xs">
 						{playing ? "Levels move while the video plays." : "Play the video to see the levels move."}
 					</p>
