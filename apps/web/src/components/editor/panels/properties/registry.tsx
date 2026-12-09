@@ -31,6 +31,7 @@ import { MasksTab } from "@/masks/components/masks-tab";
 import { SpeedTab } from "@/speed/components/speed-tab";
 import { ChromaKeyTab } from "@/chroma/components/chroma-key-tab";
 import { ColorGradeTab } from "@/grade/components/color-tab";
+import { ClipStyleSection } from "@/clip-style/components/clip-style-section";
 import { FollowMotionSection, VideoMotionTab } from "@/tracking/components/motion-tab";
 import { VoiceEffectsSection } from "@/audio-effects/components/voice-effects-section";
 import { BeatsSection } from "@/audio-effects/components/beats-section";
@@ -125,12 +126,17 @@ function buildBlendingTab({
 		label: "Blending",
 		icon: <HugeiconsIcon icon={RainDropIcon} size={16} />,
 		content: ({ trackId }) => (
-			<ElementParamsTab
-				element={element}
-				trackId={trackId}
-				paramKeys={BLENDING_PARAM_KEYS}
-				sectionKey="blending"
-			/>
+			<>
+				<ElementParamsTab
+					element={element}
+					trackId={trackId}
+					paramKeys={BLENDING_PARAM_KEYS}
+					sectionKey="blending"
+				/>
+				{(element.type === "video" || element.type === "image") && (
+					<ClipStyleSection element={element} trackId={trackId} />
+				)}
+			</>
 		),
 	};
 }

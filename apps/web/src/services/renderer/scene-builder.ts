@@ -8,7 +8,7 @@ import { TextNode } from "./nodes/text-node";
 import { StickerNode } from "./nodes/sticker-node";
 import { GraphicNode } from "./nodes/graphic-node";
 import { ColorNode } from "./nodes/color-node";
-import { BlurBackgroundNode } from "./nodes/blur-background-node";
+import { AnimatedBackgroundNode, BlurBackgroundNode } from "./nodes/blur-background-node";
 import { EffectLayerNode } from "./nodes/effect-layer-node";
 import type { AnyBaseNode } from "./nodes/base-node";
 import type { TBackground, TCanvasSize } from "@/project/types";
@@ -121,6 +121,7 @@ function buildTrackNodes({
 							colorFilterCss: buildCssFilter(element.colorFilter),
 							grade: element.grade,
 							stabilize: element.stabilize,
+							clipStyle: element.clipStyle,
 						}),
 					);
 				}
@@ -144,6 +145,7 @@ function buildTrackNodes({
 						fxLayers,
 							colorFilterCss: buildCssFilter(element.colorFilter),
 							grade: element.grade,
+							clipStyle: element.clipStyle,
 							...(isPreview && {
 								maxSourceSize: PREVIEW_MAX_IMAGE_SIZE,
 							}),
@@ -340,6 +342,20 @@ export function buildScene({
 		for (const node of blurNodes) {
 			rootNode.add(node);
 		}
+	} else if (background.type === "animated") {
+		const node = new AnimatedBackgroundNode({
+			mediaId: "",
+			url: "",
+			file: new File([], "background"),
+			mediaType: "image",
+			duration,
+			timeOffset: 0,
+			trimStart: 0,
+			trimEnd: 0,
+			blurIntensity: 0,
+		});
+		node.preset = background.preset;
+		rootNode.add(node);
 	} else if (
 		background.type === "color" &&
 		background.color !== "transparent"

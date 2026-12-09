@@ -35,6 +35,7 @@ import {
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { BuiltInSoundsView } from "@/sfx/components/built-in-sounds";
+import { MusicView } from "@/music/components/music-view";
 
 export function SoundsView() {
 	return (
@@ -43,6 +44,7 @@ export function SoundsView() {
 				<div className="px-3 pt-4 pb-0">
 					<TabsList>
 						<TabsTrigger value="built-in">Built-in</TabsTrigger>
+						<TabsTrigger value="music">Music</TabsTrigger>
 						<TabsTrigger value="sound-effects">Online</TabsTrigger>
 						<TabsTrigger value="saved">Saved</TabsTrigger>
 					</TabsList>
@@ -53,6 +55,12 @@ export function SoundsView() {
 					className="mt-0 flex min-h-0 flex-1 flex-col p-5 pt-0"
 				>
 					<BuiltInSoundsView />
+				</TabsContent>
+				<TabsContent
+					value="music"
+					className="mt-0 flex min-h-0 flex-1 flex-col p-5 pt-0"
+				>
+					<MusicView />
 				</TabsContent>
 				<TabsContent
 					value="sound-effects"

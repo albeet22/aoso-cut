@@ -1,0 +1,64 @@
+// SPDX-License-Identifier: LGPL-3.0-or-later
+// Copyright (C) 2026 AWS ALRAMMAHI
+"use client";
+
+import { useEffect, useRef } from "react";
+import { useEditor } from "@/editor/use-editor";
+import { cn } from "@/utils/ui";
+import { ANIMATED_BACKGROUNDS, type AnimatedBackground } from "./presets";
+
+/** Live thumbnails of the moving backgrounds; a click uses one. */
+export function AnimatedBackgroundPicker() {
+	const editor = useEditor();
+	const background = useEditor((e) => e.project.getActive().settings.background);
+	const current = background.type === "animated" ? background.preset : null;
+	return (
+		<div className="flex flex-wrap gap-2">
+			{ANIMATED_BACKGROUNDS.map((preset) => (
+				<Thumb
+					key={preset.id}
+					preset={preset}
+					selected={current === preset.id}
+					onSelect={() =>
+						void editor.project.updateSettings({
+							settings: { background: { type: "animated", preset: preset.id } },
+						})
+					}
+				/>
+			))}
+		</div>
+	);
+}
+
+function Thumb({ preset, selected, onSelect }: { preset: AnimatedBackground; selected: boolean; onSelect: () => void }) {
+	const ref = useRef<HTMLCanvasElement>(null);
+	useEffect(() => {
+		const canvas = ref.current;
+		const ctx = canvas?.getContext("2d");
+		if (!canvas || !ctx) return;
+		let frame = 0;
+		const start = performance.now();
+		const tick = () => {
+			preset.draw(ctx, canvas.width, canvas.height, 3 + (performance.now() - start) / 1000);
+			frame = requestAnimationFrame(tick);
+		};
+		tick();
+		return () => cancelAnimationFrame(frame);
+	}, [preset]);
+	return (
+		<button
+			type="button"
+			title={preset.name}
+			aria-label={preset.name}
+			aria-pressed={selected}
+			onClick={onSelect}
+			className={cn(
+				"flex flex-col items-center gap-1 rounded-md border-2 p-0.5",
+				selected ? "border-primary" : "border-transparent",
+			)}
+		>
+			<canvas ref={ref} width={96} height={54} className="rounded-sm" />
+			<span className="text-[10px]">{preset.name}</span>
+		</button>
+	);
+}

@@ -17,6 +17,7 @@ import { getSourceTimeAtClipTime } from "@/retime";
 import { TICKS_PER_SECOND } from "@/wasm";
 import { AnalysisCancelled, analyzeStabilization, analyzeTracking } from "@/tracking/analyze";
 import { followAnimations, trackedPointsOnCanvas } from "@/tracking/follow";
+import { analyzeReframe, reframeElement } from "@/tracking/reframe-action";
 import type { StabilizeStrength } from "@/tracking/types";
 
 const STRENGTHS: Array<{ id: StabilizeStrength; label: string }> = [
@@ -131,6 +132,43 @@ export function VideoMotionTab({ element, trackId }: { element: VideoElement; tr
 		}
 	};
 
+	const reframe = async (shape: { width: number; height: number }) => {
+		const asset = assetOf(editor, element);
+		if (!asset) return;
+		const project = editor.project.getActive();
+		const short = 1080;
+		const canvas =
+			shape.width >= shape.height
+				? { width: Math.round((short * shape.width) / shape.height / 2) * 2, height: short }
+				: { width: short, height: Math.round((short * shape.height) / shape.width / 2) * 2 };
+		setBusy(true);
+		try {
+			const result = await withProgress("Finding the action…", (onProgress, isCancelled) =>
+				analyzeReframe({ element, asset, canvas, onProgress, isCancelled }),
+			);
+			if (!result) return;
+			if (
+				project.settings.canvasSize.width !== canvas.width ||
+				project.settings.canvasSize.height !== canvas.height
+			) {
+				await editor.project.updateSettings({ settings: { canvasSize: canvas, canvasSizeMode: "preset" } });
+			}
+			const { params, animations } = reframeElement({
+				element,
+				asset,
+				canvas,
+				times: result.times,
+				centers: result.centers,
+			});
+			patch({ params, animations } as Partial<VideoElement>);
+			toast.success("Reframed", { description: "The frame follows the action. Drag the keyframes to adjust." });
+		} catch (error) {
+			toast.error("Couldn't reframe", { description: error instanceof Error ? error.message : undefined });
+		} finally {
+			setBusy(false);
+		}
+	};
+
 	const stab = element.stabilize;
 	const tracked = element.tracking;
 
@@ -167,6 +205,36 @@ export function VideoMotionTab({ element, trackId }: { element: VideoElement; tr
 								Remove stabilization
 							</Button>
 						)}
+					</div>
+				</SectionContent>
+			</Section>
+
+			<Section collapsible sectionKey={`${element.id}:reframe`}>
+				<SectionHeader>
+					<SectionTitle>Auto reframe</SectionTitle>
+				</SectionHeader>
+				<SectionContent>
+					<div className="flex flex-col gap-3">
+						<p className="text-muted-foreground text-xs">
+							Turns a wide video into a tall or square one. The frame moves to where the action is.
+						</p>
+						<div className="grid grid-cols-3 gap-1.5">
+							{[
+								{ label: "9:16", width: 9, height: 16 },
+								{ label: "1:1", width: 1, height: 1 },
+								{ label: "4:5", width: 4, height: 5 },
+							].map((shape) => (
+								<Button
+									key={shape.label}
+									size="sm"
+									variant="outline"
+									disabled={busy}
+									onClick={() => void reframe(shape)}
+								>
+									{shape.label}
+								</Button>
+							))}
+						</div>
 					</div>
 				</SectionContent>
 			</Section>

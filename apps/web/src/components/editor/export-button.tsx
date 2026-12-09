@@ -128,6 +128,26 @@ function ExportPopover({
 		DEFAULT_EXPORT_OPTIONS.includeAudio ?? true,
 	);
 	const [platform, setPlatform] = useState<string | null>(null);
+	const [hevcSupported, setHevcSupported] = useState<boolean | null>(null);
+	useEffect(() => {
+		let cancelled = false;
+		void import("mediabunny")
+			.then(({ canEncodeVideo }) =>
+				canEncodeVideo("hevc", {
+					width: activeProject?.settings.canvasSize.width ?? 1920,
+					height: activeProject?.settings.canvasSize.height ?? 1080,
+				}),
+			)
+			.then((ok) => {
+				if (!cancelled) setHevcSupported(ok);
+			})
+			.catch(() => {
+				if (!cancelled) setHevcSupported(false);
+			});
+		return () => {
+			cancelled = true;
+		};
+	}, [activeProject?.settings.canvasSize.width, activeProject?.settings.canvasSize.height]);
 	const platformPreset = PLATFORM_PRESETS.find((p) => p.id === platform) ?? null;
 
 	const applyPlatform = (preset: PlatformPreset) => {
@@ -309,6 +329,14 @@ function ExportPopover({
 													<RadioGroupItem value="mp4" id="mp4" />
 													<Label htmlFor="mp4">
 														MP4 (H.264) - Better compatibility
+													</Label>
+												</div>
+												<div className="flex items-center space-x-2">
+													<RadioGroupItem value="hevc" id="hevc" disabled={hevcSupported === false} />
+													<Label htmlFor="hevc" className={hevcSupported === false ? "opacity-50" : undefined}>
+														{hevcSupported === false
+															? "MP4 (H.265) - Not available on this computer"
+															: "MP4 (H.265) - Half the size, same quality"}
 													</Label>
 												</div>
 												<div className="flex items-center space-x-2">

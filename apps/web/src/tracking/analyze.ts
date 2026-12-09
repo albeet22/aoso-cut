@@ -29,7 +29,7 @@ export function sourceSpan(element: VideoElement, asset: MediaAsset): { from: nu
 	return { from, to };
 }
 
-async function* readFrames({
+export async function* readFrames({
 	asset,
 	from,
 	to,

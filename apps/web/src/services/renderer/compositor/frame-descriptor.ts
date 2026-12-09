@@ -173,7 +173,8 @@ async function collectNode({
 			transform: fullCanvasTransform(renderer),
 			opacity: 1,
 			blendMode: "normal",
-			effectPassGroups: [passes],
+			// Animated backgrounds have no blur passes.
+			effectPassGroups: passes.length > 0 ? [passes] : [],
 			mask: null,
 		});
 		return;

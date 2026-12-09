@@ -45,6 +45,7 @@ import {
 	Unlink02Icon,
 	GroupItemsIcon,
 	UngroupItemsIcon,
+	AudioWave01Icon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { OcRippleIcon } from "@/components/icons";
@@ -54,6 +55,7 @@ import { useGraphEditorController } from "./graph-editor/use-controller";
 import { freezeFrame } from "@/speed/actions";
 import { VoiceoverButton } from "@/audio-effects/components/voiceover-button";
 import { createCompound, isCompound, splitCompound } from "@/compound/actions";
+import { syncByAudio } from "@/sync/actions";
 
 export function TimelineToolbar({
 	zoomLevel,
@@ -224,6 +226,16 @@ function ToolbarLeftSection() {
 						}}
 					/>
 				)}
+
+				<ToolbarButton
+					icon={<HugeiconsIcon icon={AudioWave01Icon} />}
+					tooltip="Sync by audio"
+					disabled={selectedElements.length < 2}
+					onClick={({ event }) => {
+						event.stopPropagation();
+						void syncByAudio(editor);
+					}}
+				/>
 
 				<ToolbarButton
 					icon={<HugeiconsIcon icon={Delete02Icon} />}

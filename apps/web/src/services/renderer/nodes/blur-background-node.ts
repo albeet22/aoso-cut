@@ -32,3 +32,8 @@ export class BlurBackgroundNode extends BaseNode<
 	BlurBackgroundNodeParams,
 	ResolvedBlurBackgroundNodeState
 > {}
+
+/** A moving background (drawn per frame), composited like the blur backdrop. */
+export class AnimatedBackgroundNode extends BlurBackgroundNode {
+	preset = "aurora";
+}

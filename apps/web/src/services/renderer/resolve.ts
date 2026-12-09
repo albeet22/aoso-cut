@@ -27,6 +27,9 @@ import { resolveMotionFrame } from "@/motion/runtime";
 import { revealFrame } from "@/text/reveal";
 import { applyClipFx } from "@/fx/engine";
 import { applyGrade } from "@/grade/apply";
+import { applyClipStyle } from "@/clip-style/apply";
+import { getAnimatedBackground } from "@/background/animated/presets";
+import { paddedScaleFix } from "@/clip-style/style";
 import { sampleAt } from "@/tracking/core";
 import type { StabilizeData } from "@/tracking/types";
 import { combineFx } from "@/fx/layers";
@@ -34,6 +37,7 @@ import type { CanvasRenderer } from "./canvas-renderer";
 import type { AnyBaseNode } from "./nodes/base-node";
 import {
 	BlurBackgroundNode,
+	AnimatedBackgroundNode,
 	type BackdropSource,
 	type ResolvedBlurBackgroundNodeState,
 } from "./nodes/blur-background-node";
@@ -95,6 +99,8 @@ async function resolveNode({
 		node.resolved = resolveGraphicNode({ node, context });
 	} else if (node instanceof TextNode) {
 		node.resolved = resolveTextNode({ node, context });
+	} else if (node instanceof AnimatedBackgroundNode) {
+		node.resolved = resolveAnimatedBackgroundNode({ node, context });
 	} else if (node instanceof BlurBackgroundNode) {
 		node.resolved = await resolveBlurBackgroundNode({ node, context });
 	} else if (node instanceof EffectLayerNode) {
@@ -312,7 +318,11 @@ async function resolveVideoNode({
 			})
 		: resolvedState;
 
-	return {
+	return withClipStyle({
+		node,
+		context,
+		frameKey: frame.timestamp,
+		state: {
 		...visualState,
 		source: applyClipFx({
 			owner: node,
@@ -339,7 +349,8 @@ async function resolveVideoNode({
 		}),
 		sourceWidth: frame.canvas.width,
 		sourceHeight: frame.canvas.height,
-	};
+		},
+	});
 }
 
 async function resolveImageNode({
@@ -363,7 +374,11 @@ async function resolveImageNode({
 		return null;
 	}
 
-	return {
+	return withClipStyle({
+		node,
+		context,
+		frameKey: 0,
+		state: {
 		...visualState,
 		source: applyClipFx({
 			owner: node,
@@ -390,7 +405,8 @@ async function resolveImageNode({
 		}),
 		sourceWidth: source.width,
 		sourceHeight: source.height,
-	};
+		},
+	});
 }
 
 async function resolveStickerNode({
@@ -686,4 +702,81 @@ function stabilizeTransform<T extends { transform: ResolvedVisualNodeState["tran
 			position: { x: state.transform.position.x + dx, y: state.transform.position.y + dy },
 		},
 	};
+}
+
+/** Rounded corners, border and shadow; keeps the picture's size when the frame grows. */
+function withClipStyle({
+	node,
+	context,
+	frameKey,
+	state,
+}: {
+	node: VideoNode | ImageNode;
+	context: ResolveContext;
+	frameKey: string | number;
+	state: ResolvedVisualSourceNodeState;
+}): ResolvedVisualSourceNodeState {
+	const style = node.params.clipStyle;
+	if (!style) return state;
+	const styled = applyClipStyle({
+		owner: node,
+		source: state.source,
+		width: state.sourceWidth,
+		height: state.sourceHeight,
+		style,
+		frameKey,
+	});
+	if (styled.source === state.source) return state;
+	const fix = paddedScaleFix(
+		{ width: context.renderer.width, height: context.renderer.height },
+		{ width: state.sourceWidth, height: state.sourceHeight },
+		styled.pad,
+	);
+	return {
+		...state,
+		source: styled.source,
+		sourceWidth: styled.width,
+		sourceHeight: styled.height,
+		transform: { ...state.transform, scaleX: state.transform.scaleX * fix, scaleY: state.transform.scaleY * fix },
+	};
+}
+
+const animatedSurfaces = new WeakMap<object, { canvases: OffscreenCanvas[]; index: number; lastKey: string }>();
+
+/** Draws the moving background for this frame into one of two canvases. */
+function resolveAnimatedBackgroundNode({
+	node,
+	context,
+}: {
+	node: AnimatedBackgroundNode;
+	context: ResolveContext;
+}): ResolvedBlurBackgroundNodeState | null {
+	const preset = getAnimatedBackground(node.preset);
+	if (!preset || typeof OffscreenCanvas === "undefined") return null;
+	// Drawn at reduced size; it is soft, and the compositor scales it up.
+	const scale = Math.min(1, 960 / Math.max(context.renderer.width, context.renderer.height));
+	const width = Math.max(2, Math.round(context.renderer.width * scale));
+	const height = Math.max(2, Math.round(context.renderer.height * scale));
+	let surface = animatedSurfaces.get(node);
+	if (!surface) {
+		surface = { canvases: [new OffscreenCanvas(width, height), new OffscreenCanvas(width, height)], index: 0, lastKey: "" };
+		animatedSurfaces.set(node, surface);
+	}
+	const seconds = context.time / TICKS_PER_SECOND;
+	const key = `${node.preset}:${Math.round(seconds * 60)}:${width}x${height}`;
+	if (key !== surface.lastKey) {
+		surface.index = (surface.index + 1) % 2;
+		const canvas = surface.canvases[surface.index];
+		if (canvas.width !== width || canvas.height !== height) {
+			canvas.width = width;
+			canvas.height = height;
+		}
+		const ctx = canvas.getContext("2d");
+		if (!ctx) return null;
+		ctx.clearRect(0, 0, width, height);
+		preset.draw(ctx, width, height, seconds);
+		surface.lastKey = key;
+	}
+	const canvas = surface.canvases[surface.index];
+	return { backdropSource: { source: canvas, width, height }, passes: [] };
 }

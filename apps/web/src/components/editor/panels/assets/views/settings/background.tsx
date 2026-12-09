@@ -20,6 +20,7 @@ import { syntaxUIGradients } from "@/data/colors/syntax-ui";
 import { useEditor } from "@/editor/use-editor";
 import { effectPreviewService } from "@/services/renderer/effect-preview";
 import { cn } from "@/utils/ui";
+import { AnimatedBackgroundPicker } from "@/background/animated/picker";
 
 const BLUR_PREVIEW_UNIFORM_DIMENSIONS = {
 	width: 1920,
@@ -267,6 +268,14 @@ export function BackgroundContent() {
 				</SectionHeader>
 				<SectionContent>
 					<div className="flex flex-wrap gap-2">{blurPreviews}</div>
+				</SectionContent>
+			</Section>
+			<Section collapsible defaultOpen={true} sectionKey="background-animated">
+				<SectionHeader>
+					<SectionTitle>Animated</SectionTitle>
+				</SectionHeader>
+				<SectionContent>
+					<AnimatedBackgroundPicker />
 				</SectionContent>
 			</Section>
 			{COLOR_SECTIONS.map((section) => (

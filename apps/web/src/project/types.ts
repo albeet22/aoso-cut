@@ -10,6 +10,11 @@ export type TBackground =
 	| {
 			type: "blur";
 			blurIntensity: number;
+	  }
+	| {
+			/** A moving background from @/background/animated/presets. */
+			type: "animated";
+			preset: string;
 	  };
 
 export interface TCanvasSize {

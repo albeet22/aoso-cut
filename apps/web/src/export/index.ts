@@ -8,7 +8,7 @@ export const EXPORT_QUALITY_VALUES = [
 	"very_high",
 ] as const;
 
-export const EXPORT_FORMAT_VALUES = ["mp4", "webm", "gif", "mp3", "wav"] as const;
+export const EXPORT_FORMAT_VALUES = ["mp4", "hevc", "webm", "gif", "mp3", "wav"] as const;
 
 /** Formats with sound only (no picture). */
 export const AUDIO_ONLY_FORMATS: readonly string[] = ["mp3", "wav"];
@@ -55,7 +55,8 @@ export function getExportFileExtension({
 }: {
 	format: ExportFormat;
 }): string {
-	return `.${format}`;
+	// H.265 video still goes in an .mp4 file.
+	return format === "hevc" ? ".mp4" : `.${format}`;
 }
 
 export function downloadBuffer({

@@ -358,9 +358,9 @@ function PreviewCanvas({
 									width: viewport.sceneWidth,
 									height: viewport.sceneHeight,
 									background:
-										activeProject.settings.background.type === "blur"
-											? "transparent"
-											: activeProject?.settings.background.color,
+										activeProject.settings.background.type === "color"
+											? activeProject.settings.background.color
+											: "transparent",
 								}}
 							/>
 								<PreviewOverlayLayer

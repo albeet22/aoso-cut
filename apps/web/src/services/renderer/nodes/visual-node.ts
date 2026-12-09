@@ -8,6 +8,7 @@ import type { ClipMotion } from "@/motion/definitions";
 import type { ClipFx } from "@/fx/definitions";
 import type { ClipGrade } from "@/grade/types";
 import type { StabilizeData } from "@/tracking/types";
+import type { ClipStyle } from "@/clip-style/style";
 import type { FxLayer } from "@/fx/layers";
 import type { TransitionFrame } from "@/transitions/definitions";
 
@@ -30,6 +31,8 @@ export interface VisualNodeParams {
 	grade?: ClipGrade;
 	/** Camera-shake correction (video clips). */
 	stabilize?: StabilizeData;
+	/** Rounded corners, border and shadow (video and image clips). */
+	clipStyle?: ClipStyle;
 	/** In / Out / Loop clip animation. */
 	motion?: ClipMotion;
 	/** Clip video effects. */

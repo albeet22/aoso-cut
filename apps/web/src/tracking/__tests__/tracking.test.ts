@@ -144,3 +144,74 @@ describe("follow", () => {
 		expect(at(0.5).x).toBeCloseTo(420, 0);
 	});
 });
+
+describe("auto reframe", () => {
+	test("the crop follows a moving object and stays inside the frame", async () => {
+		const { columnInterest, bestWindowCenter, cameraPath, cropFraction } = await import("@/tracking/reframe");
+		const w = 160;
+		const h = 90;
+		const frameWith = (x: number) => {
+			const data = new Float32Array(w * h).fill(0.4);
+			for (let y = 30; y < 60; y++) for (let dx = -4; dx <= 4; dx++) if (x + dx >= 0 && x + dx < w) data[y * w + x + dx] = 1;
+			return { width: w, height: h, data };
+		};
+		const fraction = cropFraction({ width: 1920, height: 1080 }, { width: 1080, height: 1920 });
+		expect(fraction).toBeCloseTo(0.316, 2);
+		const xs = Array.from({ length: 30 }, (_, i) => 20 + i * 4);
+		const centers: number[] = [];
+		let prev = null;
+		for (const x of xs) {
+			const f = frameWith(x);
+			centers.push(bestWindowCenter(columnInterest(prev, f), fraction));
+			prev = f;
+		}
+		const path = cameraPath(centers, fraction, 2, 0.02);
+		// Late in the clip the object is on the right, early on the left.
+		expect(path[25]).toBeGreaterThan(path[3] + 0.3);
+		for (const c of path) {
+			expect(c).toBeGreaterThanOrEqual(fraction / 2 - 1e-9);
+			expect(c).toBeLessThanOrEqual(1 - fraction / 2 + 1e-9);
+		}
+		// Object at x=116 (0.725) is inside the crop around path[24].
+		expect(Math.abs(path[24] - 116 / w)).toBeLessThan(fraction / 2);
+	});
+});
+
+describe("reframe keyframes", () => {
+	test("fills the tall canvas and pans within the picture", async () => {
+		const { reframeElement } = await import("@/tracking/reframe-action");
+		const { resolveTransformAtTime } = await import("@/rendering/animation-values");
+		const { TICKS_PER_SECOND } = await import("@/wasm");
+		const T = TICKS_PER_SECOND;
+		const element = {
+			type: "video",
+			id: "v",
+			startTime: 0,
+			duration: 4 * T,
+			trimStart: 0,
+			trimEnd: 0,
+			params: { "transform.positionX": 0, "transform.positionY": 0, "transform.scaleX": 1, "transform.scaleY": 1 },
+		} as never;
+		const canvas = { width: 1080, height: 1920 };
+		const { params, animations } = reframeElement({
+			element,
+			asset: { width: 1920, height: 1080 } as never,
+			canvas,
+			times: [0, 1, 2, 3, 4],
+			centers: [0.2, 0.3, 0.5, 0.7, 0.95],
+		});
+		// Cover: 1920×1080 into 1080×1920 → shown 3413 px wide.
+		expect(params["transform.scaleX"]).toBeCloseTo(3.16, 1);
+		const x = (s: number) =>
+			resolveTransformAtTime({
+				baseTransform: { position: { x: 0, y: 0 }, scaleX: 1, scaleY: 1, rotate: 0 },
+				animations,
+				localTime: s * T,
+			}).position.x;
+		const limit = (3413.33 - 1080) / 2;
+		expect(x(2)).toBeCloseTo(0, 0);
+		expect(x(0)).toBeLessThanOrEqual(limit + 0.5);
+		expect(x(4)).toBeGreaterThanOrEqual(-limit - 0.5);
+		expect(x(0)).toBeGreaterThan(x(4));
+	});
+});

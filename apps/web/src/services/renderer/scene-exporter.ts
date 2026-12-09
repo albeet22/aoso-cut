@@ -203,9 +203,9 @@ export class SceneExporter extends EventEmitter<SceneExporterEvents> {
 				: new BufferTarget(),
 		});
 
-		const codec = this.format === "webm" ? "vp9" : "avc";
+		const codec = this.format === "webm" ? "vp9" : this.format === "hevc" ? "hevc" : "avc";
 		const hardwareAcceleration = await pickHardwareAcceleration({
-			codec: codec === "avc" ? "avc1.640033" : "vp09.00.40.08",
+			codec: codec === "avc" ? "avc1.640033" : codec === "hevc" ? "hvc1.1.6.L150.90" : "vp09.00.40.08",
 			width: this.outputWidth,
 			height: this.outputHeight,
 			bitrate: bitrateFor({

@@ -1,6 +1,7 @@
 import type { ClipGrade } from "@/grade/types";
 import type { CompoundInfo } from "@/compound/tracks";
 import type { StabilizeData, TrackingData } from "@/tracking/types";
+import type { ClipStyle } from "@/clip-style/style";
 import type { TextReveal } from "@/text/reveal";
 import type { SpeedCurve } from "@/retime/curve";
 import type { VoiceEffect } from "@/audio-effects/voice-effects";
@@ -140,6 +141,8 @@ interface BaseTimelineElement {
 	colorFilter?: ClipColorFilter;
 	/** Colour grading: wheels, curves, HSL and LUT (video and image clips). */
 	grade?: ClipGrade;
+	/** Rounded corners, border and shadow (video and image clips). */
+	clipStyle?: ClipStyle;
 	/** In / Out / Loop animation presets. */
 	motion?: ClipMotion;
 	/** Clip video effects (WebGL), applied before compositing. */
