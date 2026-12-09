@@ -160,7 +160,12 @@ export const packProvider = createLocalLibraryProvider({
 	groups: [
 		{ key: "badges", title: "Badges" },
 		{ key: "arabic", title: "عربي" },
+		{ key: "words", title: "Words" },
+		{ key: "sale", title: "Sale & offers" },
 		{ key: "callouts", title: "Bubbles & arrows" },
+		{ key: "social", title: "Icons" },
+		{ key: "numbers", title: "Numbers" },
+		{ key: "frames", title: "Frames" },
 		{ key: "decor", title: "Decorations" },
 	],
 });

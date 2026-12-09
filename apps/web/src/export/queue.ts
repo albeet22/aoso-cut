@@ -8,12 +8,15 @@ import { toast } from "sonner";
 import { create } from "zustand";
 import type { EditorCore } from "@/core";
 import { downloadBuffer, type ExportOptions } from "@/export";
+import { useShare } from "@/export/components/share-dialog";
 
 export type JobStatus = "waiting" | "running" | "done" | "failed" | "cancelled";
 
 export interface ExportJob {
 	id: string;
 	filename: string;
+	/** Where the Windows app saved it, for sharing. */
+	path?: string;
 	mimeType: string;
 	options: ExportOptions;
 	status: JobStatus;
@@ -76,7 +79,10 @@ async function pump(editor: EditorCore): Promise<void> {
 				} else if (result.success) {
 					if (result.buffer) downloadBuffer({ buffer: result.buffer, filename: next.filename, mimeType: next.mimeType });
 					update(next.id, { status: "done", progress: 1 });
-					toast.success("Export finished", { description: next.filename });
+					toast.success("Export finished", {
+						description: next.filename,
+						action: { label: "Share", onClick: () => useShare.getState().open({ name: next.filename, path: next.path }) },
+					});
 				} else {
 					update(next.id, { status: "failed", error: result.error });
 					toast.error("Export failed", { description: next.filename });

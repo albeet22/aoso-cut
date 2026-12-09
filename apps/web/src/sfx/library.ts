@@ -16,8 +16,9 @@ import {
 	sweepFilter,
 	tone,
 } from "./synth";
+import { MORE_SFX } from "./more";
 
-export type SfxCategory = "transitions" | "ui" | "funny" | "impacts" | "game" | "everyday";
+export type SfxCategory = "transitions" | "ui" | "funny" | "impacts" | "game" | "everyday" | "drums" | "musical" | "scifi" | "nature";
 
 export interface SfxDefinition {
 	id: string;
@@ -34,6 +35,10 @@ export const SFX_CATEGORIES: Array<{ key: SfxCategory; title: string }> = [
 	{ key: "funny", title: "Funny" },
 	{ key: "game", title: "Game & retro" },
 	{ key: "everyday", title: "Everyday" },
+	{ key: "drums", title: "Drums & beats" },
+	{ key: "musical", title: "Musical stingers" },
+	{ key: "scifi", title: "Sci-fi & tech" },
+	{ key: "nature", title: "Nature & weather" },
 ];
 
 const done = (channels: Float32Array[]) => normalize(declick(channels));
@@ -550,6 +555,8 @@ export const SFX_LIBRARY: SfxDefinition[] = [
 		},
 	},
 ];
+
+SFX_LIBRARY.push(...(MORE_SFX as SfxDefinition[]));
 
 const byId = new Map(SFX_LIBRARY.map((s) => [s.id, s]));
 

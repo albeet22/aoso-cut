@@ -1,0 +1,825 @@
+[
+ {
+  "family": "Abril Fatface",
+  "slug": "abril-fatface",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Alexandria",
+  "slug": "alexandria",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": true
+ },
+ {
+  "family": "Alfa Slab One",
+  "slug": "alfa-slab-one",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Almarai",
+  "slug": "almarai",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": true
+ },
+ {
+  "family": "Amiri",
+  "slug": "amiri",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": true
+ },
+ {
+  "family": "Anton",
+  "slug": "anton",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Archivo Black",
+  "slug": "archivo-black",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Aref Ruqaa",
+  "slug": "aref-ruqaa",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": true
+ },
+ {
+  "family": "Audiowide",
+  "slug": "audiowide",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Baloo Bhaijaan 2",
+  "slug": "baloo-bhaijaan-2",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": true
+ },
+ {
+  "family": "Bangers",
+  "slug": "bangers",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Barlow Condensed",
+  "slug": "barlow-condensed",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Bebas Neue",
+  "slug": "bebas-neue",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Black Ops One",
+  "slug": "black-ops-one",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Blaka",
+  "slug": "blaka",
+  "weights": [
+   400
+  ],
+  "arabic": true
+ },
+ {
+  "family": "Bowlby One",
+  "slug": "bowlby-one",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Bungee",
+  "slug": "bungee",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Bungee Shade",
+  "slug": "bungee-shade",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Cairo",
+  "slug": "cairo",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": true
+ },
+ {
+  "family": "Caveat",
+  "slug": "caveat",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Changa",
+  "slug": "changa",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": true
+ },
+ {
+  "family": "Cinzel",
+  "slug": "cinzel",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Comfortaa",
+  "slug": "comfortaa",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Courier Prime",
+  "slug": "courier-prime",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Creepster",
+  "slug": "creepster",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Dancing Script",
+  "slug": "dancing-script",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": false
+ },
+ {
+  "family": "DM Serif Display",
+  "slug": "dm-serif-display",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "El Messiri",
+  "slug": "el-messiri",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": true
+ },
+ {
+  "family": "Exo 2",
+  "slug": "exo-2",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Fredoka",
+  "slug": "fredoka",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Gloria Hallelujah",
+  "slug": "gloria-hallelujah",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Great Vibes",
+  "slug": "great-vibes",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Gulzar",
+  "slug": "gulzar",
+  "weights": [
+   400
+  ],
+  "arabic": true
+ },
+ {
+  "family": "Harmattan",
+  "slug": "harmattan",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": true
+ },
+ {
+  "family": "IBM Plex Sans Arabic",
+  "slug": "ibm-plex-sans-arabic",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": true
+ },
+ {
+  "family": "Indie Flower",
+  "slug": "indie-flower",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Inter",
+  "slug": "inter",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Jomhuria",
+  "slug": "jomhuria",
+  "weights": [
+   400
+  ],
+  "arabic": true
+ },
+ {
+  "family": "Josefin Sans",
+  "slug": "josefin-sans",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Kalam",
+  "slug": "kalam",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Kanit",
+  "slug": "kanit",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Katibeh",
+  "slug": "katibeh",
+  "weights": [
+   400
+  ],
+  "arabic": true
+ },
+ {
+  "family": "Kufam",
+  "slug": "kufam",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": true
+ },
+ {
+  "family": "Lalezar",
+  "slug": "lalezar",
+  "weights": [
+   400
+  ],
+  "arabic": true
+ },
+ {
+  "family": "Lateef",
+  "slug": "lateef",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": true
+ },
+ {
+  "family": "Lato",
+  "slug": "lato",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Lemonada",
+  "slug": "lemonada",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": true
+ },
+ {
+  "family": "Lobster",
+  "slug": "lobster",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Lora",
+  "slug": "lora",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Luckiest Guy",
+  "slug": "luckiest-guy",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Mada",
+  "slug": "mada",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": true
+ },
+ {
+  "family": "Marhey",
+  "slug": "marhey",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": true
+ },
+ {
+  "family": "Markazi Text",
+  "slug": "markazi-text",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": true
+ },
+ {
+  "family": "Merriweather",
+  "slug": "merriweather",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Mirza",
+  "slug": "mirza",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": true
+ },
+ {
+  "family": "Monoton",
+  "slug": "monoton",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Montserrat",
+  "slug": "montserrat",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Noto Kufi Arabic",
+  "slug": "noto-kufi-arabic",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": true
+ },
+ {
+  "family": "Noto Naskh Arabic",
+  "slug": "noto-naskh-arabic",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": true
+ },
+ {
+  "family": "Noto Sans Arabic",
+  "slug": "noto-sans-arabic",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": true
+ },
+ {
+  "family": "Nunito",
+  "slug": "nunito",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Open Sans",
+  "slug": "open-sans",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Orbitron",
+  "slug": "orbitron",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Oswald",
+  "slug": "oswald",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Pacifico",
+  "slug": "pacifico",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Permanent Marker",
+  "slug": "permanent-marker",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Playfair Display",
+  "slug": "playfair-display",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Poppins",
+  "slug": "poppins",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Press Start 2P",
+  "slug": "press-start-2p",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Qahiri",
+  "slug": "qahiri",
+  "weights": [
+   400
+  ],
+  "arabic": true
+ },
+ {
+  "family": "Quicksand",
+  "slug": "quicksand",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Rajdhani",
+  "slug": "rajdhani",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Rakkas",
+  "slug": "rakkas",
+  "weights": [
+   400
+  ],
+  "arabic": true
+ },
+ {
+  "family": "Raleway",
+  "slug": "raleway",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Readex Pro",
+  "slug": "readex-pro",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": true
+ },
+ {
+  "family": "Reem Kufi",
+  "slug": "reem-kufi",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": true
+ },
+ {
+  "family": "Righteous",
+  "slug": "righteous",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Roboto",
+  "slug": "roboto",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Rock Salt",
+  "slug": "rock-salt",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Rubik",
+  "slug": "rubik",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": true
+ },
+ {
+  "family": "Russo One",
+  "slug": "russo-one",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Satisfy",
+  "slug": "satisfy",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Scheherazade New",
+  "slug": "scheherazade-new",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": true
+ },
+ {
+  "family": "Shadows Into Light",
+  "slug": "shadows-into-light",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Shrikhand",
+  "slug": "shrikhand",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Sigmar One",
+  "slug": "sigmar-one",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Silkscreen",
+  "slug": "silkscreen",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Special Elite",
+  "slug": "special-elite",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Staatliches",
+  "slug": "staatliches",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Tajawal",
+  "slug": "tajawal",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": true
+ },
+ {
+  "family": "Teko",
+  "slug": "teko",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Titan One",
+  "slug": "titan-one",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Vazirmatn",
+  "slug": "vazirmatn",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": true
+ },
+ {
+  "family": "VT323",
+  "slug": "vt323",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Yeseva One",
+  "slug": "yeseva-one",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Zain",
+  "slug": "zain",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": true
+ }
+]

@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { loadFullFont } from "@/fonts/google-fonts";
 import { SYSTEM_FONTS } from "@/fonts/system-fonts";
+import { BUNDLED_FONT_FAMILIES, BUNDLED_FONTS } from "@/fonts/bundled-fonts";
 import type { FontAtlas, FontAtlasEntry } from "@/fonts/types";
 import { useFontAtlas } from "@/fonts/use-font-atlas";
 import { cn } from "@/utils/ui";
@@ -20,8 +21,8 @@ import { TextIcon } from "@hugeicons/core-free-icons";
 
 const FONT_TABS = [
 	{ key: "all", label: "All fonts" },
-	{ key: "my-fonts", label: "My fonts" },
-	{ key: "favorites", label: "Favorites" },
+	{ key: "offline", label: "Built-in" },
+	{ key: "arabic", label: "Arabic" },
 ] as const;
 
 type FontTab = (typeof FONT_TABS)[number]["key"];
@@ -50,10 +51,19 @@ export function FontPicker({
 	const { atlas, status, fontNames, retry: handleRetry } = useFontAtlas({ open });
 
 	const filteredFonts = useMemo(() => {
-		if (!search) return fontNames;
+		// Fonts shipped with the app work offline; list them first.
+		const known = new Set(fontNames);
+		const builtIn = BUNDLED_FONTS.filter((f) => known.has(f.family));
+		const base =
+			activeTab === "offline"
+				? builtIn.map((f) => f.family)
+				: activeTab === "arabic"
+					? builtIn.filter((f) => f.arabic).map((f) => f.family)
+					: [...builtIn.map((f) => f.family), ...fontNames.filter((n) => !BUNDLED_FONT_FAMILIES.has(n))];
+		if (!search) return base;
 		const query = search.toLowerCase();
-		return fontNames.filter((name) => name.toLowerCase().includes(query));
-	}, [fontNames, search]);
+		return base.filter((name) => name.toLowerCase().includes(query));
+	}, [fontNames, search, activeTab]);
 
 	const listHeight = Math.min(
 		MAX_LIST_HEIGHT,

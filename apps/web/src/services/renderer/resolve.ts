@@ -1,3 +1,4 @@
+import { measureSpanAsync } from "@/diagnostics/render-perf";
 import { placeFollowingRegions } from "@/tracking/privacy";
 import { mediaTimeToSeconds, roundMediaTime, TICKS_PER_SECOND } from "@/wasm";
 import { getElementLocalTime } from "@/animation";
@@ -312,7 +313,7 @@ async function resolveVideoNode({
 			if (weight > 0.03 && weight < 0.97) blend = { next: pair.next, weight: Math.round(weight * 32) / 32 };
 		}
 	} else {
-		frame = await videoCache.getFrameAt(frameRequest);
+		frame = await measureSpanAsync({ name: "decode", fn: () => videoCache.getFrameAt(frameRequest) });
 	}
 	if (!frame) {
 		return null;

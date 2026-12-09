@@ -54,6 +54,118 @@ export interface FilterPreset {
 	parts: FilterParts;
 }
 
+
+/**
+ * Families of looks made from a few numbers each (see MORE_FILTERS below):
+ * the same idea at different strengths and tints.
+ */
+function family(prefix: string, name: string, rows: FilterParts[]): FilterPreset[] {
+	return rows.map((parts, i) => ({ id: `${prefix}-${i + 1}`, name: `${name} ${i + 1}`, parts }));
+}
+
+const MORE_FILTERS: FilterPreset[] = [
+	...family("portrait", "Portrait", [
+		{ brightness: 0.06, contrast: -0.08, saturate: -0.05 },
+		{ brightness: 0.1, contrast: -0.12, saturate: 0.05, sepia: 0.08 },
+		{ brightness: 0.04, contrast: 0.04, saturate: -0.15, sepia: 0.12 },
+		{ brightness: 0.12, contrast: -0.18, saturate: -0.1, hue: -4 },
+		{ brightness: 0.08, saturate: 0.12, sepia: 0.15, hue: -6 },
+		{ brightness: 0.05, contrast: -0.05, saturate: -0.25 },
+		{ brightness: 0.14, contrast: -0.1, saturate: 0.1, hue: 4 },
+		{ contrast: 0.08, saturate: -0.08, sepia: 0.2 },
+	]),
+	...family("food", "Food", [
+		{ saturate: 0.35, contrast: 0.08, sepia: 0.08 },
+		{ saturate: 0.5, brightness: 0.06, hue: -5 },
+		{ saturate: 0.25, contrast: 0.15, sepia: 0.15, hue: -8 },
+		{ saturate: 0.4, brightness: 0.1, contrast: -0.05 },
+		{ saturate: 0.6, contrast: 0.1, sepia: 0.05 },
+		{ saturate: 0.3, brightness: 0.04, sepia: 0.22, hue: -10 },
+	]),
+	...family("landscape", "Landscape", [
+		{ saturate: 0.45, contrast: 0.15 },
+		{ saturate: 0.35, contrast: 0.2, hue: 6 },
+		{ saturate: 0.55, contrast: 0.1, hue: -6 },
+		{ saturate: 0.25, contrast: 0.25, brightness: -0.04 },
+		{ saturate: 0.6, contrast: 0.18, hue: 10 },
+		{ saturate: 0.4, brightness: 0.08, hue: 14 },
+		{ saturate: 0.3, contrast: 0.3, brightness: -0.08, hue: -12 },
+		{ saturate: 0.7, contrast: 0.05, brightness: 0.05 },
+	]),
+	...family("film", "Film", [
+		{ contrast: -0.12, saturate: -0.2, sepia: 0.15 },
+		{ contrast: -0.08, saturate: -0.1, sepia: 0.25, hue: -6 },
+		{ contrast: 0.1, saturate: -0.3, sepia: 0.1, brightness: -0.04 },
+		{ contrast: -0.15, saturate: 0.1, sepia: 0.3, hue: 6 },
+		{ contrast: 0.05, saturate: -0.15, hue: 12, brightness: 0.03 },
+		{ contrast: -0.2, saturate: -0.25, sepia: 0.35 },
+		{ contrast: 0.15, saturate: -0.05, sepia: 0.18, hue: -14 },
+		{ contrast: -0.05, saturate: 0.2, sepia: 0.12, hue: 18 },
+	]),
+	...family("mono", "Mono", [
+		{ grayscale: 1, contrast: 0.1 },
+		{ grayscale: 1, contrast: 0.35, brightness: -0.05 },
+		{ grayscale: 1, contrast: -0.15, brightness: 0.1 },
+		{ grayscale: 1, sepia: 0.35, contrast: 0.05 },
+		{ grayscale: 1, sepia: 0.6, contrast: -0.05, hue: -10 },
+		{ grayscale: 1, sepia: 0.5, hue: 180, saturate: 0.4 },
+		{ grayscale: 1, contrast: 0.5, brightness: -0.12 },
+		{ grayscale: 0.85, contrast: 0.15, saturate: -0.2 },
+	]),
+	...family("moody", "Moody", [
+		{ brightness: -0.12, contrast: 0.15, saturate: -0.3 },
+		{ brightness: -0.08, contrast: 0.2, saturate: -0.2, hue: 10 },
+		{ brightness: -0.15, contrast: 0.1, saturate: -0.4, sepia: 0.1 },
+		{ brightness: -0.1, contrast: 0.25, saturate: 0.1, hue: -15 },
+		{ brightness: -0.18, contrast: 0.3, saturate: -0.15 },
+		{ brightness: -0.06, contrast: 0.12, saturate: -0.5, hue: 20 },
+		{ brightness: -0.12, saturate: -0.25, sepia: 0.2, hue: -20 },
+		{ brightness: -0.2, contrast: 0.35, saturate: 0.2, hue: 190 },
+	]),
+	...family("vintage", "Vintage", [
+		{ sepia: 0.45, contrast: -0.1, brightness: 0.05 },
+		{ sepia: 0.35, saturate: -0.2, hue: -10 },
+		{ sepia: 0.55, contrast: 0.1, brightness: -0.05 },
+		{ sepia: 0.3, saturate: 0.2, hue: 12, contrast: -0.08 },
+		{ sepia: 0.25, saturate: -0.35, brightness: 0.1 },
+		{ sepia: 0.6, saturate: -0.1, contrast: -0.15, brightness: 0.08 },
+		{ sepia: 0.4, hue: -25, saturate: 0.1 },
+		{ sepia: 0.2, hue: 25, saturate: -0.1, contrast: 0.05 },
+	]),
+	...family("neon", "Neon", [
+		{ saturate: 0.9, contrast: 0.2, hue: 30 },
+		{ saturate: 0.9, contrast: 0.2, hue: -40 },
+		{ saturate: 1.1, contrast: 0.25, hue: 120 },
+		{ saturate: 1, contrast: 0.15, hue: 200 },
+		{ saturate: 0.8, contrast: 0.3, hue: 280, brightness: -0.05 },
+		{ saturate: 1.2, contrast: 0.1, hue: 160 },
+	]),
+	...family("pastel", "Pastel", [
+		{ brightness: 0.15, contrast: -0.2, saturate: -0.2 },
+		{ brightness: 0.18, contrast: -0.25, saturate: -0.1, hue: 10 },
+		{ brightness: 0.12, contrast: -0.15, saturate: -0.3, hue: -15 },
+		{ brightness: 0.2, contrast: -0.3, sepia: 0.1 },
+		{ brightness: 0.14, contrast: -0.2, saturate: 0.05, hue: 30 },
+		{ brightness: 0.16, contrast: -0.22, saturate: -0.15, hue: -35 },
+	]),
+	...family("cinema", "Cinema", [
+		{ contrast: 0.2, saturate: -0.1, hue: -12, brightness: -0.04 },
+		{ contrast: 0.25, saturate: 0.05, hue: 8, sepia: 0.08 },
+		{ contrast: 0.15, saturate: -0.2, hue: 15 },
+		{ contrast: 0.3, saturate: -0.05, brightness: -0.08, sepia: 0.12 },
+		{ contrast: 0.18, saturate: 0.15, hue: -22 },
+		{ contrast: 0.22, saturate: -0.3, brightness: -0.02 },
+		{ contrast: 0.12, saturate: 0.1, sepia: 0.2, hue: -6 },
+		{ contrast: 0.28, saturate: -0.15, hue: 190, sepia: 0.05 },
+	]),
+	...family("season", "Season", [
+		{ saturate: 0.3, sepia: 0.25, hue: -12, brightness: 0.04 },
+		{ saturate: 0.4, contrast: 0.05, hue: 8, brightness: 0.08 },
+		{ saturate: -0.2, hue: 15, brightness: 0.1, contrast: -0.05 },
+		{ saturate: 0.2, sepia: 0.35, hue: -18, contrast: 0.08 },
+	]),
+];
+
 export const FILTER_PRESETS: FilterPreset[] = [
 	{ id: "vivid", name: "Vivid", parts: { saturate: 0.55, contrast: 0.12 } },
 	{ id: "pop", name: "Pop", parts: { saturate: 0.8, contrast: 0.2, brightness: 0.04 } },
@@ -85,6 +197,7 @@ export const FILTER_PRESETS: FilterPreset[] = [
 	{ id: "steel", name: "Cold steel", parts: { sepia: 0.6, saturate: -0.3, hue: 180, contrast: 0.12 } },
 	{ id: "punch", name: "Punch", parts: { contrast: 0.35, saturate: 0.35, brightness: -0.02 } },
 	{ id: "soft-glow", name: "Soft glow", parts: { brightness: 0.15, contrast: -0.12, saturate: 0.1 } },
+	...MORE_FILTERS,
 ];
 
 const presetById = new Map(FILTER_PRESETS.map((preset) => [preset.id, preset]));

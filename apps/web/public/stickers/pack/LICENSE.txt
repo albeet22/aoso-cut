@@ -2,5 +2,7 @@ AOSO CUT sticker pack
 Copyright (C) 2026 AWS ALRAMMAHI
 Licensed under the GNU Lesser General Public License v3.0 or later.
 
-Lettering uses the Cairo font (Arabic) and the Bangers font (English),
-both under the SIL Open Font License 1.1, converted to outlines.
+Original artwork, drawn by apps/web/scripts/make-stickers.py.
+Lettering uses the Cairo, Lalezar and Aref Ruqaa fonts (Arabic) and the
+Bangers and Anton fonts (English), all under the SIL Open Font License 1.1,
+converted to outlines.

@@ -6,6 +6,7 @@ const path = require("path");
 const http = require("http");
 const { registerUpdater } = require("./updater");
 const { registerCapture } = require("./capture");
+const { registerShare } = require("./share");
 
 // A fixed port keeps the page origin stable, so projects and imported media
 // stored in the app's browser storage survive between launches.
@@ -23,6 +24,10 @@ app.setName(APP_NAME);
 app.commandLine.appendSwitch("enable-gpu-rasterization");
 app.commandLine.appendSwitch("ignore-gpu-blocklist");
 app.commandLine.appendSwitch("enable-zero-copy");
+// Hardware decoding of phone (HEVC / H.265) videos, and no slowdown when the
+// window is in the background.
+app.commandLine.appendSwitch("enable-features", "PlatformHEVCDecoderSupport");
+app.commandLine.appendSwitch("disable-renderer-backgrounding");
 
 let serverProcess = null;
 let mainWindow = null;
@@ -181,6 +186,7 @@ if (!app.requestSingleInstanceLock()) {
     Menu.setApplicationMenu(null);
     registerUpdater({ allowedOrigin: URL_ROOT });
     registerCapture({ allowedOrigin: URL_ROOT });
+    registerShare({ allowedOrigin: URL_ROOT });
     app.setAboutPanelOptions({
       applicationName: APP_NAME,
       copyright: "Copyright (C) 2026 AWS ALRAMMAHI. Licensed under LGPL-3.0-or-later.",

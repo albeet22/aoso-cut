@@ -1,3 +1,4 @@
+import { measureSpanAsync } from "@/diagnostics/render-perf";
 import {
 	Input,
 	ALL_FORMATS,
@@ -21,7 +22,7 @@ import {
  */
 
 /** Frames buffered ahead of the one on screen. */
-const READ_AHEAD = 6;
+const READ_AHEAD = 10;
 /** Canvas pool must exceed what we hold at once (current + queue + in flight). */
 const POOL_SIZE = READ_AHEAD + 4;
 /** Within this distance ahead we decode forward instead of seeking. */
@@ -140,14 +141,14 @@ export class VideoCache {
 				time < stream.current.timestamp + FORWARD_WINDOW_SECONDS;
 
 			if (ahead) {
-				const frame = await this.advanceTo({ stream, time });
+				const frame = await measureSpanAsync({ name: "video.advance", fn: () => this.advanceTo({ stream, time }) });
 				if (frame) {
 					this.fill(stream);
 					return frame;
 				}
 			}
 
-			const frame = await this.seek({ stream, time });
+			const frame = await measureSpanAsync({ name: "video.seek", fn: () => this.seek({ stream, time }) });
 			this.fill(stream);
 			return frame;
 		} catch (error) {

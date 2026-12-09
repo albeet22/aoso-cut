@@ -10,14 +10,53 @@ import { designBiquad, runBiquad } from "@/audio-effects/smart-audio";
 
 export const MUSIC_RATE = 44100;
 
-export type MusicMood = "lofi" | "upbeat" | "epic" | "calm" | "arabic";
+/** The five arrangements the generator knows; every mood uses one of them. */
+type Engine = "lofi" | "upbeat" | "epic" | "calm" | "arabic";
 
-export const MUSIC_MOODS: Array<{ id: MusicMood; name: string; hint: string; bpm: number }> = [
-	{ id: "lofi", name: "Lo-fi chill", hint: "Relaxed beats for vlogs and study videos", bpm: 80 },
-	{ id: "upbeat", name: "Upbeat pop", hint: "Happy, energetic, for reels and ads", bpm: 118 },
-	{ id: "epic", name: "Epic cinematic", hint: "Big drums and strings for trailers", bpm: 90 },
-	{ id: "calm", name: "Calm piano", hint: "Soft piano and pads, no drums", bpm: 70 },
-	{ id: "arabic", name: "Arabic groove", hint: "Hijaz melody over a maqsoum rhythm", bpm: 100 },
+export type MusicMood =
+	| Engine
+	| "hiphop" | "jazzy" | "nostalgic" | "sad" | "romantic" | "dreamy" | "dance" | "corporate"
+	| "kids" | "summer" | "action" | "suspense" | "heroic" | "kurd" | "oriental";
+
+interface MoodInfo {
+	id: MusicMood;
+	name: string;
+	hint: string;
+	bpm: number;
+	engine: Engine;
+	progressions?: number[][][];
+	scale?: number[];
+}
+
+const MINOR_PROGRESSIONS = [
+	[[57, 60, 64], [53, 57, 60], [55, 59, 62], [52, 55, 59]],
+	[[57, 60, 64], [50, 53, 57], [53, 57, 60], [52, 56, 59]],
+];
+const MINOR_SCALE = [57, 59, 60, 62, 64, 65, 67, 69, 72];
+const SUS_PROGRESSIONS = [[[48, 53, 55, 60], [50, 55, 57, 62], [53, 58, 60, 65], [55, 60, 62, 67]]];
+const PENTATONIC = [60, 62, 64, 67, 69, 72, 74, 76, 79];
+
+export const MUSIC_MOODS: MoodInfo[] = [
+	{ id: "lofi", name: "Lo-fi chill", hint: "Relaxed beats for vlogs and study videos", bpm: 80, engine: "lofi" },
+	{ id: "upbeat", name: "Upbeat pop", hint: "Happy, energetic, for reels and ads", bpm: 118, engine: "upbeat" },
+	{ id: "epic", name: "Epic cinematic", hint: "Big drums and strings for trailers", bpm: 90, engine: "epic" },
+	{ id: "calm", name: "Calm piano", hint: "Soft piano and pads, no drums", bpm: 70, engine: "calm" },
+	{ id: "arabic", name: "Arabic groove", hint: "Hijaz melody over a maqsoum rhythm", bpm: 100, engine: "arabic" },
+	{ id: "hiphop", name: "Hip-hop beat", hint: "Head-nodding minor beat", bpm: 92, engine: "lofi", progressions: MINOR_PROGRESSIONS, scale: MINOR_SCALE },
+	{ id: "jazzy", name: "Jazzy café", hint: "Slow, warm seventh chords", bpm: 72, engine: "lofi" },
+	{ id: "nostalgic", name: "Nostalgic", hint: "Dusty, slow and wistful", bpm: 66, engine: "lofi", progressions: MINOR_PROGRESSIONS },
+	{ id: "sad", name: "Sad piano", hint: "Minor piano for emotional moments", bpm: 60, engine: "calm", progressions: MINOR_PROGRESSIONS, scale: MINOR_SCALE },
+	{ id: "romantic", name: "Romantic", hint: "Gentle piano for weddings and love stories", bpm: 66, engine: "calm" },
+	{ id: "dreamy", name: "Dreamy", hint: "Floating suspended chords", bpm: 76, engine: "calm", progressions: SUS_PROGRESSIONS },
+	{ id: "dance", name: "Dance", hint: "Four-on-the-floor party energy", bpm: 126, engine: "upbeat" },
+	{ id: "corporate", name: "Corporate", hint: "Bright and positive for business videos", bpm: 106, engine: "upbeat", scale: PENTATONIC },
+	{ id: "kids", name: "Kids & fun", hint: "Playful and bouncy", bpm: 132, engine: "upbeat", scale: PENTATONIC },
+	{ id: "summer", name: "Summer", hint: "Sunny pop for travel and beach videos", bpm: 112, engine: "upbeat", progressions: [[[53, 57, 60], [48, 52, 55], [50, 53, 57], [55, 59, 62]]] },
+	{ id: "action", name: "Action", hint: "Fast drums and strings for chases", bpm: 122, engine: "epic" },
+	{ id: "suspense", name: "Suspense", hint: "Dark and slow, builds tension", bpm: 68, engine: "epic", progressions: [[[50, 53, 57], [49, 53, 56], [50, 53, 57], [46, 49, 53]]] },
+	{ id: "heroic", name: "Heroic", hint: "Major-key triumph", bpm: 96, engine: "epic", progressions: [[[48, 52, 55], [53, 57, 60], [55, 59, 62], [48, 52, 55]]], scale: [60, 62, 64, 65, 67, 69, 71, 72] },
+	{ id: "kurd", name: "Maqam Kurd", hint: "Melancholic Arabic melody", bpm: 92, engine: "arabic", progressions: [[[50, 53, 57], [48, 51, 55], [46, 50, 53], [50, 53, 57]]], scale: [62, 63, 65, 67, 69, 70, 72, 74, 75] },
+	{ id: "oriental", name: "Oriental dance", hint: "Fast darbuka for celebrations", bpm: 118, engine: "arabic" },
 ];
 
 // ------------------------------------------------------------------ helpers
@@ -235,7 +274,7 @@ function lead(freq: number, length: number, wave: "triangle" | "square" = "trian
 // ------------------------------------------------------------------ composition
 
 /** Chords as MIDI notes (root first). */
-const PROGRESSIONS: Record<MusicMood, number[][][]> = {
+const PROGRESSIONS: Record<Engine, number[][][]> = {
 	lofi: [
 		[[57, 60, 64, 67], [53, 57, 60, 64], [48, 52, 55, 59], [55, 59, 62, 65]],
 		[[50, 53, 57, 60], [55, 59, 62, 65], [48, 52, 55, 59], [57, 60, 64, 67]],
@@ -259,7 +298,7 @@ const PROGRESSIONS: Record<MusicMood, number[][][]> = {
 };
 
 /** Scales for melodies (MIDI). Arabic uses D Hijaz: D Eb F# G A Bb C. */
-const SCALES: Record<MusicMood, number[]> = {
+const SCALES: Record<Engine, number[]> = {
 	lofi: [57, 60, 62, 64, 67, 69, 72, 74, 76],
 	upbeat: [60, 62, 64, 67, 69, 72, 74, 76],
 	epic: [62, 64, 65, 67, 69, 70, 72, 74],
@@ -276,24 +315,26 @@ export interface MusicOptions {
 /** Composes and renders a piece; returns [left, right] at MUSIC_RATE. */
 export function generateMusic({ mood, seconds: length, seed = 1 }: MusicOptions): Float32Array[] {
 	const info = MUSIC_MOODS.find((m) => m.id === mood) ?? MUSIC_MOODS[0];
+	const engine = info.engine;
 	const rand = random(seed * 7919 + mood.length * 104729);
 	const totalSamples = seconds(Math.max(3, Math.min(600, length)));
 	const beat = 60 / info.bpm;
 	const bar = beat * 4;
 	const bars = Math.ceil(totalSamples / MUSIC_RATE / bar) + 1;
-	const progression = PROGRESSIONS[mood][Math.floor(rand() * PROGRESSIONS[mood].length)];
-	const scale = SCALES[mood];
-	const transpose = mood === "arabic" ? 0 : Math.floor(rand() * 5) - 2;
+	const progressions = info.progressions ?? PROGRESSIONS[engine];
+	const progression = progressions[Math.floor(rand() * progressions.length)];
+	const scale = info.scale ?? SCALES[engine];
+	const transpose = engine === "arabic" ? 0 : Math.floor(rand() * 5) - 2;
 
 	const drums = track(totalSamples);
 	const harmony = track(totalSamples);
 	const bass = track(totalSamples);
 	const melody = track(totalSamples);
 	const at = (t: number) => Math.round(t * MUSIC_RATE);
-	const swing = mood === "lofi" ? 0.06 : 0;
+	const swing = engine === "lofi" ? 0.06 : 0;
 
-	const k = kick(mood === "upbeat" ? 1 : 0.9);
-	const s = snare(rand, mood === "upbeat");
+	const k = kick(engine === "upbeat" ? 1 : 0.9);
+	const s = snare(rand, engine === "upbeat");
 	const h = hat(rand);
 	const ho = hat(rand, true);
 	const dum = darbuka("dum", rand);
@@ -310,27 +351,27 @@ export function generateMusic({ mood, seconds: length, seed = 1 }: MusicOptions)
 		const section = Math.floor(b / 8) % 2; // A / B sections
 
 		// ----- drums
-		if (mood === "lofi") {
+		if (engine === "lofi") {
 			for (let i = 0; i < 4; i++) {
 				const bt = t0 + i * beat;
 				if (i === 0 || (i === 2 && rand() < 0.6)) addAt(drums, at(bt), k, 0.75);
 				if (i === 1 || i === 3) addAt(drums, at(bt), s, intro ? 0 : 0.32);
 				for (const off of [0, 0.5]) addAt(drums, at(bt + (off ? beat / 2 + swing : 0)), h, 0.12, 0.2);
 			}
-		} else if (mood === "upbeat") {
+		} else if (engine === "upbeat") {
 			for (let i = 0; i < 4; i++) {
 				const bt = t0 + i * beat;
 				addAt(drums, at(bt), k, 0.85);
 				if (!intro && (i === 1 || i === 3)) addAt(drums, at(bt), s, 0.4);
 				addAt(drums, at(bt + beat / 2), i === 3 && b % 4 === 3 ? ho : h, 0.16, 0.25);
 			}
-		} else if (mood === "epic") {
+		} else if (engine === "epic") {
 			if (!intro) {
 				const hits = [0, 1.5, 2, 3, 3.5];
 				for (const hpos of hits) addAt(drums, at(t0 + hpos * beat), tom(hpos % 1 ? 82 : 55), 0.55);
 			}
 			addAt(drums, at(t0), k, 0.9);
-		} else if (mood === "arabic") {
+		} else if (engine === "arabic") {
 			// Maqsoum: dum tak - tak dum - tak -
 			const pattern: Array<[number, "dum" | "tak"]> = [
 				[0, "dum"],
@@ -346,9 +387,9 @@ export function generateMusic({ mood, seconds: length, seed = 1 }: MusicOptions)
 		}
 
 		// ----- harmony
-		if (mood === "lofi" || mood === "calm") {
-			const decay = mood === "calm" ? 1.2 : 2;
-			if (mood === "calm") {
+		if (engine === "lofi" || engine === "calm") {
+			const decay = engine === "calm" ? 1.2 : 2;
+			if (engine === "calm") {
 				// Arpeggios.
 				for (let i = 0; i < 8; i++) {
 					const note = chord[(i * (rand() < 0.2 ? 2 : 1)) % chord.length] + (i >= 4 ? 12 : 0);
@@ -360,13 +401,13 @@ export function generateMusic({ mood, seconds: length, seed = 1 }: MusicOptions)
 					for (const note of chord) addAt(harmony, at(t0 + off * beat), keys(midiToHz(note), beat * 2, decay), 0.07, 0);
 				}
 			}
-		} else if (mood === "upbeat") {
+		} else if (engine === "upbeat") {
 			for (let i = 0; i < 8; i++) {
 				if (i % 2 === 0 && rand() < 0.3) continue;
 				for (const note of chord) addAt(harmony, at(t0 + i * (beat / 2)), pluck(midiToHz(note + 12), 0.4, rand, 0.99, 0.6), 0.09, 0.3);
 			}
 			if (section === 1) addAt(harmony, at(t0), pad(chord.map((n) => midiToHz(n + 12)), bar, 2500), 0.12);
-		} else if (mood === "epic") {
+		} else if (engine === "epic") {
 			addAt(harmony, at(t0), pad(chord.map(midiToHz), bar, 1500), 0.28);
 			if (!intro) {
 				// Staccato strings in eighths.
@@ -375,39 +416,39 @@ export function generateMusic({ mood, seconds: length, seed = 1 }: MusicOptions)
 					addAt(harmony, at(t0 + i * (beat / 2)), s8, 0.22, i % 2 ? 0.4 : -0.4);
 				}
 			}
-		} else if (mood === "arabic") {
+		} else if (engine === "arabic") {
 			addAt(harmony, at(t0), pad([midiToHz(50), midiToHz(57)], bar, 900), 0.12);
 		}
 
 		// ----- bass
-		const root = chord[0] - 24 + (mood === "arabic" ? 12 : 0);
-		if (mood === "upbeat") {
+		const root = chord[0] - 24 + (engine === "arabic" ? 12 : 0);
+		if (engine === "upbeat") {
 			for (let i = 0; i < 8; i++) addAt(bass, at(t0 + i * (beat / 2)), bassNote(midiToHz(root + (i % 2 ? 12 : 0)), beat * 0.45, "saw"), 0.32);
-		} else if (mood === "epic") {
+		} else if (engine === "epic") {
 			addAt(bass, at(t0), bassNote(midiToHz(root), bar * 0.95, "saw"), 0.38);
-		} else if (mood !== "calm") {
+		} else if (engine !== "calm") {
 			addAt(bass, at(t0), bassNote(midiToHz(root), beat * 1.8), 0.42);
 			addAt(bass, at(t0 + 2.5 * beat), bassNote(midiToHz(root + (rand() < 0.5 ? 7 : 0)), beat * 1.2), 0.35);
 		}
 
 		// ----- melody (from the 3rd bar on, follows the motif)
-		if (!intro && (mood !== "lofi" || section === 1 || b % 4 >= 2)) {
-			const notes = mood === "arabic" ? 8 : mood === "epic" ? 4 : 6;
+		if (!intro && (engine !== "lofi" || section === 1 || b % 4 >= 2)) {
+			const notes = engine === "arabic" ? 8 : engine === "epic" ? 4 : 6;
 			const step = bar / notes;
 			for (let i = 0; i < notes; i++) {
-				if (rand() < (mood === "arabic" ? 0.1 : 0.25)) continue;
+				if (rand() < (engine === "arabic" ? 0.1 : 0.25)) continue;
 				const degree = (motif[(i + b * (section + 1)) % motif.length] + (section ? 2 : 0)) % scale.length;
-				const note = scale[degree] + (mood === "epic" ? 0 : transpose) + (mood === "calm" ? 12 : 0);
+				const note = scale[degree] + (engine === "epic" ? 0 : transpose) + (engine === "calm" ? 12 : 0);
 				const length = step * (rand() < 0.3 ? 2 : 1);
 				const voice =
-					mood === "arabic"
+					engine === "arabic"
 						? pluck(midiToHz(note), length + 0.4, rand, 0.997, 0.55)
-						: mood === "upbeat"
+						: engine === "upbeat"
 							? lead(midiToHz(note + 12), length * 0.9, "square")
-							: mood === "calm"
+							: engine === "calm"
 								? keys(midiToHz(note), length * 2, 1.5)
 								: lead(midiToHz(note), length * 0.95, "triangle");
-				addAt(melody, at(t0 + i * step), voice, mood === "arabic" ? 0.42 : mood === "calm" ? 0.2 : 0.15, mood === "arabic" ? -0.15 : 0.1);
+				addAt(melody, at(t0 + i * step), voice, engine === "arabic" ? 0.42 : engine === "calm" ? 0.2 : 0.15, engine === "arabic" ? -0.15 : 0.1);
 			}
 		}
 	}
@@ -427,7 +468,7 @@ export function generateMusic({ mood, seconds: length, seed = 1 }: MusicOptions)
 			right[i] += part.right[i] * gain;
 		}
 	}
-	if (mood === "lofi") {
+	if (engine === "lofi") {
 		// Warm tape tone and a little vinyl crackle.
 		for (const data of [left, right]) runBiquad(designBiquad("lowpass", 5500, 0, 0.7, MUSIC_RATE), data);
 		for (let i = 0; i < totalSamples; i++) {

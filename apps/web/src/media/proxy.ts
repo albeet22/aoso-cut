@@ -210,6 +210,7 @@ export function getPreviewProxy({
 			}
 			if (!(await needsProxy(file))) {
 				entries.set(key, { state: "skipped", file: null, progress: 0 });
+				skipped.set(key, { file, name });
 				return;
 			}
 			entries.set(key, { state: "queued", file: null, progress: 0 });
@@ -222,6 +223,42 @@ export function getPreviewProxy({
 		}
 	})();
 	return null;
+}
+
+/** Videos that didn't need a proxy by their size alone (kept for reportSlowPreview). */
+const skipped = new Map<string, { file: File; name: string }>();
+const slowChecked = new Set<string>();
+
+/**
+ * The preview couldn't keep up while playing these videos: make proxies for
+ * any of them above 720p even though their size alone didn't call for one.
+ * Returns how many proxies were queued.
+ */
+export function reportSlowPreview(mediaIds: string[]): number {
+	if (disabled || quality === "original") return 0;
+	let queued = 0;
+	for (const [key, item] of skipped) {
+		if (slowChecked.has(key) || !mediaIds.some((id) => key.startsWith(id.replace(/[^a-zA-Z0-9_-]/g, "_")))) continue;
+		slowChecked.add(key);
+		void (async () => {
+			const input = new Input({ source: new BlobSource(item.file), formats: ALL_FORMATS });
+			try {
+				const track = await input.getPrimaryVideoTrack();
+				if (!track || Math.min(track.displayWidth, track.displayHeight) <= PROXY_HEIGHT) return;
+				skipped.delete(key);
+				entries.set(key, { state: "queued", file: null, progress: 0 });
+				queue.push({ key, file: item.file, name: item.name });
+				emit();
+				void runQueue();
+			} catch {
+				// Leave it on the original.
+			} finally {
+				input.dispose?.();
+			}
+		})();
+		queued++;
+	}
+	return queued;
 }
 
 /** Proxies being made right now, for a small status indicator. */

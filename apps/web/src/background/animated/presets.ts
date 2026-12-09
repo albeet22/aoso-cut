@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 // Copyright (C) 2026 AWS ALRAMMAHI
 /** Moving backgrounds, drawn fresh for each frame (original designs). */
+import { MORE_ANIMATED_BACKGROUNDS } from "./more-presets";
 
 export type Ctx2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
@@ -154,6 +155,7 @@ export const ANIMATED_BACKGROUNDS: AnimatedBackground[] = [
 			blob(ctx, w * (0.5 + 0.25 * Math.sin(t * 0.17 + 1)), h * (0.8 + 0.1 * Math.cos(t * 0.27)), s * 0.45, "rgba(200,255,220,0.8)");
 		},
 	},
+	...MORE_ANIMATED_BACKGROUNDS,
 ];
 
 export function getAnimatedBackground(id: string): AnimatedBackground | null {

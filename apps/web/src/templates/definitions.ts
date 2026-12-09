@@ -8,6 +8,7 @@
  */
 import type { ClipFx } from "@/fx/definitions";
 import type { ClipMotion } from "@/motion/definitions";
+import { MORE_TEMPLATES } from "./more-definitions";
 
 export interface TemplateClip {
 	/** Which picked media (0-based, wraps around). */
@@ -209,6 +210,7 @@ export const PROJECT_TEMPLATES: ProjectTemplate[] = [
 			};
 		},
 	},
+	...MORE_TEMPLATES,
 ];
 
 export function getTemplate(id: string): ProjectTemplate | null {

@@ -6,6 +6,8 @@ import { CoverDialog } from "@/thumbnail/components/cover-dialog";
 import { isQueueRunning, queueExport, useExportQueue } from "@/export/queue";
 import { ExportQueueIndicator } from "@/export/components/queue-indicator";
 import { ImagesSection } from "@/export/components/images-section";
+import { pickDesktopTarget } from "@/export/desktop-file";
+import { ShareDialog, useShare } from "@/export/components/share-dialog";
 import { InterchangeSection } from "@/export/components/interchange-section";
 import { ChaptersDialog } from "@/chapters/components/chapters-dialog";
 import { toast } from "sonner";
@@ -138,6 +140,7 @@ export function ExportButton() {
 			{hasProject && <ExportPopover onOpenChange={setIsExportPopoverOpen} onCover={() => setCoverOpen(true)} onChapters={() => setChaptersOpen(true)} />}
 			{coverOpen && <CoverDialog isOpen={coverOpen} onOpenChange={setCoverOpen} />}
 			{chaptersOpen && <ChaptersDialog isOpen={chaptersOpen} onOpenChange={setChaptersOpen} />}
+			<ShareDialog />
 		</Popover>
 		</>
 	);
@@ -216,7 +219,10 @@ function ExportPopover({
 		if (!activeProject) return;
 		const filename = `${activeProject.metadata.name} (review).mp4`;
 		let writable: WritableStream | undefined;
-		const picker = (
+		const desktopTarget = await pickDesktopTarget(filename, ".mp4");
+		if (desktopTarget === null) return;
+		if (desktopTarget) writable = desktopTarget.writable;
+		const picker = desktopTarget ? undefined : (
 			window as unknown as {
 				showSaveFilePicker?: (options: unknown) => Promise<{ createWritable: () => Promise<WritableStream> }>;
 			}
@@ -231,7 +237,8 @@ function ExportPopover({
 			}
 		}
 		queueExport(editor, {
-			filename,
+			filename: desktopTarget?.name ?? filename,
+			path: desktopTarget?.path,
 			mimeType: "video/mp4",
 			options: {
 				format: "mp4",
@@ -256,7 +263,10 @@ function ExportPopover({
 		const mimeType = getExportMimeType({ format });
 		const filename = `${activeProject.metadata.name}${extension}`;
 		let writable: WritableStream | undefined;
-		const picker = (
+		const desktopTarget = await pickDesktopTarget(filename, extension);
+		if (desktopTarget === null) return;
+		if (desktopTarget) writable = desktopTarget.writable;
+		const picker = desktopTarget ? undefined : (
 			window as unknown as {
 				showSaveFilePicker?: (options: unknown) => Promise<{ createWritable: () => Promise<WritableStream> }>;
 			}
@@ -274,7 +284,8 @@ function ExportPopover({
 			}
 		}
 		queueExport(editor, {
-			filename,
+			filename: desktopTarget?.name ?? filename,
+			path: desktopTarget?.path,
 			mimeType,
 			options: {
 				format,
@@ -301,7 +312,10 @@ function ExportPopover({
 		// Ask where to save first, then write the video straight into that file:
 		// no copy of the whole video in memory, so big exports (4GB+) work.
 		let writable: WritableStream | undefined;
-		const picker = (
+		const desktopTarget = await pickDesktopTarget(filename, extension);
+		if (desktopTarget === null) return;
+		if (desktopTarget) writable = desktopTarget.writable;
+		const picker = desktopTarget ? undefined : (
 			window as unknown as {
 				showSaveFilePicker?: (options: unknown) => Promise<{
 					createWritable: () => Promise<WritableStream>;
@@ -346,9 +360,10 @@ function ExportPopover({
 		}
 
 		if (result.success && result.savedToFile) {
-			toast.success("Export finished", { description: `Saved ${filename}` });
+			toast.success("Export finished", { description: `Saved ${desktopTarget?.name ?? filename}` });
 			editor.project.clearExportState();
 			onOpenChange(false);
+			useShare.getState().open({ name: desktopTarget?.name ?? filename, path: desktopTarget?.path });
 			return;
 		}
 
@@ -361,6 +376,7 @@ function ExportPopover({
 
 			editor.project.clearExportState();
 			onOpenChange(false);
+			useShare.getState().open({ name: filename });
 		}
 	};
 

@@ -14,6 +14,21 @@ export interface DesktopBridge {
 		install: () => Promise<{ ok: boolean; version?: string; error?: string }>;
 		onProgress: (listener: (value: number) => void) => () => void;
 	};
+	/** Saving exports to a chosen file (absent in older app builds). */
+	files?: {
+		saveDialog: (name: string, extension: string) => Promise<{ ok: boolean; path?: string; name?: string; cancelled?: boolean }>;
+		open: (path: string) => Promise<{ ok: boolean; id?: string; error?: string }>;
+		write: (id: string, position: number, data: Uint8Array) => Promise<{ ok: boolean; error?: string }>;
+		close: (id: string, keep: boolean) => Promise<{ ok: boolean; error?: string }>;
+		reveal: (path: string) => Promise<{ ok: boolean }>;
+		openPath: (path: string) => Promise<{ ok: boolean; error?: string }>;
+	};
+	/** Sharing a saved export (absent in older app builds). */
+	share?: {
+		openSite: (site: string) => Promise<{ ok: boolean }>;
+		phoneStart: (path: string) => Promise<{ ok: boolean; url?: string; qr?: string | null; minutes?: number; error?: string }>;
+		phoneStop: () => Promise<{ ok: boolean }>;
+	};
 	/** Screen recording (absent in older app builds). */
 	capture?: {
 		sources: () => Promise<

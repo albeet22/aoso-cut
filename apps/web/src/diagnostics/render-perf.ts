@@ -180,3 +180,20 @@ function flush(): void {
 	counters.clear();
 	framesSinceFlush = 0;
 }
+
+/** Span means so far (ms), for scripted measurements: window.__renderPerfSpans(). */
+export function renderPerfSpanMeans(): Record<string, { count: number; meanMs: number }> {
+	const out: Record<string, { count: number; meanMs: number }> = {};
+	for (const [name, stats] of spans) {
+		if (stats.samples.length === 0) continue;
+		out[name] = {
+			count: stats.samples.length,
+			meanMs: +(stats.samples.reduce((a, b) => a + b, 0) / stats.samples.length).toFixed(2),
+		};
+	}
+	return out;
+}
+
+if (typeof window !== "undefined") {
+	(window as unknown as { __renderPerfSpans?: typeof renderPerfSpanMeans }).__renderPerfSpans = renderPerfSpanMeans;
+}

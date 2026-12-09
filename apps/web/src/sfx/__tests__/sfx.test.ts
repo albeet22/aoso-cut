@@ -16,7 +16,8 @@ test("every sound renders clean, audible stereo", () => {
 		expect(l.length).toBe(r.length);
 		const seconds = l.length / SFX_RATE;
 		expect(seconds).toBeGreaterThan(0.04);
-		expect(seconds).toBeLessThan(5);
+		// Beats loop for a bar or two; everything else is short.
+		expect(seconds).toBeLessThan(8);
 		let peak = 0;
 		let nonFinite = 0;
 		for (const data of channels!) {
@@ -34,7 +35,7 @@ test("every sound renders clean, audible stereo", () => {
 		expect(Math.abs(l[l.length - 1])).toBeLessThan(1e-6);
 	}
 	expect(SFX_LIBRARY.length).toBeGreaterThanOrEqual(30);
-});
+}, 120_000);
 
 test("rendering is deterministic", () => {
 	const a = SFX_LIBRARY.find((s) => s.id === "applause")!.render();

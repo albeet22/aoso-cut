@@ -1,5 +1,8 @@
 "use client";
 
+import { reportSlowPreview } from "@/media/proxy";
+import { toast } from "sonner";
+import type { EditorCore } from "@/core";
 import { hasSoundReactiveGraphics, refreshSoundAnalysis } from "@/audio-visual/analyze";
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -32,6 +35,50 @@ import {
 	PreviewViewportProvider,
 	usePreviewViewportState,
 } from "./preview-viewport";
+
+/** With window.__renderPerf on, keeps preview frame counts and times in window.__previewStats. */
+function notePreviewFrame(ms: number) {
+	if (typeof window === "undefined" || !(window as { __renderPerf?: boolean }).__renderPerf) return;
+	const w = window as unknown as { __previewStats?: { frames: number; totalMs: number; maxMs: number } };
+	const stats = (w.__previewStats ??= { frames: 0, totalMs: 0, maxMs: 0 });
+	stats.frames++;
+	stats.totalMs += ms;
+	stats.maxMs = Math.max(stats.maxMs, ms);
+}
+
+/**
+ * Watches how long preview frames take while playing. When the preview keeps
+ * falling well behind (under half the frame rate for a few seconds), lighter
+ * copies are made of the videos under the playhead (see media/proxy.ts).
+ */
+const speedWatch = { since: 0, frames: 0, warned: false };
+function watchPlaybackSpeed(editor: EditorCore, _ms: number, fps: number) {
+	const now = performance.now();
+	if (!speedWatch.since || now - speedWatch.since > 6000) {
+		// A new stretch of playback.
+		speedWatch.since = now;
+		speedWatch.frames = 0;
+	}
+	speedWatch.frames++;
+	const elapsed = now - speedWatch.since;
+	if (elapsed < 3000) return;
+	const slow = speedWatch.frames < (fps * elapsed * 0.5) / 1000;
+	speedWatch.since = now;
+	speedWatch.frames = 0;
+	if (!slow) return;
+	const playhead = editor.playback.getCurrentTime();
+	const tracks = editor.scenes.getActiveScene().tracks;
+	const ids = [tracks.main, ...tracks.overlay]
+		.flatMap((t) => t.elements as Array<{ type: string; mediaId?: string; startTime: number; duration: number }>)
+		.filter((e) => e.type === "video" && e.mediaId && playhead >= e.startTime && playhead < e.startTime + e.duration)
+		.map((e) => e.mediaId as string);
+	if (reportSlowPreview(ids) > 0 && !speedWatch.warned) {
+		speedWatch.warned = true;
+		toast.info("Making the preview smoother", {
+			description: "Light copies of these videos are being prepared for editing. Export still uses the originals.",
+		});
+	}
+}
 
 function usePreviewSize() {
 	const canvasSize = useEditor(
@@ -258,10 +305,14 @@ function PreviewCanvas({
 		renderingRef.current = true;
 		lastSceneRef.current = renderTree;
 		lastFrameRef.current = frame;
+		const started = performance.now();
 		renderer
 			.render({ node: renderTree, time: renderTime })
 			.then(() => {
 				renderingRef.current = false;
+				const ms = performance.now() - started;
+				notePreviewFrame(ms);
+				if (editor.playback.getIsPlaying()) watchPlaybackSpeed(editor, ms, renderer.fps.numerator / renderer.fps.denominator);
 			});
 	}, [renderer, renderTree, editor.playback, editor.timeline]);
 

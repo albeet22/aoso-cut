@@ -86,7 +86,11 @@ export function TextView() {
 			startTime: editor.playback.getCurrentTime(),
 		});
 		editor.timeline.insertElement({
-			element: preset.motion ? { ...element, motion: preset.motion } : element,
+			element: {
+				...element,
+				...(preset.motion ? { motion: preset.motion } : {}),
+				...(preset.letterAnim ? { letterAnim: preset.letterAnim } : {}),
+			},
 			placement: { mode: "auto" },
 		});
 	};

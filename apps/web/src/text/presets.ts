@@ -6,8 +6,9 @@
  * font size (see readTextOutlineAndShadow).
  */
 import type { ClipMotion } from "@/motion/definitions";
+import type { LetterAnim } from "@/text/letters";
 
-export type TextPresetGroup = "titles" | "styled" | "captions" | "arabic" | "fun";
+export type TextPresetGroup = "titles" | "styled" | "captions" | "arabic" | "fun" | "animated" | "neon" | "labels" | "outline" | "elegant";
 
 export interface TextPreset {
 	id: string;
@@ -17,6 +18,8 @@ export interface TextPreset {
 	params: Record<string, string | number | boolean>;
 	/** Optional animation applied when the preset adds a new text. */
 	motion?: ClipMotion;
+	/** Optional letter-by-letter animation for a new text. */
+	letterAnim?: LetterAnim;
 }
 
 export const TEXT_PRESET_GROUPS: Array<{ key: TextPresetGroup; title: string }> = [
@@ -25,6 +28,11 @@ export const TEXT_PRESET_GROUPS: Array<{ key: TextPresetGroup; title: string }> 
 	{ key: "captions", title: "Captions" },
 	{ key: "arabic", title: "عربي" },
 	{ key: "fun", title: "Fun" },
+	{ key: "animated", title: "Animated letters" },
+	{ key: "neon", title: "Neon" },
+	{ key: "outline", title: "Bold & outline" },
+	{ key: "labels", title: "Labels" },
+	{ key: "elegant", title: "Elegant" },
 ];
 
 const NO_BOX = { "background.enabled": false };
@@ -51,6 +59,152 @@ function box(color: string, radius = 30, padX = 30, padY = 14) {
 		"background.offsetY": 0,
 	};
 }
+
+
+// ------------------------------------------------------------------ larger library
+// Built from fonts shipped with the app (they work offline) and a set of
+// colour pairs, so each preset is a distinct font + colour + finish.
+
+const PAIRS: Array<[string, string, string]> = [
+	["Sunshine", "#ffd23f", "#1a1a1a"], ["Ruby", "#ff3b5c", "#ffffff"], ["Ocean", "#1e88e5", "#ffffff"],
+	["Mint", "#2ee6a6", "#0b3d2e"], ["Grape", "#8b5cf6", "#ffffff"], ["Tangerine", "#ff8a00", "#2b1400"],
+	["Snow", "#ffffff", "#111111"], ["Night", "#111111", "#ffffff"], ["Rose", "#ff7eb6", "#3b0020"],
+	["Lime", "#c6ff3d", "#1d2b00"], ["Sky", "#7dd3fc", "#082f49"], ["Gold", "#f5c542", "#3d2a00"],
+];
+
+const OUTLINE_FONTS = ["Bangers", "Anton", "Bebas Neue", "Luckiest Guy", "Bungee", "Archivo Black", "Russo One", "Titan One", "Sigmar One", "Alfa Slab One", "Black Ops One", "Bowlby One"];
+const NEON_FONTS = ["Monoton", "Audiowide", "Orbitron", "Righteous", "Pacifico", "Teko", "Rajdhani", "Exo 2"];
+const ELEGANT_FONTS = ["Playfair Display", "Cinzel", "DM Serif Display", "Great Vibes", "Satisfy", "Dancing Script", "Lora", "Abril Fatface", "Yeseva One", "Merriweather"];
+const LABEL_FONTS = ["Montserrat", "Poppins", "Inter", "Oswald", "Kanit", "Barlow Condensed", "Josefin Sans", "Raleway", "Quicksand", "Comfortaa", "Staatliches", "Fredoka"];
+const ARABIC_FONTS = ["Cairo", "Tajawal", "Almarai", "Changa", "El Messiri", "Lalezar", "Reem Kufi", "Rakkas", "Aref Ruqaa", "Amiri", "Lateef", "Harmattan", "Mada", "Marhey", "Kufam", "Noto Kufi Arabic", "Noto Naskh Arabic", "IBM Plex Sans Arabic", "Readex Pro", "Baloo Bhaijaan 2", "Jomhuria", "Mirza", "Scheherazade New", "Alexandria", "Zain", "Vazirmatn", "Blaka", "Qahiri", "Katibeh", "Lemonada", "Markazi Text", "Gulzar"];
+const AR_SAMPLES = ["مرحباً بكم", "عنوان رائع", "اشترك الآن", "قصة جديدة", "شكراً لكم", "أهلاً وسهلاً"];
+const LETTER_STYLES_FOR_PRESETS: Array<[LetterAnim["style"], string]> = [
+	["pop", "Pop"], ["drop", "Drop"], ["rise", "Rise"], ["spin", "Spin"], ["slide", "Slide"], ["wave", "Wave"], ["bounce", "Bounce"], ["swing", "Swing"], ["jitter", "Jitter"],
+];
+
+function slugOf(text: string): string {
+	return text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+}
+
+const MORE_TEXT_PRESETS: TextPreset[] = [
+	// Bold lettering with a thick edge and a hard shadow.
+	...OUTLINE_FONTS.map((font, i): TextPreset => {
+		const [pairName, fill, edge] = PAIRS[i % PAIRS.length];
+		return {
+			id: `gen-outline-${slugOf(font)}`,
+			name: `${font} ${pairName}`,
+			group: "outline",
+			sample: "BIG NEWS",
+			params: { fontFamily: font, fontSize: 18, color: fill, "stroke.width": 7, "stroke.color": edge, ...NO_BOX, ...shadow("#000000aa", 0, 4, 6) },
+		};
+	}),
+	...OUTLINE_FONTS.map((font, i): TextPreset => {
+		const [pairName, fill] = PAIRS[(i + 5) % PAIRS.length];
+		return {
+			id: `gen-sticker-${slugOf(font)}`,
+			name: `${font} sticker`,
+			group: "outline",
+			sample: "WOW!",
+			params: { fontFamily: font, fontSize: 18, color: "#ffffff", "stroke.width": 10, "stroke.color": fill, ...NO_BOX, ...shadow("#00000066", 10, 0, 6) },
+			motion: { in: { type: "in-pop", duration: 0.4 } },
+		};
+	}),
+	// Neon: glow in the colour of the letters.
+	...NEON_FONTS.flatMap((font, i): TextPreset[] =>
+		[0, 1].map((k) => {
+			const [pairName, glowColour] = PAIRS[(i * 2 + k) % PAIRS.length];
+			return {
+				id: `gen-neon-${slugOf(font)}-${k}`,
+				name: `Neon ${pairName.toLowerCase()} · ${font}`,
+				group: "neon",
+				sample: "OPEN LATE",
+				params: { fontFamily: font, fontSize: 16, color: "#ffffff", "glow.enabled": true, "glow.color": glowColour, "glow.size": 30, "stroke.width": 0, ...NO_BOX, ...NO_SHADOW },
+			};
+		}),
+	),
+	// Labels: text on a coloured box.
+	...LABEL_FONTS.map((font, i): TextPreset => {
+		const [pairName, bg, fg] = PAIRS[(i + 2) % PAIRS.length];
+		return {
+			id: `gen-label-${slugOf(font)}`,
+			name: `${pairName} label · ${font}`,
+			group: "labels",
+			sample: "Read more",
+			params: { fontFamily: font, fontSize: 10, color: fg, "stroke.width": 0, ...NO_SHADOW, ...box(bg, i % 3 === 0 ? 100 : i % 3 === 1 ? 20 : 0, 28, 12) },
+		};
+	}),
+	...LABEL_FONTS.map((font, i): TextPreset => {
+		const [pairName, bg] = PAIRS[(i + 7) % PAIRS.length];
+		return {
+			id: `gen-caption-${slugOf(font)}`,
+			name: `Caption ${pairName.toLowerCase()} · ${font}`,
+			group: "captions",
+			sample: "This is a caption",
+			params: { fontFamily: font, fontSize: 8, color: "#ffffff", "stroke.width": 0, ...NO_SHADOW, ...box(`${bg}d9`, 16, 22, 10) },
+		};
+	}),
+	// Elegant serif and script.
+	...ELEGANT_FONTS.map((font, i): TextPreset => {
+		const [, colour] = PAIRS[[6, 11, 8, 10, 0][i % 5]];
+		return {
+			id: `gen-elegant-${slugOf(font)}`,
+			name: font,
+			group: "elegant",
+			sample: i % 2 ? "Our Wedding" : "Chapter One",
+			params: { fontFamily: font, fontSize: 15, color: colour, "stroke.width": 0, ...NO_BOX, ...shadow("#00000080", 14, 0, 4) },
+			motion: { in: { type: "in-fade", duration: 0.8 } },
+		};
+	}),
+	...ELEGANT_FONTS.slice(0, 6).map((font, i): TextPreset => ({
+		id: `gen-gold-${slugOf(font)}`,
+		name: `Gold · ${font}`,
+		group: "elegant",
+		sample: "Gala Night",
+		params: { fontFamily: font, fontSize: 15, color: "#fff1b8", "gradient.enabled": true, "gradient.color": "#c8901e", "gradient.angle": 180 - i * 10, "stroke.width": 0, ...NO_BOX, ...shadow("#00000099", 10, 0, 4) },
+	})),
+	// Arabic: every Arabic font in two finishes.
+	...ARABIC_FONTS.flatMap((font, i): TextPreset[] => {
+		const [pairName, fill, edge] = PAIRS[i % PAIRS.length];
+		return [
+			{
+				id: `gen-ar-${slugOf(font)}-clean`,
+				name: `${font}`,
+				group: "arabic",
+				sample: AR_SAMPLES[i % AR_SAMPLES.length],
+				params: { fontFamily: font, fontSize: 16, color: "#ffffff", "stroke.width": 0, ...NO_BOX, ...shadow("#000000aa", 12, 0, 4) },
+			},
+			{
+				id: `gen-ar-${slugOf(font)}-bold`,
+				name: `${font} ${pairName}`,
+				group: "arabic",
+				sample: AR_SAMPLES[(i + 3) % AR_SAMPLES.length],
+				params: { fontFamily: font, fontSize: 17, color: fill, "stroke.width": 6, "stroke.color": edge, ...NO_BOX, ...shadow("#00000088", 0, 3, 5) },
+			},
+		];
+	}),
+	// Animated letters (English and Arabic).
+	...LETTER_STYLES_FOR_PRESETS.flatMap(([style, label], i): TextPreset[] => {
+		const [, fill, edge] = PAIRS[(i + 1) % PAIRS.length];
+		return [
+			{
+				id: `gen-anim-${style}`,
+				name: `${label} letters`,
+				group: "animated",
+				sample: "HELLO THERE",
+				params: { fontFamily: OUTLINE_FONTS[i % OUTLINE_FONTS.length], fontSize: 17, color: fill, "stroke.width": 6, "stroke.color": edge, ...NO_BOX, ...shadow("#00000088", 0, 3, 5) },
+				letterAnim: { style, speed: 1, out: false },
+			},
+			{
+				id: `gen-anim-${style}-ar`,
+				name: `${label} · عربي`,
+				group: "animated",
+				sample: "أهلاً بكم في القناة",
+				params: { fontFamily: ARABIC_FONTS[(i * 3) % ARABIC_FONTS.length], fontSize: 16, color: "#ffffff", "stroke.width": 5, "stroke.color": PAIRS[(i + 4) % PAIRS.length][1], ...NO_BOX, ...shadow("#00000088", 0, 3, 5) },
+				letterAnim: { style, speed: 1, out: false },
+			},
+		];
+	}),
+];
 
 export const TEXT_PRESETS: TextPreset[] = [
 	// ---------------------------------------------------------------- titles
@@ -477,6 +631,7 @@ export const TEXT_PRESETS: TextPreset[] = [
 			"stroke.width": 0, ...NO_BOX, ...shadow("#00000080", 16, 0, 5),
 		},
 	},
+	...MORE_TEXT_PRESETS,
 ];
 
 /** Params that make up a style; content and position are left alone. */

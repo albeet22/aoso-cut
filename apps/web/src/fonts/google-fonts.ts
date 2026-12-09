@@ -1,3 +1,4 @@
+import { BUNDLED_FONT_FAMILIES, ensureBundledFontStylesheet } from "./bundled-fonts";
 import type { FontAtlas } from "@/fonts/types";
 import { SYSTEM_FONTS } from "@/fonts/system-fonts";
 
@@ -60,6 +61,17 @@ export async function loadFullFont({
 	weights?: number[];
 }): Promise<void> {
 	if (fullLoaded.has(family)) return;
+	if (BUNDLED_FONT_FAMILIES.has(family)) {
+		// Shipped with the app: works offline, no request to Google.
+		await ensureBundledFontStylesheet();
+		await Promise.all(
+			weights.map((weight) =>
+				document.fonts.load(`${weight} 16px "${family.replace(/"/g, '\\"')}"`, "abc ابج").catch(() => []),
+			),
+		);
+		fullLoaded.add(family);
+		return;
+	}
 
 	const url = `${GOOGLE_FONTS_CSS}?family=${encodeGoogleFontsFamily(family)}:wght@${weights.join(";")}&display=swap`;
 	const link = document.createElement("link");

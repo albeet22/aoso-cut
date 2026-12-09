@@ -11,6 +11,7 @@
  * canvas height).
  */
 import type { ClipMotion } from "@/motion/definitions";
+import { MORE_TITLES } from "./more-definitions";
 
 export type TitleGroup = "lower" | "intro" | "outro";
 
@@ -225,4 +226,5 @@ export const TITLES: TitleDefinition[] = [
 			{ kind: "box", x: 0, y: 0.1, w: 0.14, h: 0.004, fill: "#ffffff", start: 0.8, seconds: 3.2, motion: inOut("in-wipe-right", "out-fade", 0.8, 1) },
 		],
 	},
+	...MORE_TITLES,
 ];
