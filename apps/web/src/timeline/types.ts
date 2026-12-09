@@ -95,6 +95,8 @@ export interface RetimeConfig {
 	maintainPitch?: boolean;
 	/** Speed that changes along the clip; when set, `rate` is not used. */
 	curve?: SpeedCurve;
+	/** Blend neighbouring frames when slowed down (default on). */
+	smooth?: boolean;
 }
 
 interface BaseAudioElement extends BaseTimelineElement {

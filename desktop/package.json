@@ -1,6 +1,6 @@
 {
   "name": "opencut-desktop",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "AOSO CUT video editor by AWS ALRAMMAHI (based on OpenCut)",
   "main": "main.js",
   "author": "AWS ALRAMMAHI",
@@ -22,6 +22,7 @@
     "files": [
       "main.js",
       "updater.js",
+      "capture.js",
       "preload.js",
       "package.json",
       "build/icon.ico",

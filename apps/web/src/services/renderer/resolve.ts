@@ -8,10 +8,13 @@ import {
 import { effectsRegistry, resolveEffectPasses } from "@/effects";
 import type { Effect, EffectPass } from "@/effects/types";
 import { getSourceTimeAtClipTime } from "@/retime";
+import { blendFrames, blendWeight, shouldBlend } from "./frame-blend";
 import { isMotionPreviewPaused } from "@/motion/runtime";
 import {
 	DEFAULT_GRAPHIC_SOURCE_SIZE,
 	GRAPHIC_TIME_PARAM,
+	GRAPHIC_TIMELINE_TIME_PARAM,
+	GRAPHIC_DURATION_PARAM,
 	getGraphicDefinition,
 	resolveGraphicElementParamsAtTime,
 } from "@/graphics";
@@ -289,15 +292,33 @@ async function resolveVideoNode({
 			clipTime,
 			retime: node.params.retime,
 		});
-	const frame = await videoCache.getFrameAt({
+	const sourceSeconds = mediaTimeToSeconds({ time: roundMediaTime({ time: sourceTimeTicks }) });
+	const frameRequest = {
 		mediaId: node.params.mediaId,
 		file: node.params.file,
-		time: mediaTimeToSeconds({ time: roundMediaTime({ time: sourceTimeTicks }) }),
+		time: sourceSeconds,
 		streamKey: node.params.streamKey,
 		maxSize: node.params.maxDecodeSize,
-	});
+	};
+	// Slow motion: mix with the next frame so the picture glides instead of stuttering.
+	let blend: { next: { canvas: HTMLCanvasElement | OffscreenCanvas; timestamp: number }; weight: number } | null = null;
+	let frame;
+	if (shouldBlend(node.params.retime, clipTime)) {
+		const pair = await videoCache.getFramePairAt(frameRequest);
+		frame = pair?.frame ?? null;
+		if (pair?.next) {
+			const weight = blendWeight(sourceSeconds, pair.frame.timestamp, pair.next.timestamp);
+			if (weight > 0.03 && weight < 0.97) blend = { next: pair.next, weight: Math.round(weight * 32) / 32 };
+		}
+	} else {
+		frame = await videoCache.getFrameAt(frameRequest);
+	}
 	if (!frame) {
 		return null;
+	}
+	if (blend) {
+		const mixed = blendFrames(node, frame.canvas, blend.next.canvas, blend.weight);
+		frame = { ...frame, canvas: mixed as unknown as typeof frame.canvas, timestamp: frame.timestamp + blend.weight * 1e-4 };
 	}
 
 	const resolvedState = resolveVisualState({
@@ -474,8 +495,14 @@ function resolveGraphicNode({
 	// A just-drawn arrow would be invisible on its first frame; while the
 	// preview is paused there, show it finished (as motions do).
 	const holdStart = node.params.previewHoldStart && isMotionPreviewPaused() && seconds < 1 / 120;
-	if (getGraphicDefinition({ definitionId: node.params.definitionId }).animated && !holdStart) {
+	const definition = getGraphicDefinition({ definitionId: node.params.definitionId });
+	if (definition.animated && !holdStart) {
 		resolvedParams[GRAPHIC_TIME_PARAM] = Math.round(seconds * 1000) / 1000;
+		resolvedParams[GRAPHIC_TIMELINE_TIME_PARAM] =
+			Math.round(((node.params.timeOffset + visualState.localTime) / TICKS_PER_SECOND) * 1000) / 1000;
+	}
+	if (definition.animated) {
+		resolvedParams[GRAPHIC_DURATION_PARAM] = Math.round((node.params.duration / TICKS_PER_SECOND) * 1000) / 1000;
 	}
 	return { ...visualState, resolvedParams };
 }

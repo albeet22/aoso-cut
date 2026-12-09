@@ -11,6 +11,7 @@ import {
 	Folder01Icon,
 	FolderAddIcon,
 	FolderEditIcon,
+	Layout01Icon,
 	PinIcon,
 	PinOffIcon,
 } from "@hugeicons/core-free-icons";
@@ -41,9 +42,15 @@ import { useProjectOrganizer } from "@/project/organizer";
 import { listVersions, type VersionSummary } from "@/project/versions";
 import { restoreVersion, saveNamedVersion } from "@/project/version-actions";
 import { cn } from "@/utils/ui";
+import { useRouter } from "next/navigation";
+import { saveProjectAsTemplate, startFromTemplate } from "@/user-presets/project-templates";
 
 /** Folder chips above the projects: All, Pinned, your folders, and a new-folder box. */
-export function FolderBar({ counts }: { counts: { all: number; pinned: number; byFolder: Record<string, number> } }) {
+export function FolderBar({
+	counts,
+}: {
+	counts: { all: number; pinned: number; templates: number; byFolder: Record<string, number> };
+}) {
 	const { folders, view, setView, createFolder, renameFolder, deleteFolder } = useProjectOrganizer();
 	const [adding, setAdding] = useState(false);
 	const [name, setName] = useState("");
@@ -71,6 +78,7 @@ export function FolderBar({ counts }: { counts: { all: number; pinned: number; b
 		<div className="flex flex-wrap items-center gap-2 px-4" data-folder-bar>
 			{chip("all", "All projects", counts.all)}
 			{counts.pinned > 0 && chip("pinned", "Pinned", counts.pinned)}
+			{counts.templates > 0 && chip("templates", "Templates", counts.templates)}
 			{folders.map((folder) =>
 				editing === folder.id ? (
 					<Input
@@ -174,7 +182,47 @@ export function OrganizeDropdownItems({ projectId, onVersions }: { projectId: st
 				<HugeiconsIcon icon={Clock01Icon} />
 				Version history…
 			</DropdownMenuItem>
+			<TemplateDropdownItem projectId={projectId} />
 		</>
+	);
+}
+
+function useTemplateAction(projectId: string) {
+	const editor = useEditor();
+	const router = useRouter();
+	const isTemplate = useProjectOrganizer((state) => state.templates.includes(projectId));
+	const run = async () => {
+		try {
+			if (isTemplate) {
+				const id = await startFromTemplate(editor, projectId);
+				router.push(`/editor/${id}`);
+			} else {
+				await saveProjectAsTemplate(editor, projectId);
+				toast.success("Saved as a template", { description: "Find it under Templates here and in the editor's Templates tab." });
+			}
+		} catch (error) {
+			toast.error("Couldn't do that", { description: error instanceof Error ? error.message : undefined });
+		}
+	};
+	return { isTemplate, run };
+}
+
+function TemplateDropdownItem({ projectId }: { projectId: string }) {
+	const { isTemplate, run } = useTemplateAction(projectId);
+	return (
+		<DropdownMenuItem onClick={() => void run()}>
+			<HugeiconsIcon icon={Layout01Icon} />
+			{isTemplate ? "Start a project from this" : "Save as template"}
+		</DropdownMenuItem>
+	);
+}
+
+function TemplateContextItem({ projectId }: { projectId: string }) {
+	const { isTemplate, run } = useTemplateAction(projectId);
+	return (
+		<ContextMenuItem icon={<HugeiconsIcon icon={Layout01Icon} />} onClick={() => void run()}>
+			{isTemplate ? "Start a project from this" : "Save as template"}
+		</ContextMenuItem>
 	);
 }
 
@@ -204,6 +252,7 @@ export function OrganizeContextItems({ projectId, onVersions }: { projectId: str
 			<ContextMenuItem icon={<HugeiconsIcon icon={Clock01Icon} />} onClick={onVersions}>
 				Version history…
 			</ContextMenuItem>
+			<TemplateContextItem projectId={projectId} />
 		</>
 	);
 }

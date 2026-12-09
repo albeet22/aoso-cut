@@ -20,6 +20,7 @@ import {
 	getFxDefinition,
 } from "@/fx/definitions";
 import { applyClipFx } from "@/fx/engine";
+import { effectsFromSet, useUserPresets, type EffectSet } from "@/user-presets/store";
 
 const FX_TARGET_TYPES = new Set(["video", "image", "sticker"]);
 const MAX_FX_PER_CLIP = 6;
@@ -74,6 +75,7 @@ function newId() {
 
 export function ClipFxPanel() {
 	const editor = useEditor();
+	const addEffectSet = useUserPresets((state) => state.addEffectSet);
 	const [query, setQuery] = useState("");
 	const dragStart = useRef<Map<string, number>>(new Map());
 	const targetKey = useEditor((e) =>
@@ -198,6 +200,24 @@ export function ClipFxPanel() {
 				)}
 			</div>
 
+			<EffectSets
+				canSave={applied.length > 0}
+				onSave={() => {
+					const names = applied.map((fx) => getFxDefinition(fx.type)?.name ?? fx.type);
+					addEffectSet({ name: names.slice(0, 3).join(" + "), fx: applied.map(({ id: _id, ...fx }) => fx) });
+					toast.success("Effect set saved", { description: "Use it on any clip from My effect sets." });
+				}}
+				onApply={(set) => {
+					const live = getTargets(editor);
+					if (live.length === 0) {
+						toast.error("Select a clip first");
+						return;
+					}
+					setFx({ editor, targets: live, update: () => effectsFromSet(set, newId) });
+					toast.success(`${set.name} applied`);
+				}}
+			/>
+
 			<input
 				value={query}
 				onChange={(event) => setQuery(event.target.value)}
@@ -321,5 +341,48 @@ export function FxCard({ def, isActive, onPick }: { def: FxDefinition; isActive:
 			<canvas ref={canvasRef} width={160} height={90} className="aspect-video w-full rounded-sm bg-black" />
 			<span className="truncate px-0.5 text-[11px]">{def.name}</span>
 		</button>
+	);
+}
+
+function EffectSets({
+	canSave,
+	onSave,
+	onApply,
+}: {
+	canSave: boolean;
+	onSave: () => void;
+	onApply: (set: EffectSet) => void;
+}) {
+	const sets = useUserPresets((state) => state.effectSets);
+	const remove = useUserPresets((state) => state.remove);
+	if (sets.length === 0 && !canSave) return null;
+	return (
+		<div className="flex flex-col gap-2" data-effect-sets>
+			<div className="flex items-center justify-between gap-2">
+				<p className="text-muted-foreground text-xs">My effect sets</p>
+				{canSave && (
+					<Button size="sm" variant="outline" onClick={onSave}>
+						Save these effects
+					</Button>
+				)}
+			</div>
+			<div className="flex flex-wrap gap-1.5">
+				{sets.map((set) => (
+					<span key={set.id} className="group/set flex items-center rounded-md border">
+						<button type="button" onClick={() => onApply(set)} className="hover:bg-accent px-2 py-1 text-xs" title={`${set.fx.length} effects`}>
+							{set.name}
+						</button>
+						<button
+							type="button"
+							aria-label={`Remove ${set.name}`}
+							onClick={() => remove(set.id)}
+							className="text-muted-foreground hover:text-destructive hidden px-1 text-xs group-hover/set:block"
+						>
+							×
+						</button>
+					</span>
+				))}
+			</div>
+		</div>
 	);
 }

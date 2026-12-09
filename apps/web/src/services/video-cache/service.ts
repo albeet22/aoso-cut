@@ -101,6 +101,25 @@ export class VideoCache {
 		return run;
 	}
 
+	/**
+	 * The frame at `time` and the one after it (if already decoded), for
+	 * blending between them in slow motion.
+	 */
+	async getFramePairAt(params: {
+		mediaId: string;
+		file: File;
+		time: number;
+		streamKey?: string;
+		maxSize?: number;
+	}): Promise<{ frame: WrappedCanvas; next: WrappedCanvas | null } | null> {
+		const frame = await this.getFrameAt(params);
+		if (!frame) return null;
+		const key = `${params.mediaId}|${params.streamKey ?? "default"}|${params.maxSize ?? "full"}`;
+		const stream = this.streams.get(key);
+		const next = stream?.queue.find((f) => f.timestamp > frame.timestamp + 1e-6) ?? null;
+		return { frame, next };
+	}
+
 	private async frameFor({
 		stream,
 		time,

@@ -107,10 +107,11 @@ export default function ProjectsPage() {
 	const filteredProjects = useEditor((e) =>
 		e.project.getFilteredAndSortedProjects({ searchQuery, sortOption }),
 	);
-	const { view, folderOf, pinned, folders } = useProjectOrganizer();
-	const projectsToDisplay = organizeProjects(filteredProjects, { view, folderOf, pinned });
+	const { view, folderOf, pinned, folders, templates } = useProjectOrganizer();
+	const projectsToDisplay = organizeProjects(filteredProjects, { view, folderOf, pinned, templates });
 	const folderCounts = {
-		all: filteredProjects.length,
+		all: filteredProjects.filter((p) => !templates.includes(p.id)).length,
+		templates: filteredProjects.filter((p) => templates.includes(p.id)).length,
 		pinned: filteredProjects.filter((p) => pinned.includes(p.id)).length,
 		byFolder: Object.fromEntries(
 			folders.map((f) => [f.id, filteredProjects.filter((p) => folderOf[p.id] === f.id).length]),
@@ -138,7 +139,9 @@ export default function ProjectsPage() {
 					<p className="text-muted-foreground py-16 text-center text-sm">
 						{view === "pinned"
 							? "No pinned projects. Use a project's ⋯ menu to pin it."
-							: "This folder is empty. Use a project's ⋯ menu → Move to folder."}
+							: view === "templates"
+								? "No templates yet. Use a project's ⋯ menu → Save as template."
+								: "This folder is empty. Use a project's ⋯ menu → Move to folder."}
 					</p>
 				) : projectsToDisplay.length === 0 ? (
 					<EmptyState />

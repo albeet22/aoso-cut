@@ -1,5 +1,10 @@
 "use client";
 
+import { RecordButton } from "@/recording/components/record-dialog";
+import { filterMedia, type MediaFilter, useMediaLibrary, usedMediaIds } from "@/media-library/library";
+import { LibraryBar, MissingMediaBanner } from "@/media-library/components/library-bar";
+import { MediaLibraryMenuItems } from "@/media-library/components/menu-items";
+
 import Image from "next/image";
 import { useMemo, useState } from "react";
 import { PanelView } from "@/components/editor/panels/assets/views/base-panel";
@@ -148,8 +153,22 @@ export function MediaView() {
 		}
 	};
 
+	const [libraryQuery, setLibraryQuery] = useState("");
+	const [libraryFilter, setLibraryFilter] = useState<MediaFilter>("all");
+	const [libraryBin, setLibraryBin] = useState<string | null>(null);
+	const library = useMediaLibrary((s) => s.byProject[activeProject.metadata.id]);
+	const sceneTracks = useEditor((e) => e.scenes.getActiveScene().tracks);
 	const filteredMediaItems = useMemo(() => {
-		const filtered = mediaFiles.filter((item) => !item.ephemeral);
+		const filtered = filterMedia(
+			mediaFiles.filter((item) => !item.ephemeral),
+			{
+				query: libraryQuery,
+				filter: libraryFilter,
+				bin: libraryBin,
+				library: library ?? { bins: [], binOf: {}, favourites: [] },
+				used: usedMediaIds([{ tracks: sceneTracks }]),
+			},
+		);
 
 		filtered.sort((a, b) => {
 			let valueA: string | number;
@@ -182,7 +201,7 @@ export function MediaView() {
 		});
 
 		return filtered;
-	}, [mediaFiles, mediaSortBy, mediaSortOrder]);
+	}, [mediaFiles, mediaSortBy, mediaSortOrder, libraryQuery, libraryFilter, libraryBin, library, sceneTracks]);
 	const orderedMediaIds = useMemo(() => {
 		return filteredMediaItems.map((item) => item.id);
 	}, [filteredMediaItems]);
@@ -208,7 +227,20 @@ export function MediaView() {
 				contentClassName="h-full"
 				{...dragProps}
 			>
-				{isDragOver || filteredMediaItems.length === 0 ? (
+				<MissingMediaBanner />
+				{mediaFiles.some((item) => !item.ephemeral) && (
+					<LibraryBar
+						query={libraryQuery}
+						onQuery={setLibraryQuery}
+						filter={libraryFilter}
+						onFilter={setLibraryFilter}
+						bin={libraryBin}
+						onBin={setLibraryBin}
+					/>
+				)}
+				{!isDragOver && filteredMediaItems.length === 0 && mediaFiles.some((item) => !item.ephemeral) ? (
+					<p className="text-muted-foreground py-8 text-center text-xs">Nothing matches. Try another search or filter.</p>
+				) : isDragOver || filteredMediaItems.length === 0 ? (
 					<MediaDragOverlay
 						isVisible={true}
 						isProcessing={isProcessing}
@@ -337,6 +369,7 @@ function MediaItemWithContextMenu({
 		<ContextMenu>
 			<ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
 			<ContextMenuContent>
+				<MediaLibraryMenuItems item={item} ids={idsToDelete} />
 				<ContextMenuItem>Export clips</ContextMenuItem>
 				<ContextMenuItem
 					variant="destructive"
@@ -617,6 +650,7 @@ function MediaActions({
 					</TooltipContent>
 				</Tooltip>
 			</TooltipProvider>
+			<RecordButton disabled={isProcessing} />
 			<Button
 				variant="outline"
 				onClick={onImport}

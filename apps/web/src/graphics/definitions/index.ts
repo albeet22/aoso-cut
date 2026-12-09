@@ -4,6 +4,7 @@ import { polygonGraphicDefinition } from "./polygon";
 import { rectangleGraphicDefinition } from "./rectangle";
 import { starGraphicDefinition } from "./star";
 import { ANNOTATION_GRAPHICS } from "./annotations";
+import { AUDIO_GRAPHICS } from "./audio-reactive";
 
 const defaultGraphicDefinitions = [
 	rectangleGraphicDefinition,
@@ -11,6 +12,7 @@ const defaultGraphicDefinitions = [
 	polygonGraphicDefinition,
 	starGraphicDefinition,
 	...ANNOTATION_GRAPHICS,
+	...AUDIO_GRAPHICS,
 ];
 
 export function registerDefaultGraphics(): void {

@@ -46,6 +46,7 @@ import {
 	GroupItemsIcon,
 	UngroupItemsIcon,
 	AudioWave01Icon,
+	VideoReplayIcon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { OcRippleIcon } from "@/components/icons";
@@ -56,6 +57,8 @@ import { freezeFrame } from "@/speed/actions";
 import { VoiceoverButton } from "@/audio-effects/components/voiceover-button";
 import { createCompound, isCompound, splitCompound } from "@/compound/actions";
 import { syncByAudio } from "@/sync/actions";
+import { MulticamDialog, openMulticam } from "@/multicam/components/multicam-dialog";
+import { useState } from "react";
 
 export function TimelineToolbar({
 	zoomLevel,
@@ -98,6 +101,7 @@ function ToolbarLeftSection() {
 		currentEditor.media.getAssets(),
 	);
 	const { selectedElements } = useElementSelection();
+	const [multicamIds, setMulticamIds] = useState<string[] | null>(null);
 	const graphEditor = useGraphEditorController();
 	const isCurrentlyBookmarked = useEditor((e) =>
 		e.scenes.isBookmarked({ time: e.playback.getCurrentTime() }),
@@ -236,6 +240,17 @@ function ToolbarLeftSection() {
 						void syncByAudio(editor);
 					}}
 				/>
+
+				<ToolbarButton
+					icon={<HugeiconsIcon icon={VideoReplayIcon} />}
+					tooltip="Multicam"
+					disabled={selectedElements.length < 2}
+					onClick={({ event }) => {
+						event.stopPropagation();
+						openMulticam(editor, setMulticamIds);
+					}}
+				/>
+				{multicamIds && <MulticamDialog angleIds={multicamIds} onClose={() => setMulticamIds(null)} />}
 
 				<ToolbarButton
 					icon={<HugeiconsIcon icon={Delete02Icon} />}

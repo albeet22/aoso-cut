@@ -2,10 +2,12 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
 import { DraggableItem } from "@/components/editor/panels/assets/draggable-item";
 import { PanelView } from "@/components/editor/panels/assets/views/base-panel";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TitlesView } from "@/titles/components/titles-view";
+import { makeTextStyle, useUserPresets } from "@/user-presets/store";
 import { useEditor } from "@/editor/use-editor";
 import type { EditorCore } from "@/core";
 import { DEFAULTS } from "@/timeline/defaults";
@@ -127,6 +129,8 @@ export function TextView() {
 					? "Tap a style to restyle the selected text."
 					: "Tap a style to add it. Select a text first to restyle it instead."}
 			</p>
+
+			<MyTextStyles onPick={(preset) => void usePreset(preset)} />
 
 			{TEXT_PRESET_GROUPS.map((group) => {
 				const items = TEXT_PRESETS.filter((preset) => preset.group === group.key);
@@ -295,4 +299,52 @@ function drawPresetPreview({
 	}
 	ctx.fillStyle = fill;
 	ctx.fillText(preset.sample, x, y);
+}
+
+/** Your saved text styles, and a button to save the selected text's look. */
+function MyTextStyles({ onPick }: { onPick: (preset: TextPreset) => void }) {
+	const editor = useEditor();
+	const styles = useUserPresets((state) => state.textStyles);
+	const addTextStyle = useUserPresets((state) => state.addTextStyle);
+	const remove = useUserPresets((state) => state.remove);
+	const selected = useEditor((e) => {
+		const list = selectedTexts(e);
+		return list.length === 1 ? list[0].element.id : null;
+	});
+	if (styles.length === 0 && !selected) return null;
+	const save = () => {
+		const [target] = selectedTexts(editor);
+		if (!target) return;
+		addTextStyle(makeTextStyle({ params: target.element.params, motion: target.element.motion }));
+		toast.success("Style saved", { description: "It's in My styles in every project." });
+	};
+	return (
+		<div className="flex flex-col gap-2" data-my-styles>
+			<div className="flex items-center justify-between gap-2">
+				<p className="text-muted-foreground text-xs">My styles</p>
+				{selected && (
+					<Button size="sm" variant="outline" onClick={save}>
+						Save this text's style
+					</Button>
+				)}
+			</div>
+			{styles.length > 0 && (
+				<div className="grid gap-2" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(120px, 1fr))" }}>
+					{styles.map((preset) => (
+						<div key={preset.id} className="group/style relative">
+							<PresetCard preset={preset} onPick={() => onPick(preset)} />
+							<button
+								type="button"
+								aria-label={`Remove ${preset.name}`}
+								onClick={() => remove(preset.id)}
+								className="bg-background/90 hover:text-destructive absolute top-1 right-1 hidden rounded px-1 text-xs group-hover/style:block"
+							>
+								×
+							</button>
+						</div>
+					))}
+				</div>
+			)}
+		</div>
+	);
 }

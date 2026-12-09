@@ -1,5 +1,7 @@
 "use client";
 
+import { graphicsRegistry } from "@/graphics";
+
 import Image from "next/image";
 import type { CSSProperties } from "react";
 import { useEffect, useState } from "react";
@@ -354,12 +356,17 @@ function StickerItem({
 				| ReturnType<typeof buildGraphicElement>
 				| ReturnType<typeof buildStickerElement>;
 			if (shapePreset) {
+				const definition = graphicsRegistry.get(shapePreset.definitionId);
+				const canvas = editor.project.getActive().settings.canvasSize;
+				const total = editor.timeline.getTotalDuration();
+				const spans = definition.spanProject && total > 0;
 				element = buildGraphicElement({
 					definitionId: shapePreset.definitionId,
 					name: shapePreset.name,
-					startTime: currentTime,
-					params: shapePreset.params,
+					startTime: spans ? (0 as typeof currentTime) : currentTime,
+					params: { ...shapePreset.params, ...definition.placeOnCanvas?.(canvas) },
 				});
+				if (spans) element = { ...element, duration: total as typeof element.duration };
 			} else {
 				const { width: intrinsicWidth, height: intrinsicHeight } =
 					await resolveStickerIntrinsicSize({ stickerId: item.id });

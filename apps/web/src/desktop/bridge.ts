@@ -14,6 +14,31 @@ export interface DesktopBridge {
 		install: () => Promise<{ ok: boolean; version?: string; error?: string }>;
 		onProgress: (listener: (value: number) => void) => () => void;
 	};
+	/** Screen recording (absent in older app builds). */
+	capture?: {
+		sources: () => Promise<
+			| { ok: true; sources: CaptureSource[] }
+			| { ok: false; error: string }
+		>;
+		choose: (id: string, withAudio: boolean) => Promise<{ ok: boolean; error?: string }>;
+		cursorStart: (displayId: string) => Promise<{ ok: boolean; error?: string }>;
+		cursorStop: () => Promise<{ ok: boolean; samples?: CursorSample[]; error?: string }>;
+	};
+}
+
+export interface CaptureSource {
+	id: string;
+	name: string;
+	kind: "screen" | "window";
+	displayId: string;
+	thumbnail: string;
+}
+
+/** Pointer position while recording: seconds, and 0..1 across the screen. */
+export interface CursorSample {
+	t: number;
+	x: number;
+	y: number;
 }
 
 /** The desktop bridge, or null in a normal browser. */

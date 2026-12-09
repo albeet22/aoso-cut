@@ -189,16 +189,16 @@ export const shapesProvider: StickerProvider = {
 			shapes: getShapePresets(),
 			options,
 		});
-		const isAnnotation = (preset: ShapeGraphicPreset) =>
-			graphicsRegistry.get(preset.definitionId).section === "annotations";
-		const shapes = paged.items.filter((preset) => !isAnnotation(preset));
-		const annotations = paged.items.filter(isAnnotation);
+		const sectionOf = (preset: ShapeGraphicPreset) => graphicsRegistry.get(preset.definitionId).section;
+		const shapes = paged.items.filter((preset) => !sectionOf(preset));
+		const annotations = paged.items.filter((preset) => sectionOf(preset) === "annotations");
+		const audio = paged.items.filter((preset) => sectionOf(preset) === "audio");
 		return {
 			sections: [
 				{
 					id: "all",
 					items: shapes.map((preset) => toStickerItem({ preset })),
-					hasMore: paged.hasMore && annotations.length === 0,
+					hasMore: paged.hasMore && annotations.length === 0 && audio.length === 0,
 					layout: "grid",
 				},
 				...(annotations.length > 0
@@ -207,6 +207,17 @@ export const shapesProvider: StickerProvider = {
 								id: "annotations",
 								title: "Arrows & callouts",
 								items: annotations.map((preset) => toStickerItem({ preset })),
+								hasMore: paged.hasMore && audio.length === 0,
+								layout: "grid" as const,
+							},
+						]
+					: []),
+				...(audio.length > 0
+					? [
+							{
+								id: "audio",
+								title: "Sound & time",
+								items: audio.map((preset) => toStickerItem({ preset })),
 								hasMore: paged.hasMore,
 								layout: "grid" as const,
 							},

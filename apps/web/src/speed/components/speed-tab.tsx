@@ -83,10 +83,11 @@ export function SpeedTab({
 		rate: number;
 		maintainPitch: boolean;
 	}) => {
+		const next = buildRetime({ rate: nextRate, maintainPitch: nextMaintainPitch });
 		editor.timeline.updateElementRetime({
 			trackId,
 			elementId: element.id,
-			retime: buildRetime({ rate: nextRate, maintainPitch: nextMaintainPitch }),
+			retime: next && element.retime?.smooth === false ? { ...next, smooth: false } : next,
 		});
 	};
 
@@ -154,6 +155,25 @@ export function SpeedTab({
 							}
 						/>
 					</div>
+					{element.type === "video" && (element.retime?.curve || rate < 1) && (
+						<div className="flex items-center justify-between gap-2">
+							<span className="flex flex-col">
+								<span className="text-sm">Smooth slow motion</span>
+								<span className="text-muted-foreground text-xs">Blends neighbouring frames so slowed video glides</span>
+							</span>
+							<Switch
+								checked={element.retime?.smooth !== false}
+								onCheckedChange={(checked) =>
+									element.retime &&
+									editor.timeline.updateElementRetime({
+										trackId,
+										elementId: element.id,
+										retime: { ...element.retime, smooth: checked },
+									})
+								}
+							/>
+						</div>
+					)}
 					<SpeedPresets
 						rate={element.retime?.curve ? Number.NaN : rate}
 						onPick={(nextRate) => commitRetime({ rate: nextRate, maintainPitch })}

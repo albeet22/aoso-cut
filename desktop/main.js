@@ -5,6 +5,7 @@ const { fork } = require("child_process");
 const path = require("path");
 const http = require("http");
 const { registerUpdater } = require("./updater");
+const { registerCapture } = require("./capture");
 
 // A fixed port keeps the page origin stable, so projects and imported media
 // stored in the app's browser storage survive between launches.
@@ -179,6 +180,7 @@ if (!app.requestSingleInstanceLock()) {
   app.whenReady().then(async () => {
     Menu.setApplicationMenu(null);
     registerUpdater({ allowedOrigin: URL_ROOT });
+    registerCapture({ allowedOrigin: URL_ROOT });
     app.setAboutPanelOptions({
       applicationName: APP_NAME,
       copyright: "Copyright (C) 2026 AWS ALRAMMAHI. Licensed under LGPL-3.0-or-later.",

@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { FitMode } from "@/export/adapt";
+import { CoverDialog } from "@/thumbnail/components/cover-dialog";
+import { ChaptersDialog } from "@/chapters/components/chapters-dialog";
 import { toast } from "sonner";
 import { TransitionTopIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -86,6 +88,8 @@ export function ExportButton() {
 	const activeProject = useEditor((e) => e.project.getActiveOrNull());
 	const hasProject = !!activeProject;
 
+	const [coverOpen, setCoverOpen] = useState(false);
+	const [chaptersOpen, setChaptersOpen] = useState(false);
 	const handlePopoverOpenChange = ({ open }: { open: boolean }) => {
 		if (!open) {
 			editor.project.cancelExport();
@@ -124,15 +128,21 @@ export function ExportButton() {
 					</div>
 				</button>
 			</PopoverTrigger>
-			{hasProject && <ExportPopover onOpenChange={setIsExportPopoverOpen} />}
+			{hasProject && <ExportPopover onOpenChange={setIsExportPopoverOpen} onCover={() => setCoverOpen(true)} onChapters={() => setChaptersOpen(true)} />}
+			{coverOpen && <CoverDialog isOpen={coverOpen} onOpenChange={setCoverOpen} />}
+			{chaptersOpen && <ChaptersDialog isOpen={chaptersOpen} onOpenChange={setChaptersOpen} />}
 		</Popover>
 	);
 }
 
 function ExportPopover({
 	onOpenChange,
+	onCover,
+	onChapters,
 }: {
 	onOpenChange: (open: boolean) => void;
+	onCover: () => void;
+	onChapters: () => void;
 }) {
 	const editor = useEditor();
 	const activeProject = useEditor((e) => e.project.getActive());
@@ -344,6 +354,30 @@ function ExportPopover({
 						<h3 className="font-medium text-sm">
 							{isExporting ? "Exporting project" : "Export project"}
 						</h3>
+						{!isExporting && !batch && (
+							<div className="flex gap-1">
+								<Button
+									size="sm"
+									variant="outline"
+									onClick={() => {
+										onOpenChange(false);
+										onChapters();
+									}}
+								>
+									Chapters…
+								</Button>
+								<Button
+									size="sm"
+									variant="outline"
+									onClick={() => {
+										onOpenChange(false);
+										onCover();
+									}}
+								>
+									Cover image…
+								</Button>
+							</div>
+						)}
 					</div>
 
 					<div className="flex flex-col gap-4">

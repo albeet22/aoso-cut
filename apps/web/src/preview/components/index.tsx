@@ -1,5 +1,7 @@
 "use client";
 
+import { hasSoundReactiveGraphics, refreshSoundAnalysis } from "@/audio-visual/analyze";
+
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import useDeepCompareEffect from "use-deep-compare-effect";
 import { useEditor } from "@/editor/use-editor";
@@ -134,6 +136,18 @@ function RenderTreeController() {
 		warmUpProxies(mediaAssets);
 	}, [mediaAssets, proxyVersion]);
 
+	// Sound-reactive graphics: analyse the mix (debounced), then redraw.
+	const [soundVersion, setSoundVersion] = useState(0);
+	useDeepCompareEffect(() => {
+		if (!hasSoundReactiveGraphics(tracks)) return;
+		const timer = setTimeout(() => {
+			void refreshSoundAnalysis({ tracks, mediaAssets, duration: editor.timeline.getTotalDuration() })
+				.then((changed) => changed && setSoundVersion((v) => v + 1))
+				.catch((error) => console.warn("[audio-visual] analysis failed:", error));
+		}, 800);
+		return () => clearTimeout(timer);
+	}, [tracks, mediaAssets]);
+
 	useDeepCompareEffect(() => {
 		if (!activeProject) return;
 
@@ -148,7 +162,7 @@ function RenderTreeController() {
 		});
 
 		editor.renderer.setRenderTree({ renderTree });
-	}, [tracks, mediaAssets, activeProject?.settings.background, width, height, proxyVersion]);
+	}, [tracks, mediaAssets, activeProject?.settings.background, width, height, proxyVersion, soundVersion]);
 
 	return null;
 }

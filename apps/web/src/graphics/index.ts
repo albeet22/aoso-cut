@@ -14,6 +14,8 @@ import {
 	DEFAULT_GRAPHIC_SOURCE_SIZE,
 	GRAPHIC_RENDER_SCALE,
 	GRAPHIC_TIME_PARAM,
+	GRAPHIC_TIMELINE_TIME_PARAM,
+	GRAPHIC_DURATION_PARAM,
 	type GraphicInstance,
 	type GraphicDefinition,
 } from "./types";
@@ -149,6 +151,8 @@ export {
 	DEFAULT_GRAPHIC_SOURCE_SIZE,
 	GRAPHIC_RENDER_SCALE,
 	GRAPHIC_TIME_PARAM,
+	GRAPHIC_TIMELINE_TIME_PARAM,
+	GRAPHIC_DURATION_PARAM,
 	ellipseGraphicDefinition,
 	graphicsRegistry,
 	polygonGraphicDefinition,

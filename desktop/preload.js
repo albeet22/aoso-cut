@@ -15,4 +15,10 @@ contextBridge.exposeInMainWorld("aosoDesktop", {
       return () => ipcRenderer.removeListener("aoso:update:progress", handler);
     },
   },
+  capture: {
+    sources: () => ipcRenderer.invoke("aoso:capture:sources"),
+    choose: (id, withAudio) => ipcRenderer.invoke("aoso:capture:choose", String(id || ""), Boolean(withAudio)),
+    cursorStart: (displayId) => ipcRenderer.invoke("aoso:capture:cursor-start", String(displayId || "")),
+    cursorStop: () => ipcRenderer.invoke("aoso:capture:cursor-stop"),
+  },
 });

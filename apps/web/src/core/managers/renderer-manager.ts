@@ -7,6 +7,7 @@ import { SceneExporter, exportSizeFor } from "@/services/renderer/scene-exporter
 import { AUDIO_ONLY_FORMATS } from "@/export";
 import { buildScene } from "@/services/renderer/scene-builder";
 import { createTimelineAudioBuffer } from "@/media/audio";
+import { hasSoundReactiveGraphics, refreshSoundAnalysis } from "@/audio-visual/analyze";
 import { formatTimecode } from "opencut-wasm";
 import { frameRateToFloat } from "@/fps/utils";
 import { downloadBlob } from "@/utils/browser";
@@ -78,6 +79,24 @@ export class RendererManager {
 				error: error instanceof Error ? error.message : "Unknown error",
 			};
 		}
+	}
+
+	/** Draws the project at `time` (default: the playhead) into a new canvas. */
+	async renderFrame({ time }: { time?: number } = {}): Promise<HTMLCanvasElement | null> {
+		const renderTree = this.getRenderTree();
+		const activeProject = this.editor.project.getActive();
+		if (!renderTree || !activeProject || this.editor.timeline.getTotalDuration() === 0) return null;
+		const { canvasSize, fps } = activeProject.settings;
+		const renderTime = Math.max(
+			0,
+			Math.min(time ?? this.editor.playback.getCurrentTime(), this.editor.timeline.getLastFrameTime()),
+		);
+		const renderer = new CanvasRenderer({ width: canvasSize.width, height: canvasSize.height, fps });
+		const canvas = document.createElement("canvas");
+		canvas.width = canvasSize.width;
+		canvas.height = canvasSize.height;
+		await renderer.renderToCanvas({ node: renderTree, time: renderTime, targetCanvas: canvas });
+		return canvas;
 	}
 
 	private async createSnapshot(): Promise<SnapshotResult> {
@@ -179,6 +198,9 @@ export class RendererManager {
 
 			let audioBuffer: AudioBuffer | null = null;
 			const audioOnly = AUDIO_ONLY_FORMATS.includes(format);
+			if (hasSoundReactiveGraphics(tracks)) {
+				await refreshSoundAnalysis({ tracks, mediaAssets, duration });
+			}
 			if ((includeAudio && format !== "gif") || audioOnly) {
 				onProgress?.({ progress: 0.05 });
 				audioBuffer = await createTimelineAudioBuffer({

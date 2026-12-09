@@ -16,6 +16,8 @@ interface OrganizerState {
 	folders: ProjectFolder[];
 	folderOf: Record<string, string>;
 	pinned: string[];
+	/** Projects kept as templates (shown under Templates, copied to start new work). */
+	templates: string[];
 	view: FolderView;
 	setView: (view: FolderView) => void;
 	createFolder: (name: string) => string;
@@ -24,6 +26,7 @@ interface OrganizerState {
 	moveTo: (projectIds: string[], folderId: string | null) => void;
 	togglePin: (projectId: string) => void;
 	forget: (projectIds: string[]) => void;
+	setTemplate: (projectId: string, isTemplate: boolean) => void;
 }
 
 export const useProjectOrganizer = create<OrganizerState>()(
@@ -32,6 +35,7 @@ export const useProjectOrganizer = create<OrganizerState>()(
 			folders: [],
 			folderOf: {},
 			pinned: [],
+			templates: [],
 			view: "all",
 			setView: (view) => set({ view }),
 			createFolder: (name) => {
@@ -64,6 +68,12 @@ export const useProjectOrganizer = create<OrganizerState>()(
 						? state.pinned.filter((id) => id !== projectId)
 						: [projectId, ...state.pinned],
 				})),
+			setTemplate: (projectId, isTemplate) =>
+				set((state) => ({
+					templates: isTemplate
+						? [...state.templates.filter((id) => id !== projectId), projectId]
+						: state.templates.filter((id) => id !== projectId),
+				})),
 			forget: (projectIds) =>
 				set((state) => ({
 					pinned: state.pinned.filter((id) => !projectIds.includes(id)),
@@ -77,9 +87,17 @@ export const useProjectOrganizer = create<OrganizerState>()(
 /** Projects shown for a folder view, pinned ones first (order otherwise kept). */
 export function organizeProjects<T extends { id: string }>(
 	projects: T[],
-	{ view, folderOf, pinned }: { view: FolderView; folderOf: Record<string, string>; pinned: string[] },
+	{
+		view,
+		folderOf,
+		pinned,
+		templates = [],
+	}: { view: FolderView; folderOf: Record<string, string>; pinned: string[]; templates?: string[] },
 ): T[] {
+	const templateSet = new Set(templates);
 	const shown = projects.filter((project) => {
+		if (view === "templates") return templateSet.has(project.id);
+		if (templateSet.has(project.id)) return false;
 		if (view === "all") return true;
 		if (view === "pinned") return pinned.includes(project.id);
 		return folderOf[project.id] === view;
