@@ -3,6 +3,7 @@ import {
 	applyMaskFeather as applyMaskFeatherWasm,
 	initializeGpu,
 } from "opencut-wasm";
+import { noteCompositorUse } from "./compositor/usage";
 import type { EffectPass, EffectUniformValue } from "@/effects/types";
 
 let gpuAvailable = false;
@@ -43,6 +44,7 @@ export const gpuRenderer = {
 			return source;
 		}
 
+		noteCompositorUse();
 		return applyEffectPasses({
 			source,
 			width,
@@ -66,6 +68,7 @@ export const gpuRenderer = {
 			return maskCanvas;
 		}
 
+		noteCompositorUse();
 		return applyMaskFeatherWasm({
 			mask: maskCanvas,
 			width,

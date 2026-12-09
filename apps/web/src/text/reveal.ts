@@ -82,5 +82,5 @@ export function revealFrame({
 
 /** True for text that reads right to left (Arabic, Hebrew, Persian, Urdu). */
 export function isRtlText(text: string): boolean {
-	return /[֐-ࣿיִ-﷿ﹰ-﻿]/.test(text);
+	return /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/.test(text);
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { reportSlowPreview } from "@/media/proxy";
+import { isCompositorExporting } from "@/services/renderer/canvas-renderer";
 import { toast } from "sonner";
 import type { EditorCore } from "@/core";
 import { hasSoundReactiveGraphics, refreshSoundAnalysis } from "@/audio-visual/analyze";
@@ -235,6 +236,7 @@ function PreviewCanvas({
 	const lastFrameRef = useRef(-1);
 	const lastSceneRef = useRef<RootNode | null>(null);
 	const renderingRef = useRef(false);
+	const lastRedrawRef = useRef(0);
 	const { width: nativeWidth, height: nativeHeight } = usePreviewSize();
 	const viewportSize = useContainerSize({ containerRef: viewportRef });
 	const editor = useEditor();
@@ -295,12 +297,15 @@ function PreviewCanvas({
 		);
 		const frame = Math.floor(renderTime / ticksPerFrame);
 
-		if (
-			frame === lastFrameRef.current &&
-			renderTree === lastSceneRef.current
-		) {
-			return;
+		const unchanged = frame === lastFrameRef.current && renderTree === lastSceneRef.current;
+		if (unchanged) {
+			// Something else (project thumbnail, scopes, an export) may have
+			// drawn through the shared compositor: draw our frame again, but
+			// only a few times a second while an export is running.
+			if (renderer.ownsCompositorFrame()) return;
+			if (isCompositorExporting() && performance.now() - lastRedrawRef.current < 300) return;
 		}
+		lastRedrawRef.current = performance.now();
 
 		renderingRef.current = true;
 		lastSceneRef.current = renderTree;

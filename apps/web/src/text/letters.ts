@@ -47,7 +47,7 @@ export interface LetterPose {
 
 const REST: LetterPose = { dx: 0, dy: 0, rotate: 0, scale: 1, alpha: 1 };
 
-const JOINED = /[؀-ۿݐ-ݿࢠ-ࣿﭐ-﷿ﹰ-﻿܀-ݏ]/;
+const JOINED = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF\u0700-\u074F]/;
 
 export interface LetterUnit {
 	text: string;

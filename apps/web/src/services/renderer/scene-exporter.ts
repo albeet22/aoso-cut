@@ -1,3 +1,4 @@
+import { beginCompositorExport } from "./canvas-renderer";
 import EventEmitter from "eventemitter3";
 
 import {
@@ -175,6 +176,19 @@ export class SceneExporter extends EventEmitter<SceneExporterEvents> {
 	}: {
 		rootNode: RootNode;
 	}): Promise<ArrayBuffer | null> {
+		const done = beginCompositorExport();
+		try {
+			return await this.exportScene({ rootNode });
+		} finally {
+			done();
+		}
+	}
+
+	private async exportScene({
+		rootNode,
+	}: {
+		rootNode: RootNode;
+	}): Promise<ArrayBuffer | null> {
 		const fps = this.renderer.fps;
 		const fpsFloat = frameRateToFloat(fps);
 		const ticksPerFrame = Math.round(
@@ -218,19 +232,15 @@ export class SceneExporter extends EventEmitter<SceneExporterEvents> {
 		});
 
 		// A different output size is drawn through a scaling canvas on the GPU.
-		const projectCanvas = this.renderer.getOutputCanvas();
-		const needsScale =
-			this.outputWidth !== this.renderer.width ||
-			this.outputHeight !== this.renderer.height;
-		const scaled = needsScale
-			? new OffscreenCanvas(this.outputWidth, this.outputHeight)
-			: null;
-		const scaledContext = scaled?.getContext("2d") ?? null;
-		if (scaledContext) {
-			scaledContext.imageSmoothingEnabled = true;
-			scaledContext.imageSmoothingQuality = "high";
-		}
-		const videoSource = new CanvasSource(scaled ?? projectCanvas, {
+		// Each frame is copied out of the shared compositor the moment it is
+		// drawn, so the preview (still live during background exports) can't
+		// draw over it before it is encoded.
+		const frameCanvas = new OffscreenCanvas(this.outputWidth, this.outputHeight);
+		const frameContext = frameCanvas.getContext("2d");
+		if (!frameContext) throw new Error("Could not create the export canvas");
+		frameContext.imageSmoothingEnabled = true;
+		frameContext.imageSmoothingQuality = "high";
+		const videoSource = new CanvasSource(frameCanvas, {
 			codec,
 			bitrate: qualityMap[this.quality],
 			hardwareAcceleration,
@@ -288,10 +298,11 @@ export class SceneExporter extends EventEmitter<SceneExporterEvents> {
 
 				const timeTicks = i * ticksPerFrame;
 				const timeSeconds = mediaTimeToSeconds({ time: timeTicks });
-				await this.renderer.render({ node: rootNode, time: timeTicks });
-				if (scaled && scaledContext) {
-					scaledContext.drawImage(projectCanvas, 0, 0, scaled.width, scaled.height);
-				}
+				await this.renderer.render({
+					node: rootNode,
+					time: timeTicks,
+					copyTo: { canvas: frameCanvas, context: frameContext },
+				});
 				await videoSource.add(timeSeconds, 1 / fpsFloat);
 
 				const now = performance.now();
@@ -388,7 +399,6 @@ export class SceneExporter extends EventEmitter<SceneExporterEvents> {
 		if (!context) throw new Error("Could not create the GIF canvas");
 		context.imageSmoothingQuality = "high";
 		const encoder = new GifEncoder(width, height);
-		const source = this.renderer.getOutputCanvas();
 		const frames = Math.max(1, Math.floor((durationTicks / TICKS_PER_SECOND) * gifFps));
 		let lastProgressAt = 0;
 		for (let i = 0; i < frames; i++) {
@@ -397,9 +407,8 @@ export class SceneExporter extends EventEmitter<SceneExporterEvents> {
 				return null;
 			}
 			const timeTicks = Math.round((i / gifFps) * TICKS_PER_SECOND);
-			await this.renderer.render({ node: rootNode, time: timeTicks });
 			context.clearRect(0, 0, width, height);
-			context.drawImage(source, 0, 0, width, height);
+			await this.renderer.render({ node: rootNode, time: timeTicks, copyTo: { canvas, context } });
 			encoder.addFrame(context.getImageData(0, 0, width, height).data, 1000 / gifFps);
 			const now = performance.now();
 			if (now - lastProgressAt >= PROGRESS_INTERVAL_MS) {

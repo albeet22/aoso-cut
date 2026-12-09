@@ -43,7 +43,7 @@ export interface CoverOptions {
 	focusX: number;
 }
 
-const ARABIC = /[؀-ۿݐ-ݿﭐ-﷿ﹰ-﻿]/;
+const ARABIC = /[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]/;
 const FONT = '"Anton", "Cairo", "Segoe UI", Impact, system-ui, sans-serif';
 const SUB_FONT = '"Inter", "Cairo", "Segoe UI", system-ui, sans-serif';
 

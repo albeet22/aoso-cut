@@ -55,7 +55,7 @@ export function TextView() {
 		});
 	};
 
-	const usePreset = async (preset: TextPreset) => {
+	const applyPreset = async (preset: TextPreset) => {
 		const family = String(preset.params.fontFamily ?? "");
 		if (family && !SYSTEM_FONTS.has(family)) {
 			try {
@@ -134,7 +134,7 @@ export function TextView() {
 					: "Tap a style to add it. Select a text first to restyle it instead."}
 			</p>
 
-			<MyTextStyles onPick={(preset) => void usePreset(preset)} />
+			<MyTextStyles onPick={(preset) => void applyPreset(preset)} />
 
 			{TEXT_PRESET_GROUPS.map((group) => {
 				const items = TEXT_PRESETS.filter((preset) => preset.group === group.key);
@@ -143,7 +143,7 @@ export function TextView() {
 						<p className="text-muted-foreground text-xs">{group.title}</p>
 						<div className="grid gap-2" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(120px, 1fr))" }}>
 							{items.map((preset) => (
-								<PresetCard key={preset.id} preset={preset} onPick={() => void usePreset(preset)} />
+								<PresetCard key={preset.id} preset={preset} onPick={() => void applyPreset(preset)} />
 							))}
 						</div>
 					</div>

@@ -1,3 +1,4 @@
+import { compositorUses, noteCompositorUse } from "./compositor/usage";
 import type { FrameRate } from "opencut-wasm";
 import type { AnyBaseNode } from "./nodes/base-node";
 import { createCanvasSurface } from "./canvas-utils";
@@ -16,7 +17,42 @@ export type CanvasRendererParams = {
 	fps: FrameRate;
 };
 
+/**
+ * Every renderer draws through one shared compositor, whose canvas is also
+ * the preview on screen. This counts renders so the preview can tell when
+ * something else (a thumbnail, scopes, a still export) drew over it.
+ */
+/** Exports in progress (they render through the compositor many times a second). */
+let runningExports = 0;
+
+export function beginCompositorExport(): () => void {
+	runningExports++;
+	let ended = false;
+	return () => {
+		if (ended) return;
+		ended = true;
+		runningExports = Math.max(0, runningExports - 1);
+	};
+}
+
+export function isCompositorExporting(): boolean {
+	return runningExports > 0;
+}
+
+type CopyTarget = {
+	canvas: HTMLCanvasElement | OffscreenCanvas;
+	context: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
+};
+
 export class CanvasRenderer {
+	/** The compositor use count right after this renderer's last frame. */
+	private lastCompositorRender = -1;
+
+	/** True when the shared compositor still shows this renderer's last frame. */
+	ownsCompositorFrame(): boolean {
+		return this.lastCompositorRender === compositorUses();
+	}
+
 	canvas: OffscreenCanvas;
 	context: OffscreenCanvasRenderingContext2D;
 	width: number;
@@ -50,7 +86,11 @@ export class CanvasRenderer {
 		this.context = surface.context;
 	}
 
-	async render({ node, time }: { node: AnyBaseNode; time: number }) {
+	/**
+	 * Draws a frame. With `copyTo`, the result is copied out in the same
+	 * step, before any other renderer can draw over the shared compositor.
+	 */
+	async render({ node, time, copyTo }: { node: AnyBaseNode; time: number; copyTo?: CopyTarget }) {
 		await measureSpanAsync({
 			name: "resolve",
 			fn: () => resolveRenderTree({ node, renderer: this, time }),
@@ -71,6 +111,10 @@ export class CanvasRenderer {
 			name: "renderFrame",
 			fn: () => wasmCompositor.render(frame),
 		});
+		this.lastCompositorRender = noteCompositorUse();
+		if (copyTo) {
+			copyTo.context.drawImage(wasmCompositor.getCanvas(), 0, 0, copyTo.canvas.width, copyTo.canvas.height);
+		}
 	}
 
 	async renderToCanvas({
@@ -82,23 +126,13 @@ export class CanvasRenderer {
 		time: number;
 		targetCanvas: HTMLCanvasElement;
 	}) {
-		await this.render({ node, time });
-
 		const ctx = targetCanvas.getContext("2d");
 		if (!ctx) {
 			throw new Error("Failed to get target canvas context");
 		}
-
-		measureSpanSync({
+		await measureSpanAsync({
 			name: "drawImage",
-			fn: () =>
-				ctx.drawImage(
-					wasmCompositor.getCanvas(),
-					0,
-					0,
-					targetCanvas.width,
-					targetCanvas.height,
-				),
+			fn: () => this.render({ node, time, copyTo: { canvas: targetCanvas, context: ctx } }),
 		});
 		onRenderPerfFrameComplete();
 	}

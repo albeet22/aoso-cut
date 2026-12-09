@@ -1,3 +1,4 @@
+import { beginCompositorExport } from "@/services/renderer/canvas-renderer";
 import type { EditorCore } from "@/core";
 import type { RootNode } from "@/services/renderer/nodes/root-node";
 import type { ExportOptions, ExportResult } from "@/export";
@@ -123,11 +124,16 @@ export class RendererManager {
 		canvas.height = canvasSize.height;
 		const last = this.editor.timeline.getLastFrameTime();
 		let done = 0;
-		for (const [index, time] of times.entries()) {
-			if (isCancelled?.()) break;
-			await renderer.renderToCanvas({ node: renderTree, time: Math.max(0, Math.min(time, last)), targetCanvas: canvas });
-			await onFrame(canvas, index);
-			done++;
+		const finished = beginCompositorExport();
+		try {
+			for (const [index, time] of times.entries()) {
+				if (isCancelled?.()) break;
+				await renderer.renderToCanvas({ node: renderTree, time: Math.max(0, Math.min(time, last)), targetCanvas: canvas });
+				await onFrame(canvas, index);
+				done++;
+			}
+		} finally {
+			finished();
 		}
 		return done;
 	}

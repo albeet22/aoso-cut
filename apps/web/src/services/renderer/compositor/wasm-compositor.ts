@@ -52,10 +52,14 @@ class WasmCompositor {
 			return;
 		}
 
+		// The GPU effect helpers may resize the shared canvas (WebGL fallback),
+		// so check the canvas itself, not only what we last asked for.
 		if (
 			!this.initializedSize ||
 			this.initializedSize.width !== width ||
-			this.initializedSize.height !== height
+			this.initializedSize.height !== height ||
+			this.canvas.width !== width ||
+			this.canvas.height !== height
 		) {
 			resizeCompositor(width, height);
 			this.initializedSize = { width, height };

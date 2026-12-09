@@ -162,6 +162,14 @@ function ScopesPanel({ onClose }: { onClose: () => void }) {
 	state.current.wantKey = `${Math.round(time)}|${tracksVersion.current}|${kind}`;
 
 	useEffect(() => {
+		const onKey = (event: KeyboardEvent) => {
+			if (event.key === "Escape") onClose();
+		};
+		window.addEventListener("keydown", onKey);
+		return () => window.removeEventListener("keydown", onKey);
+	}, [onClose]);
+
+	useEffect(() => {
 		let stopped = false;
 		const tick = async () => {
 			const s = state.current;

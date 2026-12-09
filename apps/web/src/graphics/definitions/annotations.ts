@@ -406,7 +406,7 @@ function tickOrCross(kind: "tick" | "cross"): GraphicDefinition {
 export const tickAnnotation = tickOrCross("tick");
 export const crossAnnotation = tickOrCross("cross");
 
-const ARABIC = /[؀-ۿݐ-ݿﭐ-﷿ﹰ-﻿]/;
+const ARABIC = /[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]/;
 const FONT_STACK = '"Segoe UI", Tahoma, "Noto Sans Arabic", system-ui, sans-serif';
 
 /** Word-wraps `text` to fit `maxWidth` at the current font. */
