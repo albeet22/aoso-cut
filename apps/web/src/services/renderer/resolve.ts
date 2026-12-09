@@ -8,8 +8,11 @@ import {
 import { effectsRegistry, resolveEffectPasses } from "@/effects";
 import type { Effect, EffectPass } from "@/effects/types";
 import { getSourceTimeAtClipTime } from "@/retime";
+import { isMotionPreviewPaused } from "@/motion/runtime";
 import {
 	DEFAULT_GRAPHIC_SOURCE_SIZE,
+	GRAPHIC_TIME_PARAM,
+	getGraphicDefinition,
 	resolveGraphicElementParamsAtTime,
 } from "@/graphics";
 import {
@@ -463,13 +466,18 @@ function resolveGraphicNode({
 		return null;
 	}
 
-	return {
-		...visualState,
-		resolvedParams: resolveGraphicElementParamsAtTime({
-			element: node.params,
-			localTime: visualState.localTime,
-		}),
-	};
+	const resolvedParams = resolveGraphicElementParamsAtTime({
+		element: node.params,
+		localTime: visualState.localTime,
+	});
+	const seconds = visualState.localTime / TICKS_PER_SECOND;
+	// A just-drawn arrow would be invisible on its first frame; while the
+	// preview is paused there, show it finished (as motions do).
+	const holdStart = node.params.previewHoldStart && isMotionPreviewPaused() && seconds < 1 / 120;
+	if (getGraphicDefinition({ definitionId: node.params.definitionId }).animated && !holdStart) {
+		resolvedParams[GRAPHIC_TIME_PARAM] = Math.round(seconds * 1000) / 1000;
+	}
+	return { ...visualState, resolvedParams };
 }
 
 function resolveTextNode({

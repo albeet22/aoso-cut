@@ -12,6 +12,8 @@ import {
 } from "./definitions";
 import {
 	DEFAULT_GRAPHIC_SOURCE_SIZE,
+	GRAPHIC_RENDER_SCALE,
+	GRAPHIC_TIME_PARAM,
 	type GraphicInstance,
 	type GraphicDefinition,
 } from "./types";
@@ -127,12 +129,16 @@ export function buildGraphicPreviewUrl({
 		return buildFallbackPreviewUrl({ name: definition.name, size });
 	}
 
-	definition.render({
-		ctx,
-		params: resolvedParams,
-		width: size,
-		height: size,
-	});
+	try {
+		definition.render({
+			ctx,
+			params: resolvedParams,
+			width: size,
+			height: size,
+		});
+	} catch {
+		return buildFallbackPreviewUrl({ name: definition.name, size });
+	}
 
 	const previewUrl = canvas.toDataURL("image/png");
 	graphicPreviewUrlCache.set(cacheKey, previewUrl);
@@ -141,6 +147,8 @@ export function buildGraphicPreviewUrl({
 
 export {
 	DEFAULT_GRAPHIC_SOURCE_SIZE,
+	GRAPHIC_RENDER_SCALE,
+	GRAPHIC_TIME_PARAM,
 	ellipseGraphicDefinition,
 	graphicsRegistry,
 	polygonGraphicDefinition,

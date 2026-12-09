@@ -1,6 +1,7 @@
 import type { EditorCore } from "@/core";
 import type { RootNode } from "@/services/renderer/nodes/root-node";
 import type { ExportOptions, ExportResult } from "@/export";
+import { adaptTracks } from "@/export/adapt";
 import { CanvasRenderer } from "@/services/renderer/canvas-renderer";
 import { SceneExporter, exportSizeFor } from "@/services/renderer/scene-exporter";
 import { AUDIO_ONLY_FORMATS } from "@/export";
@@ -151,7 +152,7 @@ export class RendererManager {
 		const { format, quality, fps, includeAudio, writable, resolution } = options;
 
 		try {
-			const tracks = this.editor.scenes.getActiveScene().tracks;
+			const sceneTracks = this.editor.scenes.getActiveScene().tracks;
 			const mediaAssets = this.editor.media.getAssets();
 			const activeProject = this.editor.project.getActive();
 
@@ -165,7 +166,16 @@ export class RendererManager {
 			}
 
 			const exportFps = fps ?? activeProject.settings.fps;
-			const canvasSize = activeProject.settings.canvasSize;
+			const canvasSize = options.canvasSize ?? activeProject.settings.canvasSize;
+			const tracks = options.canvasSize
+				? adaptTracks({
+						tracks: sceneTracks,
+						mediaAssets,
+						from: activeProject.settings.canvasSize,
+						to: options.canvasSize,
+						mode: options.fit ?? "fill",
+					})
+				: sceneTracks;
 
 			let audioBuffer: AudioBuffer | null = null;
 			const audioOnly = AUDIO_ONLY_FORMATS.includes(format);

@@ -53,7 +53,7 @@ export function GraphicTab({
 		localTime,
 	});
 
-	const shapeParams = definition.params.filter((p) => p.group !== "stroke");
+	const shapeParams = definition.params.filter((p) => p.group !== "stroke" && !p.hidden);
 	const hasStrokeParams = definition.params.some((p) => p.group === "stroke");
 
 	return (

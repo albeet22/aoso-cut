@@ -43,11 +43,17 @@ const LEGACY_SHAPE_PRESETS: Record<string, ShapeGraphicPreset> = {
 
 function getShapePresets(): ShapeGraphicPreset[] {
 	registerDefaultGraphics();
-	return graphicsRegistry.getAll().map((definition) => ({
-		shapeKey: definition.id,
-		name: definition.name,
-		definitionId: definition.id,
-	}));
+	return graphicsRegistry
+		.getAll()
+		.filter((definition) => !definition.hidden)
+		.map((definition) => ({
+			shapeKey: definition.id,
+			name: definition.name,
+			definitionId: definition.id,
+			...(definition.defaultScale && {
+				params: { "transform.scaleX": definition.defaultScale, "transform.scaleY": definition.defaultScale },
+			}),
+		}));
 }
 
 function getShapePreset({
@@ -183,14 +189,29 @@ export const shapesProvider: StickerProvider = {
 			shapes: getShapePresets(),
 			options,
 		});
+		const isAnnotation = (preset: ShapeGraphicPreset) =>
+			graphicsRegistry.get(preset.definitionId).section === "annotations";
+		const shapes = paged.items.filter((preset) => !isAnnotation(preset));
+		const annotations = paged.items.filter(isAnnotation);
 		return {
 			sections: [
 				{
 					id: "all",
-					items: paged.items.map((preset) => toStickerItem({ preset })),
-					hasMore: paged.hasMore,
+					items: shapes.map((preset) => toStickerItem({ preset })),
+					hasMore: paged.hasMore && annotations.length === 0,
 					layout: "grid",
 				},
+				...(annotations.length > 0
+					? [
+							{
+								id: "annotations",
+								title: "Arrows & callouts",
+								items: annotations.map((preset) => toStickerItem({ preset })),
+								hasMore: paged.hasMore,
+								layout: "grid" as const,
+							},
+						]
+					: []),
 			],
 		};
 	},

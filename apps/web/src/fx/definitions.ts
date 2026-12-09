@@ -13,8 +13,9 @@
 
 /** "key" effects (chroma key) are not listed in the effects grid; they have their own tab. */
 import { MORE_FX } from "./more-definitions";
+import { OVERLAY_FX, OVERLAY_MEMBERS } from "./overlay-definitions";
 
-export type FxGroup = "party" | "retro" | "glitch" | "distort" | "light" | "stylize" | "motion" | "frame" | "key";
+export type FxGroup = "overlay" | "party" | "retro" | "glitch" | "distort" | "light" | "stylize" | "motion" | "frame" | "key";
 
 export interface FxDefinition {
 	id: string;
@@ -44,6 +45,7 @@ export interface ClipFx {
 }
 
 export const FX_GROUPS: Array<{ key: FxGroup; title: string }> = [
+	{ key: "overlay", title: "Overlays" },
 	{ key: "party", title: "Party" },
 	{ key: "retro", title: "Retro" },
 	{ key: "glitch", title: "Glitch" },
@@ -1213,8 +1215,10 @@ vec4 fx(vec2 uv) {
 
 // The chroma key stays last so it remains the final entry, as before.
 export const FX_DEFINITIONS: FxDefinition[] = [
-	...BASE_FX.filter((d) => d.group !== "key"),
-	...MORE_FX,
+	...OVERLAY_FX,
+	...[...BASE_FX.filter((d) => d.group !== "key"), ...MORE_FX].map((d) =>
+		OVERLAY_MEMBERS.includes(d.id) ? { ...d, group: "overlay" as const } : d,
+	),
 	...BASE_FX.filter((d) => d.group === "key"),
 ];
 

@@ -25,6 +25,10 @@ export function setMotionPreviewPaused(paused: boolean): void {
 	previewPaused = paused;
 }
 
+export function isMotionPreviewPaused(): boolean {
+	return previewPaused;
+}
+
 /** A clip's first frame counts as "at the start" within this many seconds. */
 const START_HOLD_SECONDS = 1 / 120;
 

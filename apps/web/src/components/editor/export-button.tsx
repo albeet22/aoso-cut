@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import type { FitMode } from "@/export/adapt";
 import { toast } from "sonner";
 import { TransitionTopIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -22,6 +23,7 @@ import {
 } from "@/export";
 import { Check, Copy, Download, RotateCcw } from "lucide-react";
 import {
+	AUDIO_ONLY_FORMATS,
 	EXPORT_FORMAT_VALUES,
 	EXPORT_QUALITY_VALUES,
 	type ExportFormat,
@@ -50,6 +52,25 @@ const RESOLUTION_OPTIONS = [
 	{ value: "720", label: "720p" },
 	{ value: "480", label: "480p" },
 ];
+
+const BATCH_SHAPES = [
+	{ id: "16:9", hint: "YouTube", width: 16, height: 9 },
+	{ id: "9:16", hint: "TikTok, Reels, Shorts", width: 9, height: 16 },
+	{ id: "1:1", hint: "Square post", width: 1, height: 1 },
+	{ id: "4:5", hint: "Instagram portrait", width: 4, height: 5 },
+] as const;
+
+/** Frame for a shape at the project's quality: its short side matches the project's. */
+function batchCanvasSize(
+	canvas: { width: number; height: number },
+	shape: { width: number; height: number },
+): { width: number; height: number } {
+	const short = Math.min(canvas.width, canvas.height);
+	const even = (n: number) => Math.round(n / 2) * 2;
+	return shape.width >= shape.height
+		? { width: even((short * shape.width) / shape.height), height: short }
+		: { width: short, height: even((short * shape.height) / shape.width) };
+}
 
 function isExportFormat(value: string): value is ExportFormat {
 	return EXPORT_FORMAT_VALUES.some((formatValue) => formatValue === value);
@@ -128,6 +149,10 @@ function ExportPopover({
 		DEFAULT_EXPORT_OPTIONS.includeAudio ?? true,
 	);
 	const [platform, setPlatform] = useState<string | null>(null);
+	const [batchShapes, setBatchShapes] = useState<string[]>([]);
+	const [batchFit, setBatchFit] = useState<FitMode>("fill");
+	const [batch, setBatch] = useState<{ index: number; total: number; label: string } | null>(null);
+	const batchCancelled = useRef(false);
 	const [hevcSupported, setHevcSupported] = useState<boolean | null>(null);
 	useEffect(() => {
 		let cancelled = false;
@@ -236,7 +261,74 @@ function ExportPopover({
 	};
 
 	const handleCancel = () => {
+		batchCancelled.current = true;
 		editor.project.cancelExport();
+	};
+
+	/** Exports the project once per chosen frame shape, into one folder. */
+	const handleBatchExport = async () => {
+		if (!activeProject) return;
+		const shapes = BATCH_SHAPES.filter((shape) => batchShapes.includes(shape.id));
+		if (shapes.length === 0) return;
+		const extension = getExportFileExtension({ format });
+		const mimeType = getExportMimeType({ format });
+		const dirPicker = (
+			window as unknown as {
+				showDirectoryPicker?: (options?: unknown) => Promise<{
+					getFileHandle: (
+						name: string,
+						options: { create: boolean },
+					) => Promise<{ createWritable: () => Promise<WritableStream> }>;
+				}>;
+			}
+		).showDirectoryPicker;
+		let folder: Awaited<ReturnType<NonNullable<typeof dirPicker>>> | null = null;
+		if (typeof dirPicker === "function") {
+			try {
+				folder = await dirPicker({ mode: "readwrite", id: "aoso-batch-export" });
+			} catch (error) {
+				if (error instanceof DOMException && error.name === "AbortError") return;
+				folder = null;
+			}
+		}
+		batchCancelled.current = false;
+		const saved: string[] = [];
+		for (const [index, shape] of shapes.entries()) {
+			if (batchCancelled.current) break;
+			const size = batchCanvasSize(activeProject.settings.canvasSize, shape);
+			const filename = `${activeProject.metadata.name} ${shape.id.replace(":", "x")}${extension}`;
+			setBatch({ index, total: shapes.length, label: shape.id });
+			let writable: WritableStream | undefined;
+			if (folder) {
+				const handle = await folder.getFileHandle(filename, { create: true });
+				writable = await handle.createWritable();
+			}
+			const result = await editor.project.export({
+				options: {
+					format,
+					quality,
+					fps: activeProject.settings.fps,
+					includeAudio: shouldIncludeAudio,
+					writable,
+					resolution: resolution === "project" ? null : Number(resolution),
+					canvasSize: size,
+					fit: batchFit,
+				},
+			});
+			if (result.cancelled) break;
+			if (!result.success) {
+				setBatch(null);
+				return;
+			}
+			if (result.buffer) downloadBuffer({ buffer: result.buffer, filename, mimeType });
+			saved.push(filename);
+		}
+		setBatch(null);
+		editor.project.clearExportState();
+		if (saved.length > 0) {
+			toast.success(`${saved.length} videos exported`, { description: saved.join(" · ") });
+			onOpenChange(false);
+		}
 	};
 
 	return (
@@ -255,7 +347,7 @@ function ExportPopover({
 					</div>
 
 					<div className="flex flex-col gap-4">
-						{!isExporting && (
+						{!isExporting && !batch && (
 							<>
 								<div className="flex flex-col">
 									<div className="flex flex-col gap-2 p-3 pb-1">
@@ -451,6 +543,66 @@ function ExportPopover({
 											</div>
 										</SectionContent>
 									</Section>
+
+									{!AUDIO_ONLY_FORMATS.includes(format) && (
+										<Section collapsible defaultOpen={false}>
+											<SectionHeader>
+												<SectionTitle>Several sizes at once</SectionTitle>
+											</SectionHeader>
+											<SectionContent>
+												<div className="flex flex-col gap-2" data-batch-export>
+													<p className="text-muted-foreground text-xs">
+														One video per shape, saved together in a folder you pick.
+													</p>
+													<div className="flex flex-wrap gap-1.5">
+														{BATCH_SHAPES.map((shape) => {
+															const active = batchShapes.includes(shape.id);
+															return (
+																<button
+																	key={shape.id}
+																	type="button"
+																	aria-pressed={active}
+																	title={shape.hint}
+																	onClick={() =>
+																		setBatchShapes((list) =>
+																			active ? list.filter((id) => id !== shape.id) : [...list, shape.id],
+																		)
+																	}
+																	className={cn(
+																		"rounded-md border px-2 py-1 text-xs",
+																		active
+																			? "border-primary bg-primary/15 text-primary"
+																			: "border-border hover:bg-accent",
+																	)}
+																>
+																	<span dir="ltr">{shape.id}</span>
+																</button>
+															);
+														})}
+													</div>
+													<RadioGroup value={batchFit} onValueChange={(value) => setBatchFit(value as FitMode)}>
+														<div className="flex items-center space-x-2">
+															<RadioGroupItem value="fill" id="batch-fill" />
+															<Label htmlFor="batch-fill">Fill the frame (crops the edges)</Label>
+														</div>
+														<div className="flex items-center space-x-2">
+															<RadioGroupItem value="fit" id="batch-fit" />
+															<Label htmlFor="batch-fit">Fit inside (keeps the whole picture)</Label>
+														</div>
+													</RadioGroup>
+													<Button
+														variant="outline"
+														disabled={batchShapes.length === 0}
+														onClick={() => void handleBatchExport()}
+													>
+														{batchShapes.length === 0
+															? "Pick the sizes"
+															: `Export ${batchShapes.length} videos`}
+													</Button>
+												</div>
+											</SectionContent>
+										</Section>
+									)}
 								</div>
 
 								<div className="p-3 pt-0">
@@ -462,8 +614,16 @@ function ExportPopover({
 							</>
 						)}
 
-						{isExporting && (
+						{(isExporting || batch) && (
 							<div className="space-y-4 p-3">
+								{batch && (
+									<p className="text-sm font-medium">
+										{`Video ${batch.index + 1} of ${batch.total}`}
+										<span className="text-muted-foreground ms-2 text-xs" dir="ltr">
+											{batch.label}
+										</span>
+									</p>
+								)}
 								<div className="flex flex-col gap-2">
 									<div className="flex items-center justify-between text-center">
 										<p className="text-muted-foreground text-sm">

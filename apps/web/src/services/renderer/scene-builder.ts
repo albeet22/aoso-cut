@@ -198,6 +198,7 @@ function buildTrackNodes({
 					new GraphicNode({
 						definitionId: element.definitionId,
 						params: element.params,
+						previewHoldStart: !!isPreview,
 						duration: element.duration,
 						timeOffset: element.startTime,
 						trimStart: element.trimStart,

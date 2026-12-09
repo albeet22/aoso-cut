@@ -1,3 +1,4 @@
+import { deleteVersions, maybeAutoVersion } from "@/project/versions";
 import type { TProject, TProjectMetadata } from "@/project/types";
 import { getProjectDurationFromScenes } from "@/timeline/scenes";
 import type { MediaAsset } from "@/media/types";
@@ -165,6 +166,24 @@ class StorageService {
 			key: project.metadata.id,
 			value: serializedProject,
 		});
+		// Version history: an automatic copy now and then (never blocks saving).
+		void maybeAutoVersion(serializedProject).catch((error) =>
+			console.warn("[versions] automatic copy failed:", error),
+		);
+	}
+
+	/** The stored form of a project, as saved (for version history). */
+	async getSerializedProject({ id }: { id: string }): Promise<SerializedProject | null> {
+		await this.ensureMigrations();
+		const stored = await this.projectsAdapter.get(id);
+		if (!stored || typeof stored !== "object" || !stored.metadata) return null;
+		const { id: _key, ...project } = stored as SerializedProject & { id?: string };
+		return project as SerializedProject;
+	}
+
+	/** Writes a stored-form project back (restoring a version). */
+	async putSerializedProject({ project }: { project: SerializedProject }): Promise<void> {
+		await this.projectsAdapter.set({ key: project.metadata.id, value: project });
 	}
 
 	async loadProject({
@@ -282,6 +301,7 @@ class StorageService {
 
 	async deleteProject({ id }: { id: string }): Promise<void> {
 		await this.projectsAdapter.remove(id);
+		await deleteVersions(id).catch(() => undefined);
 	}
 
 	async saveMediaAsset({

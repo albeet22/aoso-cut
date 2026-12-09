@@ -25,6 +25,10 @@ export interface ExportOptions {
 	writable?: WritableStream;
 	/** Short side of the exported video in pixels (1080 = 1080p); null keeps the project size. */
 	resolution?: number | null;
+	/** Export at another frame shape than the project's (batch export). */
+	canvasSize?: { width: number; height: number };
+	/** How main-track pictures meet a different frame shape. */
+	fit?: "fill" | "fit";
 }
 
 export interface ExportResult {

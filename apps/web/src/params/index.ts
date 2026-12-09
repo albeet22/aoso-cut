@@ -178,6 +178,8 @@ interface BaseParamDefinition<TKey extends string = string> {
 	group?: ParamGroup;
 	keyframable?: boolean;
 	dependencies?: Array<{ param: string; equals: ParamValue }>;
+	/** Stored data with no field in the properties panel (e.g. a freehand path). */
+	hidden?: boolean;
 }
 
 export interface NumberParamDefinition<TKey extends string = string>

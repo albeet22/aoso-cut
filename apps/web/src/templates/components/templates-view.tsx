@@ -11,6 +11,7 @@ import { processMediaAssets } from "@/media/processing";
 import type { MediaAsset } from "@/media/types";
 import { applyTemplate } from "@/templates/apply";
 import { PROJECT_TEMPLATES, type ProjectTemplate } from "@/templates/definitions";
+import { SlideshowMaker } from "@/slideshow/components/slideshow-maker";
 
 /** Ready-made videos: pick photos/videos and the template does the rest. */
 export function TemplatesView() {
@@ -84,6 +85,7 @@ export function TemplatesView() {
 					void onFiles(files);
 				}}
 			/>
+			<SlideshowMaker />
 			<p className="text-muted-foreground text-xs">
 				Pick photos or videos and a ready-made video is built on the timeline. Everything stays editable.
 			</p>

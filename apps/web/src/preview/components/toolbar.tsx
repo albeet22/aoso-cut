@@ -24,6 +24,7 @@ import { PREVIEW_ZOOM_PRESETS } from "@/preview/zoom";
 import { usePreviewViewport } from "./preview-viewport";
 import { GridPopover } from "./guide-popover";
 import { usePreviewStore } from "@/preview/preview-store";
+import { DrawButton } from "@/graphics/components/draw-tool";
 import type { MediaTime } from "@/wasm";
 
 export function PreviewToolbar({
@@ -36,6 +37,8 @@ export function PreviewToolbar({
 			<TimecodeDisplay />
 			<PlayPauseButton />
 			<div className="justify-self-end flex items-center gap-2.5">
+				<DrawButton />
+				<Separator orientation="vertical" className="h-4" />
 				<RatioSelect />
 				<Separator orientation="vertical" className="h-4" />
 				<ZoomSelect />

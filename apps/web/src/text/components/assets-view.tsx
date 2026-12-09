@@ -4,6 +4,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { DraggableItem } from "@/components/editor/panels/assets/draggable-item";
 import { PanelView } from "@/components/editor/panels/assets/views/base-panel";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { TitlesView } from "@/titles/components/titles-view";
 import { useEditor } from "@/editor/use-editor";
 import type { EditorCore } from "@/core";
 import { DEFAULTS } from "@/timeline/defaults";
@@ -34,6 +36,7 @@ export function TextView() {
 			.join("|"),
 	);
 	const hasSelectedText = selectionKey.length > 0;
+	const [mode, setMode] = useState<"styles" | "titles">("styles");
 
 	const handleAddToTimeline = ({ currentTime }: { currentTime: MediaTime }) => {
 		const activeScene = editor.scenes.getActiveScene();
@@ -88,6 +91,16 @@ export function TextView() {
 
 	return (
 		<PanelView title="Text" contentClassName="flex flex-col gap-4 pb-4">
+			<Tabs value={mode} onValueChange={(v) => setMode(v as "styles" | "titles")} variant="underline">
+				<TabsList aria-label="Text type">
+					<TabsTrigger value="styles">Styles</TabsTrigger>
+					<TabsTrigger value="titles">Titles & intros</TabsTrigger>
+				</TabsList>
+			</Tabs>
+			{mode === "titles" ? (
+				<TitlesView />
+			) : (
+			<>
 			<div className="w-28">
 				<DraggableItem
 				addOnClick
@@ -128,6 +141,8 @@ export function TextView() {
 					</div>
 				);
 			})}
+			</>
+			)}
 		</PanelView>
 	);
 }

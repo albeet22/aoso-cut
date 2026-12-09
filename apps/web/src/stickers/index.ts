@@ -262,23 +262,25 @@ export async function browseAll({
 			}
 
 			const category = provider.id as StickerCategory;
-		return {
-			...firstSection,
-			id: category,
-			title: STICKER_CATEGORIES[category] ?? firstSection.title,
-			layout: "row" as const,
-			action: {
-				type: "see-all" as const,
-				category,
-				sectionId: firstSection.id,
-			},
-		};
+			// Extra titled sections (e.g. "Arrows & callouts" in Shapes) get their own row.
+			const extra = browseResult.sections.slice(1).filter((section) => section.items.length > 0 && section.title);
+			return [firstSection, ...extra].map((section, index) => ({
+				...section,
+				id: index === 0 ? category : `${category}:${section.id}`,
+				title: index === 0 ? (STICKER_CATEGORIES[category] ?? section.title) : section.title,
+				layout: "row" as const,
+				action: {
+					type: "see-all" as const,
+					category,
+					sectionId: section.id,
+				},
+			}));
 		}),
 	);
 
 	for (const result of settledResults) {
 		if (result.status === "fulfilled" && result.value) {
-			sections.push(result.value);
+			sections.push(...result.value);
 		}
 	}
 

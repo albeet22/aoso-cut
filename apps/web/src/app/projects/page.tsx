@@ -16,6 +16,8 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useEditor } from "@/editor/use-editor";
 import { useProjectsStore } from "./store";
+import { organizeProjects, useProjectOrganizer } from "@/project/organizer";
+import { FolderBar, OrganizeContextItems, OrganizeDropdownItems, VersionHistoryDialog } from "@/project/components/organizer";
 import type {
 	TProjectMetadata,
 	TProjectSortKey,
@@ -47,6 +49,7 @@ import {
 	InformationCircleIcon,
 	FloppyDiskIcon,
 	FolderOpenIcon,
+	PinIcon,
 } from "@hugeicons/core-free-icons";
 import {
 	BACKUP_EXTENSION,
@@ -101,9 +104,18 @@ export default function ProjectsPage() {
 
 	const isLoading = useEditor((e) => e.project.getIsLoading());
 	const isInitialized = useEditor((e) => e.project.getIsInitialized());
-	const projectsToDisplay = useEditor((e) =>
+	const filteredProjects = useEditor((e) =>
 		e.project.getFilteredAndSortedProjects({ searchQuery, sortOption }),
 	);
+	const { view, folderOf, pinned, folders } = useProjectOrganizer();
+	const projectsToDisplay = organizeProjects(filteredProjects, { view, folderOf, pinned });
+	const folderCounts = {
+		all: filteredProjects.length,
+		pinned: filteredProjects.filter((p) => pinned.includes(p.id)).length,
+		byFolder: Object.fromEntries(
+			folders.map((f) => [f.id, filteredProjects.filter((p) => folderOf[p.id] === f.id).length]),
+		),
+	};
 
 	useEffect(() => {
 		if (!editor.project.getIsInitialized()) {
@@ -119,8 +131,15 @@ export default function ProjectsPage() {
 			<ProjectsHeader />
 			<ProjectsToolbar projectIds={projectsToDisplay.map((p) => p.id)} />
 			<main className="mx-auto px-4 pt-2 pb-6 flex flex-col gap-4">
+				{isInitialized && (filteredProjects.length > 0 || folders.length > 0) && <FolderBar counts={folderCounts} />}
 				{isLoading || !isInitialized ? (
 					<ProjectsSkeleton />
+				) : projectsToDisplay.length === 0 && filteredProjects.length > 0 ? (
+					<p className="text-muted-foreground py-16 text-center text-sm">
+						{view === "pinned"
+							? "No pinned projects. Use a project's ⋯ menu to pin it."
+							: "This folder is empty. Use a project's ⋯ menu → Move to folder."}
+					</p>
 				) : projectsToDisplay.length === 0 ? (
 					<EmptyState />
 				) : (
@@ -640,6 +659,8 @@ function ProjectItem({
 	const [isRenameDialogOpen, setIsRenameDialogOpen] = useState(false);
 	const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
 	const [isInfoDialogOpen, setIsInfoDialogOpen] = useState(false);
+	const [isVersionsOpen, setIsVersionsOpen] = useState(false);
+	const isPinned = useProjectOrganizer((state) => state.pinned.includes(project.id));
 	const editor = useEditor();
 	const durationLabel = formatProjectDuration({ duration: project.duration });
 	const isMultiSelect = selectedProjectCount > 1;
@@ -689,6 +710,11 @@ function ProjectItem({
 					)}
 				</div>
 
+				{isPinned && (
+					<div className="absolute bottom-2 left-2 rounded-sm bg-black/60 px-1.5 py-1 text-white" title="Pinned">
+						<HugeiconsIcon icon={PinIcon} className="size-3.5" />
+					</div>
+				)}
 				{durationLabel && (
 					<div className="absolute bottom-2 right-2 bg-black/60 text-white text-xs font-semibold px-2 py-1 rounded-sm">
 						{durationLabel}
@@ -726,6 +752,7 @@ function ProjectItem({
 			</div>
 
 			<h3 className="group-hover:text-foreground/90 text-sm font-medium truncate flex-1 min-w-0">
+				{isPinned && <HugeiconsIcon icon={PinIcon} className="me-1 inline size-3.5" />}
 				{project.name}
 			</h3>
 
@@ -772,6 +799,8 @@ function ProjectItem({
 					onDeleteClick={handleDeleteClick}
 					onInfoClick={handleInfoClick}
 					onBackupClick={handleBackup}
+					projectId={project.id}
+					onVersionsClick={() => setIsVersionsOpen(true)}
 				/>
 			)}
 		</div>
@@ -814,6 +843,8 @@ function ProjectItem({
 										onDeleteClick={handleDeleteClick}
 										onInfoClick={handleInfoClick}
 										onBackupClick={handleBackup}
+										projectId={project.id}
+										onVersionsClick={() => setIsVersionsOpen(true)}
 									/>
 								)}
 							</>
@@ -828,6 +859,8 @@ function ProjectItem({
 					onDeleteClick={handleDeleteClick}
 					onInfoClick={handleInfoClick}
 					onBackupClick={handleBackup}
+					projectId={project.id}
+					onVersionsClick={() => setIsVersionsOpen(true)}
 				/>
 			</ContextMenu>
 
@@ -853,6 +886,13 @@ function ProjectItem({
 				onOpenChange={setIsInfoDialogOpen}
 				project={project}
 			/>
+
+			<VersionHistoryDialog
+				projectId={project.id}
+				projectName={project.name}
+				isOpen={isVersionsOpen}
+				onOpenChange={setIsVersionsOpen}
+			/>
 		</>
 	);
 }
@@ -863,12 +903,16 @@ function ProjectContextMenuContent({
 	onDeleteClick,
 	onInfoClick,
 	onBackupClick,
+	projectId,
+	onVersionsClick,
 }: {
 	onRenameClick: () => void;
 	onDuplicateClick: () => void;
 	onDeleteClick: () => void;
 	onInfoClick: () => void;
 	onBackupClick: () => void;
+	projectId: string;
+	onVersionsClick: () => void;
 }) {
 	return (
 		<ContextMenuContent>
@@ -896,6 +940,7 @@ function ProjectContextMenuContent({
 			>
 				Save backup…
 			</ContextMenuItem>
+			<OrganizeContextItems projectId={projectId} onVersions={onVersionsClick} />
 			<ContextMenuSeparator />
 			<ContextMenuItem
 				variant="destructive"
@@ -917,6 +962,8 @@ function ProjectMenu({
 	onDeleteClick,
 	onInfoClick,
 	onBackupClick,
+	projectId,
+	onVersionsClick,
 }: {
 	isOpen: boolean;
 	onOpenChange: (open: boolean) => void;
@@ -926,6 +973,8 @@ function ProjectMenu({
 	onDeleteClick: () => void;
 	onInfoClick: () => void;
 	onBackupClick: () => void;
+	projectId: string;
+	onVersionsClick: () => void;
 }) {
 	const handleMenuClick = ({
 		event,
@@ -1023,6 +1072,13 @@ function ProjectMenu({
 					<HugeiconsIcon icon={FloppyDiskIcon} />
 					Save backup…
 				</DropdownMenuItem>
+				<OrganizeDropdownItems
+					projectId={projectId}
+					onVersions={() => {
+						onVersionsClick();
+						onOpenChange(false);
+					}}
+				/>
 				<DropdownMenuItem variant="destructive" onClick={handleDeleteClick}>
 					<HugeiconsIcon icon={Delete02Icon} />
 					Delete
