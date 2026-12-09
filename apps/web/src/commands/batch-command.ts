@@ -1,7 +1,7 @@
 import { Command, type CommandResult } from "./base-command";
 
 export class BatchCommand extends Command {
-	constructor(private commands: Command[]) {
+	constructor(readonly commands: Command[]) {
 		super();
 	}
 

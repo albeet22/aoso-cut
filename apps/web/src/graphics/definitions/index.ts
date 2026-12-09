@@ -5,6 +5,7 @@ import { rectangleGraphicDefinition } from "./rectangle";
 import { starGraphicDefinition } from "./star";
 import { ANNOTATION_GRAPHICS } from "./annotations";
 import { AUDIO_GRAPHICS } from "./audio-reactive";
+import { timecodeGraphic } from "./timecode";
 
 const defaultGraphicDefinitions = [
 	rectangleGraphicDefinition,
@@ -13,6 +14,7 @@ const defaultGraphicDefinitions = [
 	starGraphicDefinition,
 	...ANNOTATION_GRAPHICS,
 	...AUDIO_GRAPHICS,
+	timecodeGraphic,
 ];
 
 export function registerDefaultGraphics(): void {

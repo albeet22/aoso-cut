@@ -47,6 +47,8 @@ import {
 	UngroupItemsIcon,
 	AudioWave01Icon,
 	VideoReplayIcon,
+	SlidersVerticalIcon,
+	WorkHistoryIcon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { OcRippleIcon } from "@/components/icons";
@@ -59,6 +61,8 @@ import { createCompound, isCompound, splitCompound } from "@/compound/actions";
 import { syncByAudio } from "@/sync/actions";
 import { MulticamDialog, openMulticam } from "@/multicam/components/multicam-dialog";
 import { useState } from "react";
+import { MixerDialog } from "@/mixer/components/mixer-dialog";
+import { HistoryDialog } from "@/history/components/history-dialog";
 
 export function TimelineToolbar({
 	zoomLevel,
@@ -102,6 +106,8 @@ function ToolbarLeftSection() {
 	);
 	const { selectedElements } = useElementSelection();
 	const [multicamIds, setMulticamIds] = useState<string[] | null>(null);
+	const [mixerOpen, setMixerOpen] = useState(false);
+	const [historyOpen, setHistoryOpen] = useState(false);
 	const graphEditor = useGraphEditorController();
 	const isCurrentlyBookmarked = useEditor((e) =>
 		e.scenes.isBookmarked({ time: e.playback.getCurrentTime() }),
@@ -251,6 +257,26 @@ function ToolbarLeftSection() {
 					}}
 				/>
 				{multicamIds && <MulticamDialog angleIds={multicamIds} onClose={() => setMulticamIds(null)} />}
+
+				<ToolbarButton
+					icon={<HugeiconsIcon icon={SlidersVerticalIcon} />}
+					tooltip="Mixer"
+					onClick={({ event }) => {
+						event.stopPropagation();
+						setMixerOpen(true);
+					}}
+				/>
+				{mixerOpen && <MixerDialog onClose={() => setMixerOpen(false)} />}
+
+				<ToolbarButton
+					icon={<HugeiconsIcon icon={WorkHistoryIcon} />}
+					tooltip="History"
+					onClick={({ event }) => {
+						event.stopPropagation();
+						setHistoryOpen(true);
+					}}
+				/>
+				{historyOpen && <HistoryDialog onClose={() => setHistoryOpen(false)} />}
 
 				<ToolbarButton
 					icon={<HugeiconsIcon icon={Delete02Icon} />}

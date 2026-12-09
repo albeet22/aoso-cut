@@ -125,7 +125,9 @@ export async function addRecordingToTimeline(
 		);
 	}
 
-	editor.command.execute({ command: new BatchCommand(commands) });
+	const batch = new BatchCommand(commands);
+	batch.label = "Recording";
+	editor.command.execute({ command: batch });
 	editor.playback.seek({ time: startTicks });
 	return { zooms };
 }

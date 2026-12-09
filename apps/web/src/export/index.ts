@@ -29,6 +29,12 @@ export interface ExportOptions {
 	canvasSize?: { width: number; height: number };
 	/** How main-track pictures meet a different frame shape. */
 	fit?: "fill" | "fit";
+	/** Export this copy of the timeline instead of the live one (queued exports). */
+	tracks?: import("@/timeline").SceneTracks;
+	/** Review copy: timecode and watermark burned in. */
+	review?: import("./review").ReviewOptions;
+	/** Project background at the time the export was queued. */
+	background?: import("@/project/types").TBackground;
 }
 
 export interface ExportResult {

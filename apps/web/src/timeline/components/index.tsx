@@ -11,6 +11,7 @@ import {
 	ViewOffSlashIcon,
 	VolumeHighIcon,
 	VolumeOffIcon,
+	LockIcon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
 import { OcShapesIcon, OcVideoIcon } from "@/components/icons";
@@ -18,8 +19,13 @@ import {
 	ContextMenu,
 	ContextMenuContent,
 	ContextMenuItem,
+	ContextMenuSub,
+	ContextMenuSubContent,
+	ContextMenuSubTrigger,
 	ContextMenuTrigger,
 } from "@/components/ui/context-menu";
+import { toast } from "sonner";
+import { patchTrack } from "@/timeline/track-actions";
 import { useTimelineZoom } from "@/timeline/hooks/use-timeline-zoom";
 import {
 	useCallback,
@@ -652,7 +658,7 @@ function TrackLabelsPanel({
 						>
 							{tracks.map((track, index) => {
 								const expandedRows = trackExpandedRowsMap[index];
-								const baseHeight = getTrackHeight({ type: track.type });
+								const baseHeight = getTrackHeight({ type: track.type, height: track.height });
 
 								return (
 									<div
@@ -698,6 +704,14 @@ function TrackLabelsPanel({
 													}
 												/>
 											)}
+											{track.locked && (
+												<TrackToggleIcon
+													isOff={false}
+													icons={{ on: LockIcon, off: LockIcon }}
+													onClick={() => patchTrack(editor, track.id, { locked: false })}
+												/>
+											)}
+											{track.color && <span className="size-2 rounded-full" style={{ background: track.color }} />}
 											<TrackIcon track={track} />
 										</div>
 										{expandedRows.length > 0 && (
@@ -752,6 +766,7 @@ function TimelineTrackRows({
 	dropTarget: DropTarget | null;
 }) {
 	const timeline = useEditor((e) => e.timeline);
+	const editor = useEditor();
 	const scene = useEditor((e) => e.scenes.getActiveSceneOrNull());
 	const tracks = useMemo<TimelineTrack[]>(
 		() =>
@@ -814,16 +829,31 @@ function TimelineTrackRows({
 							)}
 							style={{
 								top: `${TIMELINE_CONTENT_TOP_PADDING_PX + getCumulativeHeightBefore({ tracks, trackIndex: index, getExtraHeight: getTrackExpansionHeight })}px`,
-								height: `${getTrackHeight({ type: track.type }) + getTrackExpansionHeight(index)}px`,
+								height: `${getTrackHeight({ type: track.type, height: track.height }) + getTrackExpansionHeight(index)}px`,
 							}}
 						>
+							{track.color && (
+								<div
+									className="pointer-events-none absolute inset-y-0 start-0 z-10 w-1 rounded-full"
+									style={{ background: track.color }}
+								/>
+							)}
+							{track.locked && (
+								<div
+									className="pointer-events-none absolute inset-0 z-20 rounded"
+									style={{
+										background:
+											"repeating-linear-gradient(135deg, transparent 0 8px, rgba(127,127,127,0.18) 8px 10px)",
+									}}
+								/>
+							)}
 							<TimelineTrackContent
 								track={track}
 								zoomLevel={zoomLevel}
 								dragView={dragView}
-								onResizeStart={onResizeStart}
-								onElementMouseDown={onElementMouseDown}
-								onElementClick={onElementClick}
+								onResizeStart={track.locked ? () => lockedNotice() : onResizeStart}
+								onElementMouseDown={track.locked ? () => lockedNotice() : onElementMouseDown}
+								onElementClick={track.locked ? () => undefined : onElementClick}
 								onTrackMouseDown={onTrackMouseDown}
 								onTrackMouseUp={onTrackMouseUp}
 								shouldIgnoreClick={shouldIgnoreClick}
@@ -867,6 +897,52 @@ function TimelineTrackRows({
 								? "Show track"
 								: "Hide track"}
 						</ContextMenuItem>
+						<ContextMenuItem
+							icon={<HugeiconsIcon icon={LockIcon} />}
+							onClick={(event: React.MouseEvent) => {
+								event.stopPropagation();
+								patchTrack(editor, track.id, { locked: !track.locked });
+								if (!track.locked) editor.selection.clearSelection();
+							}}
+						>
+							{track.locked ? "Unlock track" : "Lock track"}
+						</ContextMenuItem>
+						<ContextMenuSub>
+							<ContextMenuSubTrigger>Track colour</ContextMenuSubTrigger>
+							<ContextMenuSubContent>
+								<div className="flex gap-1.5 p-1.5">
+									{TRACK_COLORS.map((color) => (
+										<button
+											key={color ?? "none"}
+											type="button"
+											aria-label={color ?? "No colour"}
+											onClick={(event) => {
+												event.stopPropagation();
+												patchTrack(editor, track.id, { color: color ?? undefined });
+											}}
+											className="size-5 rounded-full border"
+											style={{ background: color ?? "transparent" }}
+										/>
+									))}
+								</div>
+							</ContextMenuSubContent>
+						</ContextMenuSub>
+						<ContextMenuSub>
+							<ContextMenuSubTrigger>Track height</ContextMenuSubTrigger>
+							<ContextMenuSubContent>
+								{(["small", "normal", "large"] as const).map((h) => (
+									<ContextMenuItem
+										key={h}
+										onClick={(event: React.MouseEvent) => {
+											event.stopPropagation();
+											patchTrack(editor, track.id, { height: h === "normal" ? undefined : h });
+										}}
+									>
+										{`${(track.height ?? "normal") === h ? "✓ " : ""}${h === "small" ? "Small" : h === "normal" ? "Normal" : "Large"}`}
+									</ContextMenuItem>
+								))}
+							</ContextMenuSubContent>
+						</ContextMenuSub>
 						{track.id !== mainTrackId && (
 							<ContextMenuItem
 								icon={<HugeiconsIcon icon={Delete02Icon} />}
@@ -950,4 +1026,14 @@ function PropertyTree({ rows }: { rows: ExpandedRow[] }) {
 			))}
 		</div>
 	);
+}
+
+const TRACK_COLORS: Array<string | null> = [null, "#ef4444", "#f59e0b", "#22c55e", "#3b82f6", "#a855f7", "#ec4899"];
+
+let lastLockedNotice = 0;
+function lockedNotice() {
+	const now = Date.now();
+	if (now - lastLockedNotice < 2000) return;
+	lastLockedNotice = now;
+	toast("This track is locked", { description: "Right-click the track and choose Unlock track." });
 }

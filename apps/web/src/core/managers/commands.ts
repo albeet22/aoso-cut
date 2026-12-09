@@ -6,6 +6,8 @@ import type { SceneTracks } from "@/timeline/types";
 
 interface CommandHistoryEntry {
 	command: Command;
+	/** When it was done (ms since epoch). */
+	at?: number;
 	previousSelection: EditorSelectionSnapshot;
 	selectionOverride?: EditorSelectionSnapshot;
 }
@@ -15,6 +17,35 @@ export class CommandManager {
 	private history: CommandHistoryEntry[] = [];
 	private redoStack: CommandHistoryEntry[] = [];
 	private reactors: Array<() => void> = [];
+	private listeners = new Set<() => void>();
+
+	/** Notified whenever the undo history changes. */
+	subscribe(listener: () => void): () => void {
+		this.listeners.add(listener);
+		return () => this.listeners.delete(listener);
+	}
+
+	private changed(): void {
+		for (const listener of this.listeners) listener();
+	}
+
+	/** Steps done (oldest first) and steps that can be redone (next first). */
+	getHistory(): { done: Array<{ command: Command; at?: number }>; undone: Array<{ command: Command; at?: number }> } {
+		return {
+			done: this.history.map(({ command, at }) => ({ command, at })),
+			undone: [...this.redoStack].reverse().map(({ command, at }) => ({ command, at })),
+		};
+	}
+
+	/** Moves to just after step `index` of the done list (-1 = before everything). */
+	jumpTo(index: number): void {
+		while (this.history.length - 1 > index && this.history.length > 0) this.undo();
+	}
+
+	/** Redoes the next `count` undone steps. */
+	redoSteps(count: number): void {
+		for (let i = 0; i < count && this.redoStack.length > 0; i++) this.redo();
+	}
 
 	constructor(private editor: EditorCore) {}
 
@@ -31,8 +62,10 @@ export class CommandManager {
 			command,
 			previousSelection,
 			selectionOverride,
+			at: Date.now(),
 		});
 		this.redoStack = [];
+		this.changed();
 		return command;
 	}
 
@@ -40,8 +73,10 @@ export class CommandManager {
 		this.history.push({
 			command,
 			previousSelection: this.getSelectionSnapshot(),
+			at: Date.now(),
 		});
 		this.redoStack = [];
+		this.changed();
 	}
 
 	registerReactor(reactor: () => void): void {
@@ -65,6 +100,7 @@ export class CommandManager {
 			}
 			this.redoStack.push(entry);
 		}
+		this.changed();
 	}
 
 	redo(): void {
@@ -87,7 +123,9 @@ export class CommandManager {
 			command: entry.command,
 			previousSelection,
 			selectionOverride,
+			at: entry.at,
 		});
+		this.changed();
 	}
 
 	canUndo(): boolean {
@@ -101,6 +139,7 @@ export class CommandManager {
 	clear(): void {
 		this.history = [];
 		this.redoStack = [];
+		this.changed();
 	}
 
 	private getSelectionSnapshot(): EditorSelectionSnapshot {

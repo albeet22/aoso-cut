@@ -2,6 +2,7 @@ import type { EditorCore } from "@/core";
 import type { RootNode } from "@/services/renderer/nodes/root-node";
 import type { ExportOptions, ExportResult } from "@/export";
 import { adaptTracks } from "@/export/adapt";
+import { addReviewOverlays } from "@/export/review";
 import { CanvasRenderer } from "@/services/renderer/canvas-renderer";
 import { SceneExporter, exportSizeFor } from "@/services/renderer/scene-exporter";
 import { AUDIO_ONLY_FORMATS } from "@/export";
@@ -171,7 +172,7 @@ export class RendererManager {
 		const { format, quality, fps, includeAudio, writable, resolution } = options;
 
 		try {
-			const sceneTracks = this.editor.scenes.getActiveScene().tracks;
+			const sceneTracks = options.tracks ?? this.editor.scenes.getActiveScene().tracks;
 			const mediaAssets = this.editor.media.getAssets();
 			const activeProject = this.editor.project.getActive();
 
@@ -179,14 +180,19 @@ export class RendererManager {
 				return { success: false, error: "No active project" };
 			}
 
-			const duration = this.editor.timeline.getTotalDuration();
+			// A queued export keeps the length of the timeline it copied.
+			const duration = options.tracks
+				? [options.tracks.main, ...options.tracks.overlay, ...options.tracks.audio]
+						.flatMap((t) => t.elements as Array<{ startTime: number; duration: number }>)
+						.reduce((end, e) => Math.max(end, e.startTime + e.duration), 0)
+				: this.editor.timeline.getTotalDuration();
 			if (duration === 0) {
 				return { success: false, error: "Project is empty" };
 			}
 
 			const exportFps = fps ?? activeProject.settings.fps;
 			const canvasSize = options.canvasSize ?? activeProject.settings.canvasSize;
-			const tracks = options.canvasSize
+			const adapted = options.canvasSize
 				? adaptTracks({
 						tracks: sceneTracks,
 						mediaAssets,
@@ -195,6 +201,14 @@ export class RendererManager {
 						mode: options.fit ?? "fill",
 					})
 				: sceneTracks;
+			const tracks = options.review
+				? addReviewOverlays(adapted, {
+						review: options.review,
+						duration,
+						canvas: canvasSize,
+						fps: frameRateToFloat(activeProject.settings.fps),
+					})
+				: adapted;
 
 			let audioBuffer: AudioBuffer | null = null;
 			const audioOnly = AUDIO_ONLY_FORMATS.includes(format);
@@ -215,7 +229,7 @@ export class RendererManager {
 				mediaAssets,
 				duration,
 				canvasSize,
-				background: activeProject.settings.background,
+				background: options.background ?? activeProject.settings.background,
 			});
 
 			const exporter = new SceneExporter({

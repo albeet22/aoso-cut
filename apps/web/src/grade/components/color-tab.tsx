@@ -2,6 +2,8 @@
 // Copyright (C) 2026 AWS ALRAMMAHI
 "use client";
 
+import { ColorMatchSection } from "@/color-match/components/match-section";
+
 import { useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { toast } from "sonner";
 import { useEditor } from "@/editor/use-editor";
@@ -56,6 +58,7 @@ export function ColorGradeTab({ element, trackId }: { element: Element; trackId:
 
 	return (
 		<>
+			<ColorMatchSection element={element} grade={grade} save={(next) => save(next)} />
 			<Section collapsible sectionKey={`${element.id}:grade-wheels`}>
 				<SectionHeader>
 					<SectionTitle>Color wheels</SectionTitle>

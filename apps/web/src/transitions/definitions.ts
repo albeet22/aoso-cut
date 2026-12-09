@@ -10,6 +10,8 @@
  * each of the two clips is modified.
  */
 
+import { SHAPE_TRANSITIONS } from "./shape-definitions";
+
 export type MaskCtx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
 export interface TransitionFrame {
@@ -952,6 +954,8 @@ add({
 });
 
 export const TRANSITIONS: TransitionDefinition[] = defs;
+for (const def of SHAPE_TRANSITIONS) add(def);
+
 const byId = new Map(defs.map((d) => [d.id, d]));
 
 export function getTransitionDefinition(id: string): TransitionDefinition | null {

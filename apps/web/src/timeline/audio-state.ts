@@ -119,6 +119,7 @@ export function resolveEffectiveAudioGain({
 	const duck = duckMultiplier(element.duck, element.startTime / TICKS_PER_SECOND + localTime);
 	return (
 		dBToLinear(resolvedDb) *
+		(element.mixGain ?? 1) *
 		(loudness !== 0 ? 10 ** (loudness / 20) : 1) *
 		duck *
 		resolveFadeMultiplier({ element, localTime })

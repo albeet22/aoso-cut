@@ -31,6 +31,10 @@ import {
 export class AudioManager {
 	private audioContext: AudioContext | null = null;
 	private masterGain: GainNode | null = null;
+	/** Level meters per track (for the mixer), in the path to the master. */
+	private trackMeters = new Map<string, AnalyserNode>();
+	private trackOfElement = new Map<string, string>();
+	private meterBuffer: Float32Array<ArrayBuffer> | null = null;
 	private playbackStartTime = 0;
 	private playbackStartContextTime = 0;
 	private scheduleTimer: number | null = null;
@@ -141,6 +145,35 @@ export class AudioManager {
 		return this.audioContext;
 	}
 
+	private meterFor(clip: AudioClipSource): AnalyserNode | null {
+		const context = this.audioContext;
+		const trackId = this.trackOfElement.get(clip.timelineElement.id);
+		if (!context || !trackId || !this.masterGain) return null;
+		let meter = this.trackMeters.get(trackId);
+		if (!meter) {
+			meter = context.createAnalyser();
+			meter.fftSize = 1024;
+			meter.smoothingTimeConstant = 0;
+			meter.connect(this.masterGain);
+			this.trackMeters.set(trackId, meter);
+		}
+		return meter;
+	}
+
+	/** Current peak level (0..1) per track id while playing; empty when stopped. */
+	getTrackLevels(): Map<string, number> {
+		const levels = new Map<string, number>();
+		if (!this.editor.playback.getIsPlaying()) return levels;
+		for (const [trackId, meter] of this.trackMeters) {
+			if (!this.meterBuffer || this.meterBuffer.length !== meter.fftSize) this.meterBuffer = new Float32Array(meter.fftSize);
+			meter.getFloatTimeDomainData(this.meterBuffer);
+			let peak = 0;
+			for (let i = 0; i < this.meterBuffer.length; i++) peak = Math.max(peak, Math.abs(this.meterBuffer[i]));
+			levels.set(trackId, peak);
+		}
+		return levels;
+	}
+
 	private updateGain(): void {
 		if (!this.masterGain) return;
 		this.masterGain.gain.value = this.lastVolume;
@@ -171,6 +204,11 @@ export class AudioManager {
 			await audioContext.resume();
 		}
 
+		this.trackOfElement = new Map(
+			[tracks.main, ...tracks.overlay, ...tracks.audio].flatMap((track) =>
+				(track.elements as Array<{ id: string }>).map((element) => [element.id, track.id] as [string, string]),
+			),
+		);
 		this.clips = await collectAudioClips({ tracks, mediaAssets });
 		if (!this.editor.playback.getIsPlaying()) return;
 
@@ -298,7 +336,7 @@ export class AudioManager {
 			const clipGain = audioContext.createGain();
 			clipGain.gain.value = clip.volume;
 			node.connect(clipGain);
-			clipGain.connect(this.masterGain ?? audioContext.destination);
+			clipGain.connect(this.meterFor(clip) ?? this.masterGain ?? audioContext.destination);
 
 			const startTimestamp =
 				this.playbackStartContextTime +
@@ -390,7 +428,7 @@ export class AudioManager {
 		node.buffer = buffer;
 		const clipGain = audioContext.createGain();
 		node.connect(clipGain);
-		clipGain.connect(this.masterGain ?? audioContext.destination);
+		clipGain.connect(this.meterFor(clip) ?? this.masterGain ?? audioContext.destination);
 
 		const startTimestamp =
 			this.playbackStartContextTime +

@@ -182,7 +182,9 @@ export async function buildSlideshow(editor: EditorCore, request: SlideshowReque
 		}
 	}
 
-	editor.command.execute({ command: new BatchCommand(commands) });
+	const batch = new BatchCommand(commands);
+	batch.label = "Slideshow";
+	editor.command.execute({ command: batch });
 	editor.playback.seek({ time: mediaTimeFromSeconds({ seconds: base }) });
 	return { seconds: total };
 }

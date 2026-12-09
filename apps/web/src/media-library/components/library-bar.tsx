@@ -128,7 +128,9 @@ export async function replaceMediaFile(editor: EditorCore, fromId: string, file:
 	const asset = await editor.media.addMediaAsset({ projectId: editor.project.getActive().metadata.id, asset: processed });
 	if (!asset) return false;
 	const before = editor.scenes.getActiveScene().tracks;
-	editor.command.execute({ command: new TracksSnapshotCommand({ before, after: swapMedia(before, fromId, asset.id) }) });
+	const command = new TracksSnapshotCommand({ before, after: swapMedia(before, fromId, asset.id) });
+	command.label = "Replace media";
+	editor.command.execute({ command });
 	return true;
 }
 

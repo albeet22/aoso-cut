@@ -1,3 +1,4 @@
+import { withTrackMix } from "@/timeline/track-mix";
 import type {
 	AudioElement,
 	VideoElement,
@@ -100,7 +101,8 @@ export function collectAudibleCandidates({
 	tracks: SceneTracks;
 	mediaAssets: MediaAsset[];
 }): AudibleElementCandidate[] {
-	const allTracks = [...tracks.overlay, tracks.main, ...tracks.audio];
+	const mixed = withTrackMix(tracks);
+	const allTracks = [...mixed.overlay, mixed.main, ...mixed.audio];
 	const mediaMap = new Map(mediaAssets.map((a) => [a.id, a]));
 	const candidates: AudibleElementCandidate[] = [];
 
@@ -570,7 +572,8 @@ export async function collectAudioClips({
 	tracks: SceneTracks;
 	mediaAssets: MediaAsset[];
 }): Promise<AudioClipSource[]> {
-	const orderedTracks = [...tracks.overlay, tracks.main, ...tracks.audio];
+	const mixed = withTrackMix(tracks);
+	const orderedTracks = [...mixed.overlay, mixed.main, ...mixed.audio];
 	const clips: AudioClipSource[] = [];
 	const mediaMap = new Map<string, MediaAsset>(
 		mediaAssets.map((asset) => [asset.id, asset]),

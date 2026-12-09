@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { FitMode } from "@/export/adapt";
 import { CoverDialog } from "@/thumbnail/components/cover-dialog";
+import { isQueueRunning, queueExport, useExportQueue } from "@/export/queue";
+import { ExportQueueIndicator } from "@/export/components/queue-indicator";
 import { ChaptersDialog } from "@/chapters/components/chapters-dialog";
 import { toast } from "sonner";
 import { TransitionTopIcon } from "@hugeicons/core-free-icons";
@@ -17,6 +19,7 @@ import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Progress } from "@/components/ui/progress";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
 import { cn } from "@/utils/ui";
 import {
 	getExportMimeType,
@@ -91,7 +94,7 @@ export function ExportButton() {
 	const [coverOpen, setCoverOpen] = useState(false);
 	const [chaptersOpen, setChaptersOpen] = useState(false);
 	const handlePopoverOpenChange = ({ open }: { open: boolean }) => {
-		if (!open) {
+		if (!open && !isQueueRunning()) {
 			editor.project.cancelExport();
 			editor.project.clearExportState();
 		}
@@ -99,6 +102,8 @@ export function ExportButton() {
 	};
 
 	return (
+		<>
+		<ExportQueueIndicator />
 		<Popover
 			open={isExportPopoverOpen}
 			onOpenChange={(open) => handlePopoverOpenChange({ open })}
@@ -132,6 +137,7 @@ export function ExportButton() {
 			{coverOpen && <CoverDialog isOpen={coverOpen} onOpenChange={setCoverOpen} />}
 			{chaptersOpen && <ChaptersDialog isOpen={chaptersOpen} onOpenChange={setChaptersOpen} />}
 		</Popover>
+		</>
 	);
 }
 
@@ -147,7 +153,10 @@ function ExportPopover({
 	const editor = useEditor();
 	const activeProject = useEditor((e) => e.project.getActive());
 	const exportState = useEditor((e) => e.project.getExportState());
-	const { isExporting, progress, result: exportResult } = exportState;
+	const queueRunning = useExportQueue((q) => q.jobs.some((j) => j.status === "running"));
+	const { progress, result: exportResult } = exportState;
+	// A background export doesn't take over this window.
+	const isExporting = exportState.isExporting && !queueRunning;
 	const [format, setFormat] = useState<ExportFormat>(
 		DEFAULT_EXPORT_OPTIONS.format,
 	);
@@ -195,6 +204,89 @@ function ExportPopover({
 		setQuality(preset.quality);
 		setResolution(preset.resolution);
 		setShouldIncludeAudio(true);
+	};
+
+	const [reviewWatermark, setReviewWatermark] = useState("DRAFT · FOR REVIEW");
+	const [reviewTimecode, setReviewTimecode] = useState(true);
+
+	/** Queues a light 720p MP4 with timecode and watermark. */
+	const handleReviewExport = async () => {
+		if (!activeProject) return;
+		const filename = `${activeProject.metadata.name} (review).mp4`;
+		let writable: WritableStream | undefined;
+		const picker = (
+			window as unknown as {
+				showSaveFilePicker?: (options: unknown) => Promise<{ createWritable: () => Promise<WritableStream> }>;
+			}
+		).showSaveFilePicker;
+		if (typeof picker === "function") {
+			try {
+				const handle = await picker({ suggestedName: filename, types: [{ description: "MP4 file", accept: { "video/mp4": [".mp4"] } }] });
+				writable = await handle.createWritable();
+			} catch (error) {
+				if (error instanceof DOMException && error.name === "AbortError") return;
+				writable = undefined;
+			}
+		}
+		queueExport(editor, {
+			filename,
+			mimeType: "video/mp4",
+			options: {
+				format: "mp4",
+				quality: "medium",
+				fps: activeProject.settings.fps,
+				includeAudio: true,
+				writable,
+				resolution: 720,
+				tracks: editor.scenes.getActiveScene().tracks,
+				background: activeProject.settings.background,
+				review: { watermark: reviewWatermark, timecode: reviewTimecode },
+			},
+		});
+		toast.success("Review copy queued", { description: "It exports in the background while you keep editing." });
+		onOpenChange(false);
+	};
+
+	/** Queues an export of the timeline as it is now; editing can go on. */
+	const handleBackgroundExport = async () => {
+		if (!activeProject) return;
+		const extension = getExportFileExtension({ format });
+		const mimeType = getExportMimeType({ format });
+		const filename = `${activeProject.metadata.name}${extension}`;
+		let writable: WritableStream | undefined;
+		const picker = (
+			window as unknown as {
+				showSaveFilePicker?: (options: unknown) => Promise<{ createWritable: () => Promise<WritableStream> }>;
+			}
+		).showSaveFilePicker;
+		if (typeof picker === "function") {
+			try {
+				const handle = await picker({
+					suggestedName: filename,
+					types: [{ description: `${format.toUpperCase()} file`, accept: { [mimeType]: [extension] } }],
+				});
+				writable = await handle.createWritable();
+			} catch (error) {
+				if (error instanceof DOMException && error.name === "AbortError") return;
+				writable = undefined;
+			}
+		}
+		queueExport(editor, {
+			filename,
+			mimeType,
+			options: {
+				format,
+				quality,
+				fps: activeProject.settings.fps,
+				includeAudio: shouldIncludeAudio,
+				writable,
+				resolution: resolution === "project" ? null : Number(resolution),
+				tracks: editor.scenes.getActiveScene().tracks,
+				background: activeProject.settings.background,
+			},
+		});
+		toast.success("Export queued", { description: "Keep editing; the progress shows next to the Export button." });
+		onOpenChange(false);
 	};
 
 	const handleExport = async () => {
@@ -578,6 +670,35 @@ function ExportPopover({
 										</SectionContent>
 									</Section>
 
+									<Section collapsible defaultOpen={false}>
+										<SectionHeader>
+											<SectionTitle>Review copy</SectionTitle>
+										</SectionHeader>
+										<SectionContent>
+											<div className="flex flex-col gap-2" data-review-copy>
+												<p className="text-muted-foreground text-xs">
+													A small 720p video with the time and a watermark on it, to send for feedback. Exports in the background.
+												</p>
+												<Input
+													value={reviewWatermark}
+													onChange={(e) => setReviewWatermark(e.target.value)}
+													placeholder="Watermark (optional)"
+												/>
+												<div className="flex items-center space-x-2">
+													<Checkbox
+														id="review-timecode"
+														checked={reviewTimecode}
+														onCheckedChange={(checked) => setReviewTimecode(!!checked)}
+													/>
+													<Label htmlFor="review-timecode">Show the time code</Label>
+												</div>
+												<Button variant="outline" onClick={() => void handleReviewExport()}>
+													Export review copy
+												</Button>
+											</div>
+										</SectionContent>
+									</Section>
+
 									{!AUDIO_ONLY_FORMATS.includes(format) && (
 										<Section collapsible defaultOpen={false}>
 											<SectionHeader>
@@ -639,10 +760,13 @@ function ExportPopover({
 									)}
 								</div>
 
-								<div className="p-3 pt-0">
-									<Button onClick={handleExport} className="w-full gap-2">
+								<div className="flex flex-col gap-2 p-3 pt-0">
+									<Button onClick={handleExport} className="w-full gap-2" disabled={queueRunning}>
 										<Download className="size-4" />
 										Export
+									</Button>
+									<Button variant="outline" onClick={() => void handleBackgroundExport()} className="w-full">
+										Export in background
 									</Button>
 								</div>
 							</>

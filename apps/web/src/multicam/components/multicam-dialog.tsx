@@ -135,7 +135,9 @@ export function MulticamDialog({ angleIds, onClose }: { angleIds: string[]; onCl
 		const before = editor.scenes.getActiveScene().tracks;
 		try {
 			const after = buildMulticamTracks({ tracks: before, angleIds, cuts, soundFrom, newId: generateUUID });
-			editor.command.execute({ command: new TracksSnapshotCommand({ before, after }) });
+			const command = new TracksSnapshotCommand({ before, after });
+			command.label = "Multicam";
+			editor.command.execute({ command });
 			const segments = programSegments(cuts, range).length;
 			toast.success(`Multicam edit made (${segments} shots)`, {
 				description: "A new “Multicam” track sits on top; the original angles are hidden underneath.",

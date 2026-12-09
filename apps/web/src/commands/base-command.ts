@@ -19,6 +19,9 @@ export function createElementSelectionResult(
 }
 
 export abstract class Command {
+	/** Optional name shown in the undo history. */
+	label?: string;
+
 	abstract execute(): CommandResult | undefined;
 
 	undo(): void {

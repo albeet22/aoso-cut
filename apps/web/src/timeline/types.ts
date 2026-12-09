@@ -44,32 +44,46 @@ interface BaseTrack {
 	name: string;
 }
 
-export interface VideoTrack extends BaseTrack {
+/** Mixer settings shared by tracks that carry sound. */
+export interface TrackMix {
+	/** Track volume as a gain multiplier (1 = unchanged, 0..2). */
+	volume?: number;
+	/** When any track is soloed, only soloed tracks are heard. */
+	solo?: boolean;
+	/** Clips on a locked track can't be moved, trimmed or deleted. */
+	locked?: boolean;
+	/** Colour label shown on the track header and its clips. */
+	color?: string;
+	/** Row height preset. */
+	height?: "small" | "normal" | "large";
+}
+
+export interface VideoTrack extends BaseTrack, TrackMix {
 	type: "video";
 	elements: (VideoElement | ImageElement)[];
 	muted: boolean;
 	hidden: boolean;
 }
 
-export interface TextTrack extends BaseTrack {
+export interface TextTrack extends BaseTrack, Pick<TrackMix, "locked" | "color" | "height"> {
 	type: "text";
 	elements: TextElement[];
 	hidden: boolean;
 }
 
-export interface AudioTrack extends BaseTrack {
+export interface AudioTrack extends BaseTrack, TrackMix {
 	type: "audio";
 	elements: AudioElement[];
 	muted: boolean;
 }
 
-export interface GraphicTrack extends BaseTrack {
+export interface GraphicTrack extends BaseTrack, Pick<TrackMix, "locked" | "color" | "height"> {
 	type: "graphic";
 	elements: (StickerElement | GraphicElement)[];
 	hidden: boolean;
 }
 
-export interface EffectTrack extends BaseTrack {
+export interface EffectTrack extends BaseTrack, Pick<TrackMix, "locked" | "color" | "height"> {
 	type: "effect";
 	elements: EffectElement[];
 	hidden: boolean;
@@ -128,6 +142,8 @@ export interface LibraryAudioElement extends BaseAudioElement {
 export type AudioElement = UploadAudioElement | LibraryAudioElement;
 
 interface BaseTimelineElement {
+	/** Transient: the track's mixer gain, set only while mixing sound (never saved). */
+	mixGain?: number;
 	id: string;
 	name: string;
 	duration: MediaTime;

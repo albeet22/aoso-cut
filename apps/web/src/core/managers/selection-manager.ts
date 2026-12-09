@@ -15,8 +15,15 @@ export class SelectionManager {
 	private selectedMaskPoints: SelectedMaskPointSelection | null = null;
 	private listeners = new Set<() => void>();
 
-	constructor(editor: EditorCore) {
-		void editor;
+	constructor(private editor: EditorCore) {}
+
+	/** Clips on locked tracks can't be selected (so they can't be moved or deleted). */
+	private withoutLocked(elements: ElementRef[]): ElementRef[] {
+		const scene = this.editor.scenes?.getActiveSceneOrNull?.();
+		if (!scene) return elements;
+		const tracks = [scene.tracks.main, ...scene.tracks.overlay, ...scene.tracks.audio];
+		const locked = new Set(tracks.filter((t) => (t as { locked?: boolean }).locked).map((t) => t.id));
+		return locked.size === 0 ? elements : elements.filter((e) => !locked.has(e.trackId));
 	}
 
 	getSelectedElements(): ElementRef[] {
@@ -63,7 +70,7 @@ export class SelectionManager {
 	}
 
 	setSelectedElements({ elements }: { elements: ElementRef[] }): void {
-		this.selectedElements = elements;
+		this.selectedElements = this.withoutLocked(elements);
 		this.selectedKeyframes = [];
 		this.keyframeSelectionAnchor = null;
 		this.selectedMaskPoints = null;
@@ -149,7 +156,7 @@ export class SelectionManager {
 		patch: EditorSelectionPatch;
 	}): EditorSelectionSnapshot {
 		if (patch.selectedElements !== undefined) {
-			this.selectedElements = [...patch.selectedElements];
+			this.selectedElements = this.withoutLocked([...patch.selectedElements]);
 		}
 		if (patch.selectedKeyframes !== undefined) {
 			this.selectedKeyframes = [...patch.selectedKeyframes];

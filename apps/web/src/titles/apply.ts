@@ -99,5 +99,7 @@ export async function insertTitle(editor: EditorCore, title: TitleDefinition): P
 			}),
 		);
 	}
-	editor.command.execute({ command: new BatchCommand(commands) });
+	const batch = new BatchCommand(commands);
+	batch.label = `Title: ${title.name}`;
+	editor.command.execute({ command: batch });
 }
