@@ -8,6 +8,7 @@
 //
 // Usage: DEVTOOLS_URL=http://127.0.0.1:9222 node device-test.mjs <out dir>
 //        APP_URL=http://127.0.0.1:38600/ CHROME=/usr/bin/google-chrome node device-test.mjs <out dir>
+import { execSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { PNG } from "pngjs";
@@ -239,6 +240,14 @@ if (!(await tap("Add to timeline", "[data-mobile-sheet]"))) fail("no add button 
 await sleep(2500);
 await shot("photo-added");
 log("preview after the photo", JSON.stringify(await previewState()));
+// On the emulator, also take the phone's own screen capture (it shows WebGL).
+if (process.env.DEVTOOLS_URL) {
+	try {
+		fs.writeFileSync(path.join(outDir, "phone-screen-photo.png"), execSync("adb exec-out screencap -p", { maxBuffer: 64 << 20 }));
+	} catch (e) {
+		log("screencap failed", String(e));
+	}
+}
 
 // 3. A text style.
 await tap("Close");
@@ -258,7 +267,12 @@ await tap("Pause");
 await shot("after-play");
 const preview = await previewState();
 log("preview after play", JSON.stringify(preview));
-if (typeof preview.brightness === "number" && preview.brightness < 30) fail("the preview stays black");
+// The emulator's page screenshots leave out WebGL (see the probe above), so a
+// dark preview there is only reported; the exported video is checked instead.
+if (typeof preview.brightness === "number" && preview.brightness < 30) {
+	if (process.env.DEVTOOLS_URL) log("preview looks dark in the page screenshot (WebGL is not captured here)");
+	else fail("the preview stays black");
+}
 await tap("Export");
 await sleep(2000);
 await shot("export-menu");
