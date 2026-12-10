@@ -26,8 +26,11 @@ let page;
 if (process.env.DEVTOOLS_URL) {
 	browser = await puppeteer.connect({ browserURL: process.env.DEVTOOLS_URL, defaultViewport: null });
 	for (let i = 0; i < 60 && !page; i++) {
-		const pages = await browser.pages();
-		page = pages.find((p) => /localhost/.test(p.url()));
+		const targets = browser.targets();
+		if (i % 10 === 0) log("targets", JSON.stringify(targets.map((t) => [t.type(), t.url()])));
+		const target = targets.find((t) => /localhost/.test(t.url()));
+		// A WebView page is not always reported as a "page" target.
+		if (target) page = (await target.page()) ?? (await target.asPage().catch(() => null));
 		if (!page) await sleep(2000);
 	}
 	if (!page) throw new Error("The app's page did not appear");
