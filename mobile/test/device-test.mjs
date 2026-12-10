@@ -61,6 +61,15 @@ if (process.env.DEVTOOLS_URL) {
 			},
 		};
 	});
+	// Like some Android WebViews: WebGPU is listed but its canvas does not work.
+	if (process.env.BREAK_WEBGPU_CANVAS) {
+		await page.evaluateOnNewDocument(() => {
+			const original = HTMLCanvasElement.prototype.getContext;
+			HTMLCanvasElement.prototype.getContext = function (type, ...rest) {
+				return type === "webgpu" ? null : original.call(this, type, ...rest);
+			};
+		});
+	}
 	await page.goto(process.env.APP_URL, { waitUntil: "networkidle2" });
 }
 

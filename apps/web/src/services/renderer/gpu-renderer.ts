@@ -9,9 +9,48 @@ import type { EffectPass, EffectUniformValue } from "@/effects/types";
 let gpuAvailable = false;
 let initPromise: Promise<void> | null = null;
 
+/**
+ * Some browsers (Android WebViews especially) report WebGPU but cannot draw
+ * with it on a canvas. Check that a WebGPU canvas really works; if not, hide
+ * WebGPU so the renderer takes its WebGL path instead of showing nothing.
+ */
+async function ensureUsableWebGpu(): Promise<void> {
+	const nav = navigator as Navigator & { gpu?: { requestAdapter(): Promise<unknown>; getPreferredCanvasFormat?(): string } };
+	if (!nav.gpu) return;
+	const hide = (why: string) => {
+		console.warn(`WebGPU is not usable here (${why}); using WebGL.`);
+		try {
+			Object.defineProperty(navigator, "gpu", { value: undefined, configurable: true });
+		} catch {
+			// Nothing else to do: the renderer will try WebGPU.
+		}
+	};
+	try {
+		const adapter = (await Promise.race([nav.gpu.requestAdapter(), new Promise((r) => setTimeout(() => r("timeout"), 4000))])) as {
+			requestDevice(): Promise<{ destroy?(): void }>;
+		} | null | "timeout";
+		if (!adapter) return hide("no adapter");
+		if (adapter === "timeout") return hide("adapter timed out");
+		const device = await adapter.requestDevice();
+		const canvas = document.createElement("canvas");
+		canvas.width = 4;
+		canvas.height = 4;
+		const context = canvas.getContext("webgpu") as { configure(o: unknown): void } | null;
+		if (!context) {
+			device.destroy?.();
+			return hide("no canvas context");
+		}
+		context.configure({ device, format: nav.gpu.getPreferredCanvasFormat?.() ?? "bgra8unorm", alphaMode: "premultiplied" });
+		device.destroy?.();
+	} catch (error) {
+		hide(error instanceof Error ? error.message : String(error));
+	}
+}
+
 export function initializeGpuRenderer(): Promise<void> {
 	if (!initPromise) {
-		initPromise = initializeGpu()
+		initPromise = ensureUsableWebGpu()
+			.then(() => initializeGpu())
 			.then(() => {
 				gpuAvailable = true;
 			})
