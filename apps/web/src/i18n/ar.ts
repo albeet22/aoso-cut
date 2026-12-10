@@ -4292,10 +4292,20 @@ export const AR: Record<string, string> = {
 	Occasions: "مناسبات",
 	"Likes & ratings": "إعجابات وتقييمات",
 	Weather: "طقس",
+	// Android app
+	Edit: "تعديل",
+	Tools: "الأدوات",
+	"Couldn't save on the phone": "تعذّر الحفظ على الهاتف",
+	"GitHub did not answer": "لم يستجب GitHub",
+	"Open the downloaded file to install it over this version. Your projects stay.": "افتح الملف الذي نزل لتثبيته فوق هذا الإصدار. مشاريعك تبقى كما هي.",
 };
 
 /** Dynamic text: patterns with numbers or names. */
 export const AR_PATTERNS: Array<[RegExp, string]> = [
+	[/^Saving (.+?)… (\d+)%$/, "جارٍ حفظ $1… $2%"],
+	[/^Saving (.+?)…$/, "جارٍ حفظ $1…"],
+	[/^Download (\d+\.\d+\.\d+)$/, "تنزيل $1"],
+	[/^AOSO CUT (\d+\.\d+\.\d+) \(Android\)$/, "AOSO CUT ‏$1 (أندرويد)"],
 	[/^(\w+) copied$/, "تم النسخ"],
 	[/^The link works for (\d+) minutes, or until you close this window\. If Windows asks, allow the app on private networks\.$/, "يعمل الرابط لمدة $1 دقيقة أو حتى تغلق هذه النافذة. إن سألك ويندوز، اسمح للتطبيق على الشبكات الخاصة."],
 	[/^Save (\d+) pictures$/, "احفظ $1 صورة"],

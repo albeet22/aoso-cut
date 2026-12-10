@@ -1,4 +1,6 @@
+import type { Viewport } from "next";
 import { ThemeProvider } from "next-themes";
+import { IS_ANDROID_APP } from "@/app-target";
 import Script from "next/script";
 import "./globals.css";
 import { Toaster } from "../components/ui/sonner";
@@ -13,6 +15,14 @@ import { Inter } from "next/font/google";
 const siteFont = Inter({ subsets: ["latin"] });
 
 export const metadata = baseMetaData;
+
+/** Phones: fit the screen; the Android app also keeps the page from zooming (the editor has its own zoom). */
+export const viewport: Viewport = {
+	width: "device-width",
+	initialScale: 1,
+	viewportFit: "cover",
+	...(IS_ANDROID_APP ? { maximumScale: 1, userScalable: false } : {}),
+};
 
 
 export default function RootLayout({

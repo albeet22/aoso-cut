@@ -2,6 +2,7 @@
 // Copyright (C) 2026 AWS ALRAMMAHI
 "use client";
 
+import { editorHref } from "@/app-target";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -195,7 +196,7 @@ function useTemplateAction(projectId: string) {
 		try {
 			if (isTemplate) {
 				const id = await startFromTemplate(editor, projectId);
-				router.push(`/editor/${id}`);
+				router.push(editorHref(id));
 			} else {
 				await saveProjectAsTemplate(editor, projectId);
 				toast.success("Saved as a template", { description: "Find it under Templates here and in the editor's Templates tab." });

@@ -1,4 +1,5 @@
 import { compositorUses, noteCompositorUse } from "./compositor/usage";
+import { getAndroid } from "@/android/bridge";
 import type { FrameRate } from "opencut-wasm";
 import type { AnyBaseNode } from "./nodes/base-node";
 import { createCanvasSurface } from "./canvas-utils";
@@ -27,11 +28,14 @@ let runningExports = 0;
 
 export function beginCompositorExport(): () => void {
 	runningExports++;
+	// On a phone the screen stays on while an export runs.
+	if (runningExports === 1) void getAndroid()?.keepAwake({ on: true }).catch(() => {});
 	let ended = false;
 	return () => {
 		if (ended) return;
 		ended = true;
 		runningExports = Math.max(0, runningExports - 1);
+		if (runningExports === 0) void getAndroid()?.keepAwake({ on: false }).catch(() => {});
 	};
 }
 

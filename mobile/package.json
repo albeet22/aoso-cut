@@ -1,0 +1,15 @@
+{
+  "name": "aoso-cut-android",
+  "private": true,
+  "version": "1.10.0",
+  "description": "AOSO CUT for Android: the editor packed in a native app shell (Capacitor).",
+  "license": "LGPL-3.0-or-later",
+  "scripts": {
+    "sync": "cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "8.3.8",
+    "@capacitor/cli": "8.3.8",
+    "@capacitor/core": "8.3.8"
+  }
+}

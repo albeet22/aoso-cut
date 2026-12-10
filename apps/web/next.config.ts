@@ -52,4 +52,16 @@ const nextConfig: NextConfig = {
 	},
 };
 
-export default withContentCollections(withBotId(nextConfig));
+// The Android app ships the editor as static files inside the app (see
+// scripts/build-android-web.sh): no server, no image optimiser, no bot check.
+const androidConfig: NextConfig = {
+	...nextConfig,
+	output: "export",
+	trailingSlash: true,
+	productionBrowserSourceMaps: false,
+	images: { ...nextConfig.images, unoptimized: true },
+};
+
+export default process.env.NEXT_PUBLIC_AOSO_TARGET === "android"
+	? withContentCollections(androidConfig)
+	: withContentCollections(withBotId(nextConfig));

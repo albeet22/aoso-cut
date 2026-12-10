@@ -31,3 +31,6 @@ desktop/server/
 desktop/dist/
 desktop/package-lock.json
 *.zip
+
+# Android static build of the editor
+apps/web/out/

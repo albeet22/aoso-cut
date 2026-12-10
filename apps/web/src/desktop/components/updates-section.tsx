@@ -2,6 +2,8 @@
 // Copyright (C) 2026 AWS ALRAMMAHI
 "use client";
 
+import { getAndroid } from "@/android/bridge";
+import { AndroidUpdatesSection, compareVersions, latestAndroidRelease } from "@/android/updates";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -31,7 +33,7 @@ export function UpdatesSection() {
 		return desktop.updates.onProgress(setProgress);
 	}, [desktop]);
 
-	if (!desktop) return null;
+	if (!desktop) return <AndroidUpdatesSection />;
 
 	const check = async () => {
 		setBusy("check");
@@ -176,7 +178,8 @@ async function saveOpenProject(): Promise<void> {
 export function UpdateNotifier() {
 	useEffect(() => {
 		const desktop = getDesktop();
-		if (!desktop) return;
+		const android = getAndroid();
+		if (!desktop && !android) return;
 		const key = "aoso-update-checked";
 		try {
 			if (sessionStorage.getItem(key)) return;
@@ -185,6 +188,13 @@ export function UpdateNotifier() {
 			// Ignore: check anyway.
 		}
 		const timer = setTimeout(async () => {
+			if (!desktop) {
+				const [release, info] = await Promise.all([latestAndroidRelease().catch(() => null), android?.info().catch(() => null)]);
+				if (release?.hasApk && info && compareVersions(release.version, info.version) > 0) {
+					toast.info(`AOSO CUT ${release.version} is available`, { description: "Open Settings → Updates to install it.", duration: 12000 });
+				}
+				return;
+			}
 			const result = await desktop.updates.check();
 			if (result.ok && result.available) {
 				toast.info(`AOSO CUT ${result.latest} is available`, {

@@ -1,0 +1,13 @@
+{
+  "appId": "com.aoso.cut",
+  "appName": "AOSO CUT",
+  "webDir": "../apps/web/out",
+  "android": {
+    "backgroundColor": "#0a0a0a",
+    "allowMixedContent": false,
+    "captureInput": true
+  },
+  "server": {
+    "androidScheme": "https"
+  }
+}

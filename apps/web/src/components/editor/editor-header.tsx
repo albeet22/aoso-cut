@@ -1,5 +1,6 @@
 "use client";
 
+import { PROJECTS_HREF } from "@/app-target";
 import { Button } from "../ui/button";
 import { useRef, useState } from "react";
 import {
@@ -63,7 +64,7 @@ function ProjectDropdown() {
 			console.error("Failed to prepare project exit:", error);
 		} finally {
 			editor.project.closeProject();
-			router.push("/projects");
+			router.push(PROJECTS_HREF);
 		}
 	};
 
@@ -95,7 +96,7 @@ function ProjectDropdown() {
 				await editor.project.deleteProjects({
 					ids: [activeProject.metadata.id],
 				});
-				router.push("/projects");
+				router.push(PROJECTS_HREF);
 			} catch (error) {
 				toast.error("Failed to delete project", {
 					description:

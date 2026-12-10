@@ -36,7 +36,7 @@ export function PreviewToolbar({
 	onToggleFullscreen: () => void;
 }) {
 	return (
-		<div className="grid grid-cols-[1fr_auto_1fr] items-center pb-3 pt-5 px-5">
+		<div className="grid grid-cols-[1fr_auto_1fr] items-center pb-3 pt-5 px-5 max-[820px]:flex max-[820px]:gap-3 max-[820px]:overflow-x-auto max-[820px]:px-2 max-[820px]:pt-2 max-[820px]:pb-1 max-[820px]:[scrollbar-width:none] [&>*]:max-[820px]:shrink-0">
 			<TimecodeDisplay />
 			<PlayPauseButton />
 			<div className="justify-self-end flex items-center gap-2.5">

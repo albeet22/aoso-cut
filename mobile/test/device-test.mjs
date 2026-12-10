@@ -1,0 +1,208 @@
+// SPDX-License-Identifier: LGPL-3.0-or-later
+// Copyright (C) 2026 AWS ALRAMMAHI
+//
+// Drives AOSO CUT on a phone: make a project, add a photo and a text, export
+// an MP4 and check that it was saved. On CI it connects to the app's WebView
+// on an Android emulator (DEVTOOLS_URL); locally it opens APP_URL in Chrome
+// with a phone screen and a stand-in for the native plugin.
+//
+// Usage: DEVTOOLS_URL=http://127.0.0.1:9222 node device-test.mjs <out dir>
+//        APP_URL=http://127.0.0.1:38600/ CHROME=/usr/bin/google-chrome node device-test.mjs <out dir>
+import fs from "node:fs";
+import path from "node:path";
+import puppeteer from "puppeteer-core";
+
+const outDir = process.argv[2] ?? "device-test-out";
+fs.mkdirSync(outDir, { recursive: true });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const log = (...a) => console.log("[device-test]", ...a);
+const fail = (msg) => {
+	console.error("[device-test] FAIL:", msg);
+	process.exitCode = 1;
+};
+
+let browser;
+let page;
+if (process.env.DEVTOOLS_URL) {
+	browser = await puppeteer.connect({ browserURL: process.env.DEVTOOLS_URL, defaultViewport: null });
+	for (let i = 0; i < 60 && !page; i++) {
+		const pages = await browser.pages();
+		page = pages.find((p) => /localhost/.test(p.url()));
+		if (!page) await sleep(2000);
+	}
+	if (!page) throw new Error("The app's page did not appear");
+} else {
+	browser = await puppeteer.launch({ executablePath: process.env.CHROME ?? "/usr/bin/google-chrome", headless: "new", args: ["--no-sandbox", "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
+	page = await browser.newPage();
+	await page.emulate({ viewport: { width: 412, height: 915, deviceScaleFactor: 2, isMobile: true, hasTouch: true }, userAgent: "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131 Mobile Safari/537.36" });
+	// Stand-in for the native plugin: keeps the bytes it is sent.
+	await page.evaluateOnNewDocument(() => {
+		const files = {};
+		window.__saved = files;
+		// Android's WebView has no save dialog.
+		Object.defineProperty(window, "showSaveFilePicker", { value: undefined, configurable: true });
+		window.Capacitor = {
+			isNativePlatform: () => true,
+			Plugins: {
+				AosoMedia: {
+					begin: async ({ name }) => ((files[name] = 0), { name }),
+					append: async ({ name, data }) => void (files[name] += atob(data).length),
+					saveToGallery: async ({ name }) => ({ where: `Movies/AOSO CUT/${name}` }),
+					share: async () => {},
+					clear: async () => {},
+					info: async () => ({ version: "0.0.0", sdk: 34 }),
+					openUrl: async () => {},
+					keepAwake: async () => {},
+				},
+			},
+		};
+	});
+	await page.goto(process.env.APP_URL, { waitUntil: "networkidle2" });
+}
+
+const errors = [];
+page.on("pageerror", (e) => errors.push(e.message));
+page.on("console", (m) => {
+	if (m.type() === "error") errors.push(m.text().slice(0, 300));
+});
+await page.evaluate(() => {
+	try {
+		localStorage.setItem("hasSeenOnboarding", "true");
+		localStorage.setItem("aoso-language", "en");
+	} catch {}
+});
+let shots = 0;
+const shot = async (name) => page.screenshot({ path: path.join(outDir, `${String(++shots).padStart(2, "0")}-${name}.png`) }).catch(() => {});
+const tap = async (label, scope = "body") => {
+	const box = await page.evaluate(
+		(label, scope) => {
+			const root = document.querySelector(scope) ?? document.body;
+			const els = [...root.querySelectorAll("button,a,[role=button]")].filter((x) => {
+				const r = x.getBoundingClientRect();
+				return r.width > 0 && (x.textContent.trim() === label || x.getAttribute("aria-label") === label || x.title === label);
+			});
+			const el = els[els.length - 1];
+			if (!el) return null;
+			el.scrollIntoView({ block: "center" });
+			const r = el.getBoundingClientRect();
+			return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+		},
+		label,
+		scope,
+	);
+	if (!box) return false;
+	await page.touchscreen.tap(box.x, box.y);
+	return true;
+};
+const waitFor = async (fn, seconds, what) => {
+	for (let i = 0; i < seconds * 2; i++) {
+		if (await page.evaluate(fn).catch(() => false)) return true;
+		await sleep(500);
+	}
+	fail(`timed out waiting for ${what}`);
+	return false;
+};
+
+// 0. What this WebView can do.
+const caps = await page.evaluate(async () => ({
+	userAgent: navigator.userAgent,
+	videoEncoder: typeof VideoEncoder !== "undefined",
+	videoDecoder: typeof VideoDecoder !== "undefined",
+	audioEncoder: typeof AudioEncoder !== "undefined",
+	webgpu: Boolean(navigator.gpu),
+	webgl2: Boolean(document.createElement("canvas").getContext("webgl2")),
+	opfs: Boolean(await navigator.storage?.getDirectory?.().then(() => true).catch(() => false)),
+	h264: await VideoEncoder?.isConfigSupported?.({ codec: "avc1.42001f", width: 1280, height: 720, bitrate: 2e6, framerate: 30 }).then((r) => r.supported).catch(() => false),
+	memoryGB: navigator.deviceMemory ?? null,
+	screen: `${innerWidth}x${innerHeight}@${devicePixelRatio}`,
+}));
+log("capabilities", JSON.stringify(caps));
+fs.writeFileSync(path.join(outDir, "capabilities.json"), JSON.stringify(caps, null, 2));
+
+// 1. Project list, then a new project.
+await waitFor(() => /\/projects\/?$/.test(location.pathname) && document.body.innerText.length > 20, 90, "the project list");
+await sleep(1500);
+await shot("projects");
+// The app starts in Arabic; the test reads English labels.
+await tap("English");
+await sleep(1500);
+if (!(await tap("Create your first project")) && !(await tap("New project"))) fail("no button to create a project");
+await waitFor(() => location.pathname.startsWith("/editor/local"), 60, "the editor");
+await waitFor(() => document.querySelector("[data-mobile-layout]") !== null, 60, "the phone layout");
+await sleep(3000);
+await shot("editor");
+
+// 2. A photo, made in the page, imported through the Media tool.
+await tap("Media");
+await sleep(1500);
+await page.evaluate(async () => {
+	const c = document.createElement("canvas");
+	c.width = 1280;
+	c.height = 720;
+	const ctx = c.getContext("2d");
+	const g = ctx.createLinearGradient(0, 0, 1280, 720);
+	g.addColorStop(0, "#ff4f8b");
+	g.addColorStop(1, "#3b82f6");
+	ctx.fillStyle = g;
+	ctx.fillRect(0, 0, 1280, 720);
+	ctx.fillStyle = "#fff";
+	ctx.font = "bold 120px sans-serif";
+	ctx.fillText("AOSO TEST", 260, 400);
+	const blob = await new Promise((r) => c.toBlob(r, "image/png"));
+	const input = [...document.querySelectorAll("input[type=file]")].pop();
+	const dt = new DataTransfer();
+	dt.items.add(new File([blob], "phone-test.png", { type: "image/png" }));
+	input.files = dt.files;
+	input.dispatchEvent(new Event("change", { bubbles: true }));
+});
+await waitFor(() => document.body.innerText.includes("phone-test"), 60, "the imported photo");
+await sleep(1500);
+if (!(await tap("Add to timeline", "[data-mobile-sheet]"))) fail("no add button for the photo");
+await sleep(2500);
+await shot("photo-added");
+
+// 3. A text style.
+await tap("Text");
+await sleep(2500);
+if (!(await tap("Bold outline", "[data-mobile-sheet]"))) fail("no text style to tap");
+await sleep(2500);
+await shot("text-added");
+await tap("Close");
+await sleep(1000);
+
+// 4. Play for a moment (the preview must keep up), then export.
+await tap("Play");
+await sleep(3000);
+await tap("Pause");
+await shot("after-play");
+await tap("Export");
+await sleep(2000);
+await shot("export-menu");
+// The last "Export" button is the one inside the export panel.
+await tap("Export");
+const saved = await waitFor(() => [...document.querySelectorAll("[data-sonner-toast]")].some((t) => /^Saved /.test(t.textContent.trim())), 300, "the export to be saved");
+await shot("exported");
+const toasts = await page.evaluate(() => [...document.querySelectorAll("[data-sonner-toast]")].map((t) => t.textContent.trim()));
+log("toasts", JSON.stringify(toasts));
+if (saved) log("export saved");
+const local = await page.evaluate(() => window.__saved ?? null).catch(() => null);
+if (local) {
+	log("bytes sent to the stand-in plugin", JSON.stringify(local));
+	if (!Object.values(local).some((n) => n > 1000)) fail("the export was empty");
+}
+
+// 5. Reopen from the project list (projects must survive).
+await page.goto(new URL("/projects/", page.url()).href, { waitUntil: "networkidle2" }).catch(() => {});
+await sleep(3000);
+const projectCount = await page.evaluate(() => document.querySelectorAll("a[href*='/editor/local']").length);
+log("projects listed", projectCount);
+if (projectCount < 1) fail("the project is not in the list");
+await shot("projects-after");
+
+const serious = errors.filter((e) => !/favicon|ResizeObserver|Failed to load resource/.test(e));
+log("errors", serious.length, JSON.stringify(serious.slice(0, 10)));
+if (serious.length) fail("errors in the page");
+fs.writeFileSync(path.join(outDir, "errors.json"), JSON.stringify(errors, null, 2));
+if (process.env.DEVTOOLS_URL) await browser.disconnect();
+else await browser.close();
+log(process.exitCode ? "FAILED" : "PASSED");

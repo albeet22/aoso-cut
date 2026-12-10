@@ -2,6 +2,7 @@
 // Copyright (C) 2026 AWS ALRAMMAHI
 "use client";
 
+import { editorHref } from "@/app-target";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -38,7 +39,7 @@ export function MyTemplates() {
 		try {
 			await editor.project.saveCurrentProject();
 			const copy = await startFromTemplate(editor, id);
-			router.push(`/editor/${copy}`);
+			router.push(editorHref(copy));
 		} catch (error) {
 			toast.error("Couldn't start from the template", { description: error instanceof Error ? error.message : undefined });
 			setBusy(false);

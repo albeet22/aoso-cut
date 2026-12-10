@@ -126,7 +126,7 @@ export function DraggableItem({
 							{preview}
 							{!isDragging && (
 								<PlusButton
-									className="opacity-0 group-hover:opacity-100"
+									className="opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100"
 									onClick={handleAddToTimeline}
 								/>
 							)}
@@ -219,7 +219,7 @@ function PlusButton({
 		<Button
 			size="icon"
 			className={cn(
-				"bg-background hover:bg-background text-foreground absolute right-2 bottom-2 size-5",
+				"bg-background hover:bg-background text-foreground absolute right-2 bottom-2 size-5 [@media(hover:none)]:size-8",
 				className,
 			)}
 			onClick={(e) => {
@@ -228,6 +228,7 @@ function PlusButton({
 				onClick?.();
 			}}
 			title={tooltipText}
+			aria-label="Add to timeline"
 		>
 			<Plus />
 		</Button>

@@ -15,9 +15,12 @@ import { TransitionsView } from "@/transitions/components/transitions-view";
 import { FiltersView } from "@/filters/components/filters-view";
 import { AnimationView } from "@/motion/components/animation-view";
 
-export function AssetsPanel() {
-	const { activeTab } = useAssetsPanelStore();
+/** One tool's content without the tab rail (the phone layout shows it in a sheet). */
+export function AssetsView({ tab }: { tab: Tab }) {
+	return <>{viewFor(tab)}</>;
+}
 
+function viewFor(tab: Tab): React.ReactNode {
 	const viewMap: Record<Tab, React.ReactNode> = {
 		media: <MediaView />,
 		templates: <TemplatesView />,
@@ -31,12 +34,17 @@ export function AssetsPanel() {
 		adjustment: <FiltersView />,
 		settings: <SettingsView />,
 	};
+	return viewMap[tab];
+}
+
+export function AssetsPanel() {
+	const { activeTab } = useAssetsPanelStore();
 
 	return (
 		<div data-rtl-region className="panel bg-background flex h-full rounded-sm border overflow-hidden">
 			<TabBar />
 			<Separator orientation="vertical" />
-			<div className="flex-1 overflow-hidden">{viewMap[activeTab]}</div>
+			<div className="flex-1 overflow-hidden">{viewFor(activeTab)}</div>
 		</div>
 	);
 }

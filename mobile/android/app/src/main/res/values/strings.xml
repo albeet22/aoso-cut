@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">AOSO CUT</string>
+    <string name="title_activity_main">AOSO CUT</string>
+    <string name="package_name">com.aoso.cut</string>
+    <string name="custom_url_scheme">com.aoso.cut</string>
+</resources>

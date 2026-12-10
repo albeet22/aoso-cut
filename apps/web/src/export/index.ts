@@ -1,4 +1,6 @@
 import type { FrameRate } from "opencut-wasm";
+import { getAndroid } from "@/android/bridge";
+import { saveOnAndroid } from "@/android/save";
 import { EXPORT_MIME_TYPES } from "./mime-types";
 
 export const EXPORT_QUALITY_VALUES = [
@@ -78,6 +80,11 @@ export function downloadBuffer({
 	filename: string;
 	mimeType: string;
 }): void {
+	// The Android app has no downloads: the file goes to the phone's gallery.
+	if (getAndroid()) {
+		void saveOnAndroid({ buffer, filename, mimeType });
+		return;
+	}
 	const blob = new Blob([buffer], { type: mimeType });
 	const url = URL.createObjectURL(blob);
 	const downloadLink = document.createElement("a");

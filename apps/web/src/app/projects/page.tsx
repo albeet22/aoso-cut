@@ -1,5 +1,6 @@
 "use client";
 
+import { editorHref } from "@/app-target";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -627,7 +628,7 @@ function NewProjectButton() {
 		const projectId = await editor.project.createNewProject({
 			name: "New project",
 		});
-		router.push(`/editor/${projectId}`);
+		router.push(editorHref(projectId));
 	};
 
 	return (
@@ -788,7 +789,7 @@ function ProjectItem({
 				className="size-5 shrink-0"
 			/>
 
-			<Link href={`/editor/${project.id}`} className="flex-1 min-w-0">
+			<Link href={editorHref(project.id)} className="flex-1 min-w-0">
 				{listRowContent}
 			</Link>
 
@@ -816,7 +817,7 @@ function ProjectItem({
 					<div className="group relative">
 						{isGridView ? (
 							<>
-								<Link href={`/editor/${project.id}`} className="block">
+								<Link href={editorHref(project.id)} className="block">
 									{gridContent}
 								</Link>
 
@@ -1133,7 +1134,7 @@ function EmptyState() {
 			const projectId = await editor.project.createNewProject({
 				name: "New project",
 			});
-			router.push(`/editor/${projectId}`);
+			router.push(editorHref(projectId));
 		} catch (error) {
 			toast.error("Failed to create project", {
 				description:

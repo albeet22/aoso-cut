@@ -1,5 +1,6 @@
 "use client";
 
+import { editorHref } from "@/app-target";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
@@ -59,7 +60,7 @@ export function EditorProvider({ projectId, children }: EditorProviderProps) {
 						const newProjectId = await editor.project.createNewProject({
 							name: "Untitled Project",
 						});
-						router.replace(`/editor/${newProjectId}`);
+						router.replace(editorHref(newProjectId));
 					} catch (_createErr) {
 						setError("Failed to create project");
 						setIsLoading(false);

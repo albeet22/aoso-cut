@@ -1,4 +1,6 @@
 import { Button } from "@/components/ui/button";
+import { downloadBuffer } from "@/export";
+import { getAndroid } from "@/android/bridge";
 import { PanelView } from "@/components/editor/panels/assets/views/base-panel";
 import { useReducer, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -274,12 +276,9 @@ function CaptionTools() {
 				await writable.write(blob);
 				await writable.close();
 			} else {
-				const url = URL.createObjectURL(blob);
-				const a = document.createElement("a");
-				a.href = url;
-				a.download = name;
-				a.click();
-				URL.revokeObjectURL(url);
+				// Goes to the phone's Downloads in the Android app.
+				downloadBuffer({ buffer: await blob.arrayBuffer(), filename: name, mimeType: "application/x-subrip" });
+				if (getAndroid()) return;
 			}
 			toast.success("Subtitles saved", { description: name });
 		} catch (error) {
