@@ -126,7 +126,11 @@ export default function ProjectsPage() {
 	}, [editor.project]);
 
 	return (
-		<div className="bg-background min-h-screen" data-rtl-region>
+		<div
+			className="bg-background min-h-screen"
+			style={{ paddingTop: "var(--app-top)", paddingBottom: "var(--app-bottom)" }}
+			data-rtl-region
+		>
 			<MigrationDialog />
 			<StoragePersistenceDialog />
 			<ChangelogNotification />
