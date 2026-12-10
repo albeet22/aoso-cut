@@ -1,5 +1,6 @@
 "use client";
 
+import { attachTimelineTouch } from "@/timeline/touch-bridge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
 	Delete02Icon,
@@ -293,8 +294,11 @@ export function Timeline() {
 			passive: false,
 			capture: true,
 		});
+		// Fingers: hold-and-drag clips, drag edges and the playhead, pinch to zoom.
+		const detachTouch = window.matchMedia?.("(hover: none)").matches ? attachTimelineTouch(container) : () => {};
 		return () => {
 			container.removeEventListener("wheel", onWheel, { capture: true });
+			detachTouch();
 			if (zoomRafId !== null) cancelAnimationFrame(zoomRafId);
 		};
 	}, [syncFollowers]);

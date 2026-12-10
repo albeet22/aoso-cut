@@ -1,5 +1,7 @@
 "use client";
 
+import { TICKS_PER_SECOND } from "@/wasm";
+import { bitrateFor } from "@/services/renderer/scene-exporter";
 import { useEffect, useRef, useState } from "react";
 import type { FitMode } from "@/export/adapt";
 import { CoverDialog } from "@/thumbnail/components/cover-dialog";
@@ -544,6 +546,13 @@ function ExportPopover({
 												</div>
 											)}
 									</div>
+									<QuickSize
+										resolution={resolution}
+										onResolution={setResolution}
+										quality={quality}
+										format={format}
+										includeAudio={shouldIncludeAudio}
+									/>
 									<Section
 										collapsible
 										defaultOpen={false}
@@ -839,6 +848,67 @@ function formatDuration(totalSeconds: number): string {
 	const mm = h > 0 ? String(m).padStart(2, "0") : String(m);
 	const ss = String(s).padStart(2, "0");
 	return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
+}
+
+/**
+ * One tap for the video size, and how big the file will be. The estimate
+ * uses the same bitrate the exporter aims for, plus the sound.
+ */
+function QuickSize({
+	resolution,
+	onResolution,
+	quality,
+	format,
+	includeAudio,
+}: {
+	resolution: string;
+	onResolution: (value: string) => void;
+	quality: ExportQuality;
+	format: string;
+	includeAudio: boolean;
+}) {
+	const project = useEditor((e) => e.project.getActiveOrNull());
+	const totalTicks = useEditor((e) => e.timeline.getTotalDuration() as number);
+	if (!project || !["mp4", "webm", "hevc"].includes(format)) return null;
+	const canvas = project.settings.canvasSize;
+	const seconds = totalTicks / TICKS_PER_SECOND;
+	const fps = Number(project.settings.fps) || 30;
+	const size =
+		resolution === "project" ? canvas : exportSizeFor({ width: canvas.width, height: canvas.height, shortSide: Number(resolution) });
+	const videoBits = bitrateFor({ quality, width: size.width, height: size.height, fps }) * (format === "hevc" ? 0.6 : 1);
+	const bytes = ((videoBits + (includeAudio ? 128_000 : 0)) * seconds) / 8;
+	const mb = bytes / 1_000_000;
+	const sizeText = mb < 1 ? "under 1 MB" : mb < 10 ? `about ${mb.toFixed(1)} MB` : `about ${Math.round(mb)} MB`;
+	const choices = [
+		{ value: "720", label: "720p" },
+		{ value: "1080", label: "1080p" },
+		{ value: "2160", label: "4K" },
+		{ value: "project", label: "Original" },
+	];
+	return (
+		<div className="flex flex-col gap-2 px-4 pt-1 pb-3" data-quick-size>
+			<div className="grid grid-cols-4 gap-1.5">
+				{choices.map((choice) => (
+					<button
+						key={choice.value}
+						type="button"
+						onClick={() => onResolution(choice.value)}
+						className={cn(
+							"rounded-lg border py-2 text-sm font-medium",
+							resolution === choice.value ? "border-primary bg-primary/10 text-primary" : "border-border",
+						)}
+					>
+						{choice.label}
+					</button>
+				))}
+			</div>
+			<p className="text-muted-foreground text-xs" dir="auto">
+				<span dir="ltr">{`${size.width}×${size.height}`}</span>
+				{" · "}
+				<span>{seconds > 0 ? sizeText : "The timeline is empty"}</span>
+			</p>
+		</div>
+	);
 }
 
 /** Elapsed time and an estimate of what is left. */

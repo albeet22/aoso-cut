@@ -18,6 +18,7 @@ import { analyzeBeats, toMono } from "@/audio-effects/beats";
 import { getBeatTimelineTimes } from "@/audio-effects/beat-markers";
 import { resolveAudioBufferForAsset } from "@/media/audio";
 import { CutAtTimesCommand } from "@/commands/timeline/element/cut-at-times";
+import { fitClipsToBeatsWithToast } from "@/beat-sync";
 
 const STEPS = [
 	{ value: 1, label: "Every beat" },
@@ -118,6 +119,9 @@ export function BeatsSection({
 							<div className="grid grid-cols-2 gap-2">
 								<Button size="sm" onClick={cutOnBeats}>
 									Cut video on beats
+								</Button>
+								<Button size="sm" className="col-span-2" onClick={() => void fitClipsToBeatsWithToast(editor)}>
+									Make every clip change on the beat
 								</Button>
 								<Button size="sm" variant="outline" onClick={() => patch(undefined)}>
 									Clear beats

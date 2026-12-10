@@ -112,6 +112,11 @@ const tap = async (label, scope = "body") => {
 };
 /** Opens a tool from the bottom row and checks that its sheet is showing. */
 const openTool = async (label) => {
+	// A selected clip shows its own action bar: "Done" brings the tools back.
+	if (await page.evaluate(() => Boolean(document.querySelector("[data-clip-actions]")))) {
+		await tap("Done", "[data-clip-actions]");
+		await sleep(800);
+	}
 	await tap(label, "nav[data-phone-tools]");
 	await sleep(1500);
 	const title = await page.evaluate(() => document.querySelector("[data-mobile-sheet] span")?.textContent ?? "");
@@ -211,6 +216,17 @@ await waitFor(() => document.querySelector("[data-mobile-layout]") !== null, 60,
 await sleep(3000);
 await shot("editor");
 
+// 1b. The first-run guide: three screens, then the editor.
+if (await page.evaluate(() => Boolean(document.querySelector("[data-phone-guide]")))) {
+	await shot("guide");
+	for (let i = 0; i < 3; i++) {
+		await tap(i < 2 ? "Next" : "Start editing", "[data-phone-guide]");
+		await sleep(600);
+	}
+	if (await page.evaluate(() => Boolean(document.querySelector("[data-phone-guide]")))) fail("the guide doesn't close");
+	else log("guide shown and closed");
+} else fail("no first-run guide on the phone");
+
 // 2. A photo, made in the page, imported through the Media tool.
 await page.evaluate(() => (window.__renderPerf = true));
 await openTool("Media");
@@ -260,6 +276,33 @@ await shot("text-added");
 await tap("Close");
 await sleep(1000);
 
+// 3b. A selected clip shows its action bar (tap a clip first if none is selected).
+{
+	if (!(await page.evaluate(() => Boolean(document.querySelector("[data-clip-actions]"))))) {
+		const clip = await page.evaluate(() => {
+			const r = document.querySelector('[data-touch="clip"]')?.getBoundingClientRect();
+			return r ? { x: r.x + Math.min(30, r.width / 2), y: r.y + r.height / 2 } : null;
+		});
+		if (clip) await page.touchscreen.tap(clip.x, clip.y);
+		await sleep(1000);
+	}
+	const actions = await page.evaluate(() => [...document.querySelectorAll("[data-clip-actions] button")].map((b) => b.textContent.trim()));
+	log("clip actions", JSON.stringify(actions));
+	if (!actions.includes("Split") || !actions.includes("Delete")) fail("no clip action bar for the selected clip");
+	await shot("clip-actions");
+}
+
+// 3c. Templates start with the beat video.
+await openTool("Templates");
+await sleep(1200);
+if (!(await page.evaluate(() => Boolean(document.querySelector("[data-mobile-sheet] [data-beat-video]"))))) fail("no beat video card in Templates");
+await tap("Close");
+await sleep(800);
+if (await page.evaluate(() => Boolean(document.querySelector("[data-clip-actions]")))) {
+	await tap("Done", "[data-clip-actions]");
+	await sleep(800);
+}
+
 // 4. Play for a moment (the preview must keep up), then export.
 await tap("Play");
 await sleep(3000);
@@ -276,6 +319,11 @@ if (typeof preview.brightness === "number" && preview.brightness < 30) {
 await tap("Export");
 await sleep(2000);
 await shot("export-menu");
+{
+	const sizeLine = await page.evaluate(() => document.querySelector("[data-quick-size] p")?.textContent ?? "");
+	log("export size line", sizeLine);
+	if (!/MB/.test(sizeLine)) fail("no file size estimate in Export");
+}
 // The last "Export" button is the one inside the export panel.
 await tap("Export");
 const saved = await waitFor(() => [...document.querySelectorAll("[data-sonner-toast]")].some((t) => /^Saved /.test(t.textContent.trim())), 300, "the export to be saved");

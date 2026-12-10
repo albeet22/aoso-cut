@@ -1,5 +1,6 @@
 import { toast } from "sonner";
 import { getMediaTypeFromFile } from "@/media/media-utils";
+import { gifToVideo, isGif } from "@/media/gif";
 import { formatStorageBytes } from "@/services/storage/quota";
 import { storageService } from "@/services/storage/service";
 import type { MediaAsset } from "@/media/types";
@@ -95,7 +96,9 @@ export async function processMediaAssets({
 	const total = fileArray.length;
 	let completed = 0;
 
-	for (const file of fileArray) {
+	for (let file of fileArray) {
+		// A moving GIF becomes a short transparent video so it plays.
+		if (isGif(file)) file = (await gifToVideo(file)) ?? file;
 		const fileType = getMediaTypeFromFile({ file });
 
 		if (!fileType) {

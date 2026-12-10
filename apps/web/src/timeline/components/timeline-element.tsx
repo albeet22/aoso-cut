@@ -581,6 +581,7 @@ function ElementInner({
 						type="button"
 						tabIndex={-1}
 						className="absolute inset-0 size-full flex flex-col"
+						data-touch="clip"
 						onClick={(event) => onElementClick({ event, element })}
 						onMouseDown={(event) => onElementMouseDown({ event, element })}
 					>
@@ -655,9 +656,12 @@ function ResizeHandle({
 		<button
 			type="button"
 			className={cn(
-				"absolute top-0 bottom-0 w-2",
-				isLeft ? "-left-1 cursor-w-resize" : "-right-1 cursor-e-resize",
+				"absolute top-0 bottom-0 w-2 [@media(hover:none)]:z-10 [@media(hover:none)]:w-6",
+				isLeft
+					? "-left-1 cursor-w-resize [@media(hover:none)]:-left-3"
+					: "-right-1 cursor-e-resize [@media(hover:none)]:-right-3",
 			)}
+			data-touch="handle"
 			onMouseDown={(event) => onResizeStart({ event, element, track, side })}
 			onClick={(event) => event.stopPropagation()}
 			aria-label={`${isLeft ? "Left" : "Right"} resize handle`}

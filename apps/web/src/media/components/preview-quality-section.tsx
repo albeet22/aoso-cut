@@ -16,6 +16,7 @@ import {
 	setPreviewQuality,
 	subscribeToProxies,
 } from "@/media/proxy";
+import { type SaverMode, useBatterySaver } from "@/power/battery-saver";
 
 const OPTIONS: Array<{ id: PreviewQuality; label: string; hint: string }> = [
 	{ id: "auto", label: "Smart", hint: "Light 720p copies of HD and 4K videos" },
@@ -73,6 +74,7 @@ export function PreviewQualitySection() {
 					<p className="text-muted-foreground text-xs">
 						{`${OPTIONS.find((option) => option.id === current)?.hint}. Export always uses the originals.`}
 					</p>
+					<BatterySaverRow />
 					{storage && storage.count > 0 && (
 						<div className="flex items-center justify-between gap-2">
 							<span className="text-xs" dir="ltr">
@@ -93,5 +95,49 @@ export function PreviewQualitySection() {
 				</div>
 			</SectionContent>
 		</Section>
+	);
+}
+
+const SAVER_OPTIONS: Array<{ id: SaverMode; label: string }> = [
+	{ id: "auto", label: "Auto" },
+	{ id: "on", label: "On" },
+	{ id: "off", label: "Off" },
+];
+
+/** Battery saver: Auto turns on under 20% battery when not charging. */
+function BatterySaverRow() {
+	const { mode, active, level, setMode } = useBatterySaver();
+	return (
+		<div className="flex flex-col gap-1.5 border-t pt-3" data-battery-saver>
+			<div className="flex items-center justify-between gap-2">
+				<span className="text-xs font-medium">Battery saver</span>
+				{level !== null && (
+					<span className={cn("text-xs", active ? "text-amber-500" : "text-muted-foreground")} dir="ltr">
+						{`${Math.round(level * 100)}%`}
+					</span>
+				)}
+			</div>
+			<div className="grid grid-cols-3 gap-1.5">
+				{SAVER_OPTIONS.map((option) => (
+					<button
+						key={option.id}
+						type="button"
+						aria-pressed={mode === option.id}
+						onClick={() => setMode(option.id)}
+						className={cn(
+							"rounded-md border px-1 py-1.5 text-xs",
+							mode === option.id ? "border-primary bg-primary/15 text-primary" : "border-border hover:bg-accent",
+						)}
+					>
+						{option.label}
+					</button>
+				))}
+			</div>
+			<p className="text-muted-foreground text-xs">
+				{active
+					? "Working now: lighter preview, up to 24 frames a second. Export is unchanged."
+					: "Auto turns on when the battery is under 20% and not charging."}
+			</p>
+		</div>
 	);
 }

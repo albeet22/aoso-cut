@@ -2,6 +2,7 @@
 // Copyright (C) 2026 AWS ALRAMMAHI
 "use client";
 
+import { getAndroid } from "@/android/bridge";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -14,13 +15,13 @@ import { mediaTimeFromSeconds, type MediaTime } from "@/wasm";
 import { startVoiceover, type VoiceoverSession } from "@/audio-effects/voiceover";
 import { cn } from "@/utils/ui";
 
-function formatSeconds(seconds: number): string {
+export function formatSeconds(seconds: number): string {
 	const s = Math.floor(seconds);
 	return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
 /** Records the microphone while the timeline plays, then places the take at the playhead. */
-export function VoiceoverButton() {
+export function useVoiceover() {
 	const editor = useEditor();
 	const [state, setState] = useState<"idle" | "starting" | "recording" | "saving">("idle");
 	const [elapsed, setElapsed] = useState(0);
@@ -58,8 +59,9 @@ export function VoiceoverButton() {
 			session.current = null;
 			setState("idle");
 			toast.error("Couldn't use the microphone", {
-				description:
-					"Check that a microphone is connected and that Windows allows apps to use it (Settings › Privacy › Microphone).",
+				description: getAndroid()
+					? "Allow AOSO CUT to use the microphone (Android Settings › Apps › AOSO CUT › Permissions)."
+					: "Check that a microphone is connected and that Windows allows apps to use it (Settings › Privacy › Microphone).",
 			});
 		}
 	};
@@ -107,6 +109,11 @@ export function VoiceoverButton() {
 		}
 	};
 
+	return { state, elapsed, level, start, stop };
+}
+
+export function VoiceoverButton() {
+	const { state, elapsed, level, start, stop } = useVoiceover();
 	const recording = state === "recording";
 	return (
 		<Button

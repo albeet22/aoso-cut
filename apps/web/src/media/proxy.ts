@@ -60,6 +60,20 @@ export function getPreviewQuality(): PreviewQuality {
 	return quality;
 }
 
+/** Battery saver: lighter preview copies for now, without changing the saved choice. */
+let saverFast = false;
+
+/** The rule in use: the user's choice, or "fast" while the battery saver is on. */
+function effectiveQuality(): PreviewQuality {
+	return saverFast && quality !== "original" ? "fast" : quality;
+}
+
+export function setBatterySaverPreview(on: boolean): void {
+	if (on === saverFast) return;
+	saverFast = on;
+	resetProxyChoices();
+}
+
 export function setPreviewQuality(next: PreviewQuality): void {
 	if (next === quality) return;
 	quality = next;
@@ -68,7 +82,11 @@ export function setPreviewQuality(next: PreviewQuality): void {
 	} catch {
 		// Private mode: the choice lasts for this session.
 	}
-	// Re-check every video under the new rule.
+	resetProxyChoices();
+}
+
+/** Re-check every video under the new rule. */
+function resetProxyChoices(): void {
 	for (const [key, entry] of entries) {
 		if (entry.state !== "building") entries.delete(key);
 	}
@@ -77,7 +95,7 @@ export function setPreviewQuality(next: PreviewQuality): void {
 }
 
 function proxyHeight(): number {
-	return quality === "fast" ? FAST_PROXY_HEIGHT : PROXY_HEIGHT;
+	return effectiveQuality() === "fast" ? FAST_PROXY_HEIGHT : PROXY_HEIGHT;
 }
 const PROXY_DIR = "opencut-proxies";
 
@@ -178,7 +196,7 @@ async function needsProxy(file: File): Promise<boolean> {
 			bytes: file.size,
 			seconds,
 			codec: track.codec ?? null,
-			mode: quality,
+			mode: effectiveQuality(),
 		});
 	} finally {
 		input.dispose?.();

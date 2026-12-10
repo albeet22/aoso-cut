@@ -134,7 +134,7 @@ async function pickAvcCodec(config: { width: number; height: number; bitrate: nu
 }
 
 /** Rough bitrate in bits per second for a quality preset at this size and rate. */
-function bitrateFor({
+export function bitrateFor({
 	quality,
 	width,
 	height,

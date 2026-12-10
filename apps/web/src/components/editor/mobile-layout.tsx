@@ -2,7 +2,27 @@
 // Copyright (C) 2026 AWS ALRAMMAHI
 "use client";
 
-import { Add01Icon, Cancel01Icon, Edit02Icon } from "@hugeicons/core-free-icons";
+import {
+	Add01Icon,
+	Cancel01Icon,
+	ColorsIcon,
+	Copy01Icon,
+	DashboardSpeed01Icon,
+	Delete02Icon,
+	Edit02Icon,
+	MagicWand01Icon,
+	Mic01Icon,
+	MusicNote03Icon,
+	StopIcon,
+	Scissor01Icon,
+	TextFontIcon,
+	Tick02Icon,
+	VolumeHighIcon,
+} from "@hugeicons/core-free-icons";
+import { invokeAction } from "@/actions";
+import { fitClipsToBeatsWithToast } from "@/beat-sync";
+import { formatSeconds, useVoiceover } from "@/audio-effects/components/voiceover-button";
+import { usePropertiesStore } from "@/components/editor/panels/properties/stores/properties-store";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useEffect, useRef, useState } from "react";
 import { AssetsView } from "@/components/editor/panels/assets";
@@ -15,7 +35,7 @@ import { cn } from "@/utils/ui";
 import { useEditor } from "@/editor/use-editor";
 import { importFilesToTimeline } from "@/media/quick-import";
 
-type Sheet = { kind: "tool"; tab: Tab } | { kind: "edit" } | null;
+type Sheet = { kind: "tool"; tab: Tab } | { kind: "edit"; tab?: string } | null;
 
 /**
  * The phone layout: preview on top, timeline in the middle, a row of tools
@@ -33,7 +53,6 @@ export function MobileEditorLayout({ preview }: { preview: React.ComponentProps<
 
 	// Selecting a clip shows its properties, the way phone editors do.
 	useEffect(() => {
-		if (selectedElements.length > 0 && lastCount.current === 0 && sheet === null && Date.now() > quietUntil.current) setSheet({ kind: "edit" });
 		if (selectedElements.length === 0 && sheet?.kind === "edit") setSheet(null);
 		lastCount.current = selectedElements.length;
 	}, [selectedElements.length, sheet]);
@@ -94,19 +113,22 @@ export function MobileEditorLayout({ preview }: { preview: React.ComponentProps<
 					}}
 				/>
 			</div>
+			{hasSelection && sheet?.kind !== "tool" ? (
+				<ClipActions
+					onEdit={(tab) => setSheet({ kind: "edit", tab })}
+					onDone={() => {
+						setSheet(null);
+						invokeAction("deselect-all");
+					}}
+				/>
+			) : (
 			<nav
 				className="bg-background flex h-[76px] shrink-0 items-stretch gap-1 overflow-x-auto border-t px-1 py-1 [scrollbar-width:none]"
 				aria-label="Tools"
 				data-phone-tools
 				data-rtl-region
 			>
-				<ToolButton
-					label="Edit"
-					icon={<HugeiconsIcon icon={Edit02Icon} className="size-6" />}
-					active={sheet?.kind === "edit"}
-					highlight={hasSelection}
-					onClick={() => setSheet((s) => (s?.kind === "edit" ? null : { kind: "edit" }))}
-				/>
+				<VoiceButton />
 				{TAB_KEYS.map((key) => {
 					const Icon = tabs[key].icon;
 					return (
@@ -120,6 +142,7 @@ export function MobileEditorLayout({ preview }: { preview: React.ComponentProps<
 					);
 				})}
 			</nav>
+			)}
 			{sheet && (
 				<div
 					className="bg-background absolute inset-x-0 bottom-[76px] z-40 flex h-[58%] flex-col rounded-t-2xl border-t shadow-[0_-8px_30px_rgba(0,0,0,0.25)]"
@@ -142,6 +165,82 @@ export function MobileEditorLayout({ preview }: { preview: React.ComponentProps<
 				</div>
 			)}
 		</div>
+	);
+}
+
+/** Records your voice while the video plays (you hear it as you speak). */
+function VoiceButton() {
+	const voice = useVoiceover();
+	const recording = voice.state === "recording";
+	return (
+		<button
+			type="button"
+			disabled={voice.state === "starting" || voice.state === "saving"}
+			onClick={() => void (recording ? voice.stop() : voice.start())}
+			className={cn(
+				"flex min-w-[72px] shrink-0 flex-col items-center justify-center gap-1 rounded-xl px-1 text-xs font-medium",
+				recording ? "bg-destructive text-white" : "text-foreground",
+			)}
+		>
+			<HugeiconsIcon icon={recording ? StopIcon : Mic01Icon} className="size-6" />
+			<span dir="ltr">{recording ? formatSeconds(voice.elapsed) : "Voice"}</span>
+			{recording && (
+				<span className="bg-white/30 relative -mt-0.5 h-1 w-10 overflow-hidden rounded-full">
+					<span className="absolute inset-y-0 left-0 bg-white" style={{ width: `${Math.round(voice.level * 100)}%` }} />
+				</span>
+			)}
+		</button>
+	);
+}
+
+type ClipAction = { id: string; label: string; icon: typeof Add01Icon; run: () => void; danger?: boolean };
+
+/**
+ * The row of quick actions shown while a clip is selected, like phone
+ * editors: split at the playhead, speed, volume, colour, effects, text,
+ * duplicate, delete, all properties, and Done.
+ */
+function ClipActions({ onEdit, onDone }: { onEdit: (tab?: string) => void; onDone: () => void }) {
+	const { selectedElements } = useElementSelection();
+	const type = useEditor((e) => e.timeline.getElementsWithTracks({ elements: selectedElements })[0]?.element.type ?? null);
+	const setTab = usePropertiesStore((s) => s.setActiveTab);
+	const editor = useEditor();
+	const openTab = (tabId: string) => {
+		if (type) setTab({ elementType: type, tabId });
+		onEdit(tabId);
+	};
+	const hasMedia = type === "video" || type === "audio";
+	const isVisual = type === "video" || type === "image";
+	const actions: ClipAction[] = [
+		{ id: "split", label: "Split", icon: Scissor01Icon, run: () => invokeAction("split") },
+		...(hasMedia ? [{ id: "speed", label: "Speed", icon: DashboardSpeed01Icon, run: () => openTab("speed") }] : []),
+		...(hasMedia ? [{ id: "volume", label: "Volume", icon: VolumeHighIcon, run: () => openTab("audio") }] : []),
+		...(isVisual ? [{ id: "color", label: "Color", icon: ColorsIcon, run: () => openTab("color") }] : []),
+		...(type === "text" ? [{ id: "text", label: "Text", icon: TextFontIcon, run: () => openTab("text") }] : []),
+		...(type !== "audio" ? [{ id: "effects", label: "Effects", icon: MagicWand01Icon, run: () => openTab("effects") }] : []),
+		...(type === "audio" ? [{ id: "beats", label: "Beat sync", icon: MusicNote03Icon, run: () => void fitClipsToBeatsWithToast(editor) }] : []),
+		{ id: "duplicate", label: "Duplicate", icon: Copy01Icon, run: () => invokeAction("duplicate-selected") },
+		{ id: "edit", label: "Edit", icon: Edit02Icon, run: () => onEdit() },
+		{ id: "delete", label: "Delete", icon: Delete02Icon, run: () => invokeAction("delete-selected"), danger: true },
+	];
+	return (
+		<nav
+			className="bg-background flex h-[76px] shrink-0 items-stretch gap-1 overflow-x-auto border-t px-1 py-1 [scrollbar-width:none]"
+			aria-label="Clip actions"
+			data-clip-actions
+			data-rtl-region
+		>
+			<ToolButton label="Done" icon={<HugeiconsIcon icon={Tick02Icon} className="size-6" />} active onClick={onDone} />
+			{actions.map((action) => (
+				<ToolButton
+					key={action.id}
+					label={action.label}
+					icon={<HugeiconsIcon icon={action.icon} className={cn("size-6", action.danger && "text-destructive")} />}
+					active={false}
+					onClick={action.run}
+				/>
+			))}
+		</nav>
 	);
 }
 

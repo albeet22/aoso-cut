@@ -5,9 +5,17 @@ import { useState } from "react";
 import ReactMarkdown from "react-markdown";
 import { useLocalStorage } from "@/services/storage/use-local-storage";
 import { Button } from "../ui/button";
+import { useIsPhoneLayout } from "./mobile-layout";
+import { PhoneGuide } from "./phone-guide";
 import { Dialog, DialogBody, DialogContent, DialogTitle } from "../ui/dialog";
 
 export function Onboarding() {
+	const phone = useIsPhoneLayout();
+	if (phone === null) return null;
+	return phone ? <PhoneGuide /> : <DesktopOnboarding />;
+}
+
+function DesktopOnboarding() {
 	const [step, setStep] = useState(0);
 	const [hasSeenOnboarding, setHasSeenOnboarding] = useLocalStorage({
 		key: "hasSeenOnboarding",

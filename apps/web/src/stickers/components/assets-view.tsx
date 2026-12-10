@@ -1,5 +1,6 @@
 "use client";
 
+import { STICKER_MOTIONS, stickerMotion, useStickerMotion } from "@/stickers/sticker-motion";
 import { graphicsRegistry } from "@/graphics";
 
 import Image from "next/image";
@@ -53,6 +54,7 @@ export function StickersView() {
 
 	return (
 		<div className="flex h-full flex-col py-2">
+			<StickerMotionPicker />
 			<div className="px-2">
 				<Input
 					size="sm"
@@ -379,9 +381,11 @@ function StickerItem({
 				});
 			}
 
+			// "Animate" in the panel: the sticker keeps moving.
+			const motion = stickerMotion(useStickerMotion.getState().id);
 			editor.timeline.insertElement({
 				placement: { mode: "auto" },
-				element,
+				element: motion ? { ...element, motion } : element,
 			});
 
 			addToRecentStickers({ stickerId: item.id });
@@ -458,6 +462,32 @@ function StickerItem({
 					<Spinner className="size-6 text-white" />
 				</div>
 			)}
+		</div>
+	);
+}
+
+/** "Animate": the movement new stickers get. */
+function StickerMotionPicker() {
+	const { id, set } = useStickerMotion();
+	return (
+		<div className="flex flex-col gap-1.5 px-2 pb-2" data-sticker-motion>
+			<span className="text-muted-foreground text-xs">Animate new stickers</span>
+			<div className="flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none]">
+				{STICKER_MOTIONS.map((motion) => (
+					<button
+						key={motion.id}
+						type="button"
+						aria-pressed={id === motion.id}
+						onClick={() => set(motion.id)}
+						className={cn(
+							"shrink-0 rounded-full border px-3 py-1 text-xs",
+							id === motion.id ? "border-primary bg-primary/15 text-primary" : "border-border",
+						)}
+					>
+						{motion.label}
+					</button>
+				))}
+			</div>
 		</div>
 	);
 }

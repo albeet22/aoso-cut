@@ -33,6 +33,8 @@ const MAX_STREAMS = 12;
 interface MediaInput {
 	input: Input;
 	track: InputVideoTrack;
+	/** Has see-through parts (a moving GIF or sticker video). */
+	transparent: boolean;
 	displayWidth: number;
 	displayHeight: number;
 }
@@ -287,9 +289,11 @@ export class VideoCache {
 				if (!(await track.canDecode())) {
 					throw new Error("Video codec not supported for decoding");
 				}
+				const transparent = await track.canBeTransparent().catch(() => false);
 				return {
 					input,
 					track,
+					transparent,
 					displayWidth: track.displayWidth,
 					displayHeight: track.displayHeight,
 				};
@@ -330,6 +334,7 @@ export class VideoCache {
 			const sink = new CanvasSink(media.track, {
 				poolSize: POOL_SIZE,
 				fit: "fill",
+				alpha: media.transparent,
 				...(scale < 1 && {
 					width: Math.max(2, Math.round(media.displayWidth * scale)),
 					height: Math.max(2, Math.round(media.displayHeight * scale)),

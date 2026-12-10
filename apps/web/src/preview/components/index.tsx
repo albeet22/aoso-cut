@@ -1,5 +1,6 @@
 "use client";
 
+import { previewFrameGap, startBatterySaver } from "@/power/battery-saver";
 import { reportSlowPreview } from "@/media/proxy";
 import { isCompositorExporting } from "@/services/renderer/canvas-renderer";
 import { toast } from "sonner";
@@ -305,6 +306,9 @@ function PreviewCanvas({
 			if (renderer.ownsCompositorFrame()) return;
 			if (isCompositorExporting() && performance.now() - lastRedrawRef.current < 300) return;
 		}
+		// Battery saver: fewer pictures a second while playing.
+		const gap = previewFrameGap();
+		if (gap > 0 && !unchanged && editor.playback.getIsPlaying() && performance.now() - lastRedrawRef.current < gap) return;
 		lastRedrawRef.current = performance.now();
 
 		renderingRef.current = true;
@@ -322,6 +326,7 @@ function PreviewCanvas({
 	}, [renderer, renderTree, editor.playback, editor.timeline]);
 
 	useRafLoop(render);
+	useEffect(() => startBatterySaver(), []);
 
 	useEffect(() => {
 		const container = viewportRef.current;

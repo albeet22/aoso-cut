@@ -1,6 +1,9 @@
 "use client";
 
-import { editorHref } from "@/app-target";
+import { IS_ANDROID_APP, editorHref } from "@/app-target";
+import { getAndroid } from "@/android/bridge";
+import { getDesktop } from "@/desktop/bridge";
+import { ProjectPhoneShareDialog, useProjectPhoneShare } from "@/project/components/project-phone-share";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -133,6 +136,7 @@ export default function ProjectsPage() {
 		>
 			<MigrationDialog />
 			<StoragePersistenceDialog />
+			<ProjectPhoneShareDialog />
 			<ChangelogNotification />
 			<ProjectsHeader />
 			<ProjectsToolbar projectIds={projectsToDisplay.map((p) => p.id)} />
@@ -556,10 +560,24 @@ async function backupProject({ projectId, name }: { projectId: string; name: str
 					id: toastId,
 				}),
 		});
-		if (saved) {
+		if (saved && saved.onPhone) {
+			const onPhone = saved.onPhone;
+			toast.success("Project saved on the phone", {
+				id: toastId,
+				description: `${onPhone.where}. Share it to your computer, then use "Open backup" there.`,
+				duration: 12000,
+				action: {
+					label: "Share",
+					onClick: () => void getAndroid()?.share({ name: onPhone.name, mime: "application/octet-stream" }).catch(() => {}),
+				},
+			});
+		} else if (saved) {
 			toast.success("Backup saved", {
 				id: toastId,
 				description: "Open it from \"Open backup\" to restore the project.",
+				...(saved.path && getDesktop()?.share
+					? { duration: 12000, action: { label: "Send to phone", onClick: () => useProjectPhoneShare.getState().open(saved.path as string) } }
+					: {}),
 			});
 		} else {
 			toast.dismiss(toastId);
@@ -611,7 +629,8 @@ function OpenBackupButton() {
 				<span className="hidden text-sm font-medium md:block">Open backup</span>
 				<input
 					type="file"
-					accept={BACKUP_EXTENSION}
+					// Phones often don't know the .aosocut type, so every file is offered there.
+					accept={IS_ANDROID_APP ? undefined : BACKUP_EXTENSION}
 					className="hidden"
 					disabled={isBusy}
 					onChange={(event) => {
