@@ -56,6 +56,8 @@ const nextConfig: NextConfig = {
 // scripts/build-android-web.sh): no server, no image optimiser, no bot check.
 const androidConfig: NextConfig = {
 	...nextConfig,
+	// Messages stay in the app, readable from a computer (chrome://inspect).
+	compiler: { removeConsole: false },
 	output: "export",
 	trailingSlash: true,
 	productionBrowserSourceMaps: false,

@@ -130,6 +130,9 @@ const previewState = async () => {
 			box: r ? { x: r.x, y: r.y, width: r.width, height: r.height } : null,
 			stats: window.__previewStats ?? null,
 			degraded: document.body.innerText.includes("open AOSO CUT in Chrome"),
+			gpu: window.__aosoGpu ?? null,
+			panic: window.__wasmPanic ?? null,
+			canvases: [...document.querySelectorAll("[data-preview-canvas] canvas")].map((x) => `${x.width}x${x.height}`),
 		};
 	});
 	if (info.box && info.box.width > 4) {

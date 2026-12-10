@@ -7,6 +7,10 @@ import { noteCompositorUse } from "./compositor/usage";
 import type { EffectPass, EffectUniformValue } from "@/effects/types";
 
 let gpuAvailable = false;
+
+/** What the GPU set-up found, for diagnostics (window.__aosoGpu). */
+const gpuState: { webgpu: "unchecked" | "usable" | "hidden" | "absent"; why?: string; ready?: boolean; error?: string } = { webgpu: "unchecked" };
+if (typeof window !== "undefined") (window as unknown as { __aosoGpu?: typeof gpuState }).__aosoGpu = gpuState;
 let initPromise: Promise<void> | null = null;
 
 /**
@@ -16,8 +20,14 @@ let initPromise: Promise<void> | null = null;
  */
 async function ensureUsableWebGpu(): Promise<void> {
 	const nav = navigator as Navigator & { gpu?: { requestAdapter(): Promise<unknown>; getPreferredCanvasFormat?(): string } };
-	if (!nav.gpu) return;
+	if (!nav.gpu) {
+		gpuState.webgpu = "absent";
+		return;
+	}
+	gpuState.webgpu = "usable";
 	const hide = (why: string) => {
+		gpuState.webgpu = "hidden";
+		gpuState.why = why;
 		console.warn(`WebGPU is not usable here (${why}); using WebGL.`);
 		try {
 			Object.defineProperty(navigator, "gpu", { value: undefined, configurable: true });
@@ -53,10 +63,13 @@ export function initializeGpuRenderer(): Promise<void> {
 			.then(() => initializeGpu())
 			.then(() => {
 				gpuAvailable = true;
+				gpuState.ready = true;
 			})
 			.catch((error: unknown) => {
 				gpuAvailable = false;
 				const message = error instanceof Error ? error.message : String(error);
+				gpuState.ready = false;
+				gpuState.error = message;
 				console.warn(`GPU renderer unavailable: ${message}`);
 			});
 	}
