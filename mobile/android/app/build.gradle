@@ -38,25 +38,18 @@ android {
     // passes it in (AOSO_KEYSTORE / AOSO_KEY_PASSWORD, never stored in the
     // repository); without it the build is signed with a throwaway test key.
     signingConfigs {
-        app {
-            def keystore = System.getenv("AOSO_KEYSTORE")
-            if (keystore) {
-                storeFile file(keystore)
+        if (System.getenv("AOSO_KEYSTORE")) {
+            app {
+                storeFile file(System.getenv("AOSO_KEYSTORE"))
                 storePassword System.getenv("AOSO_KEY_PASSWORD")
                 keyAlias "aoso-cut"
                 keyPassword System.getenv("AOSO_KEY_PASSWORD")
-            } else {
-                def debug = signingConfigs.getByName("debug")
-                storeFile debug.storeFile
-                storePassword debug.storePassword
-                keyAlias debug.keyAlias
-                keyPassword debug.keyPassword
             }
         }
     }
     buildTypes {
         release {
-            signingConfig signingConfigs.app
+            signingConfig System.getenv("AOSO_KEYSTORE") ? signingConfigs.app : signingConfigs.debug
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
