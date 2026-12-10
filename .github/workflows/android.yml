@@ -68,10 +68,14 @@ jobs:
           fi
           ENC=mobile/android/signing/aoso-cut.jks.enc
           KEY="$RUNNER_TEMP/aoso-cut.jks"
+          # Java only takes ASCII passwords: the key itself uses a hash of the
+          # secret, which may be in any language.
+          KPASS=$(printf '%s' "$PASS" | sha256sum | cut -c1-64)
+          echo "::add-mask::$KPASS"
           if [ -f "$ENC" ]; then
             openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -in "$ENC" -out "$KEY" -pass env:PASS
           else
-            keytool -genkeypair -keystore "$KEY" -storepass "$PASS" -keypass "$PASS" -alias aoso-cut \
+            keytool -genkeypair -keystore "$KEY" -storepass "$KPASS" -keypass "$KPASS" -alias aoso-cut \
               -keyalg RSA -keysize 4096 -validity 36500 -dname "CN=AOSO CUT, O=AWS ALRAMMAHI"
             mkdir -p mobile/android/signing
             openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt -in "$KEY" -out "$ENC" -pass env:PASS
@@ -83,9 +87,9 @@ jobs:
             git commit -q -m "Android: encrypted signing key (made by CI)"
             git push -q origin HEAD:main
           fi
-          keytool -list -keystore "$KEY" -storepass "$PASS" -alias aoso-cut > /dev/null
+          keytool -list -keystore "$KEY" -storepass "$KPASS" -alias aoso-cut > /dev/null
           echo "AOSO_KEYSTORE=$KEY" >> "$GITHUB_ENV"
-          echo "AOSO_KEY_PASSWORD=$PASS" >> "$GITHUB_ENV"
+          echo "AOSO_KEY_PASSWORD=$KPASS" >> "$GITHUB_ENV"
           echo "ready=true" >> "$GITHUB_OUTPUT"
 
       - name: Package the app
