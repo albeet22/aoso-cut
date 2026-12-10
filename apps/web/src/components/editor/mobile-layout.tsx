@@ -52,6 +52,7 @@ export function MobileEditorLayout({ preview }: { preview: React.ComponentProps<
 			<nav
 				className="bg-background flex h-16 shrink-0 items-stretch gap-1 overflow-x-auto border-t px-1 [scrollbar-width:none]"
 				aria-label="Tools"
+				data-rtl-region
 				style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
 			>
 				<ToolButton

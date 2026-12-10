@@ -1,3 +1,6 @@
+import { getAndroid } from "@/android/bridge";
+import { saveOnAndroid } from "@/android/save";
+
 export function downloadBlob({
 	blob,
 	filename,
@@ -5,6 +8,11 @@ export function downloadBlob({
 	blob: Blob;
 	filename: string;
 }): void {
+	// The Android app has no downloads: the file goes to the phone's gallery.
+	if (getAndroid()) {
+		void blob.arrayBuffer().then((buffer) => saveOnAndroid({ buffer, filename, mimeType: blob.type || "application/octet-stream" }));
+		return;
+	}
 	const url = URL.createObjectURL(blob);
 	const anchor = document.createElement("a");
 	anchor.href = url;

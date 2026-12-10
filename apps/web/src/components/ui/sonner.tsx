@@ -1,19 +1,29 @@
 "use client";
 
 import { useTheme } from "next-themes";
+import { useEffect, useState } from "react";
 import { Toaster as Sonner } from "sonner";
 
 type ToasterProps = React.ComponentProps<typeof Sonner>;
 
 const Toaster = ({ ...props }: ToasterProps) => {
 	const { theme = "system" } = useTheme();
+	// On phones the tools are at the bottom, so messages show at the top.
+	const [phone, setPhone] = useState(false);
+	useEffect(() => {
+		const query = window.matchMedia("(max-width: 820px)");
+		const update = () => setPhone(query.matches);
+		update();
+		query.addEventListener("change", update);
+		return () => query.removeEventListener("change", update);
+	}, []);
 
 	return (
 		<Sonner
 			theme={theme as ToasterProps["theme"]}
 			className="toaster group"
-			position="bottom-right"
-			offset={20}
+			position={phone ? "top-center" : "bottom-right"}
+			offset={phone ? 12 : 20}
 			toastOptions={{
 				classNames: {
 					toast:

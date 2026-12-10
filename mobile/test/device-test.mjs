@@ -10,6 +10,7 @@
 //        APP_URL=http://127.0.0.1:38600/ CHROME=/usr/bin/google-chrome node device-test.mjs <out dir>
 import fs from "node:fs";
 import path from "node:path";
+import { PNG } from "pngjs";
 import puppeteer from "puppeteer-core";
 
 const outDir = process.argv[2] ?? "device-test-out";
@@ -64,8 +65,10 @@ if (process.env.DEVTOOLS_URL) {
 }
 
 const errors = [];
+const consoleLog = [];
 page.on("pageerror", (e) => errors.push(e.message));
 page.on("console", (m) => {
+	consoleLog.push(`${m.type()}: ${m.text().slice(0, 500)}`);
 	if (m.type() === "error") errors.push(m.text().slice(0, 300));
 });
 await page.evaluate(() => {
@@ -97,6 +100,43 @@ const tap = async (label, scope = "body") => {
 	await page.touchscreen.tap(box.x, box.y);
 	return true;
 };
+/** Opens a tool from the bottom row and checks that its sheet is showing. */
+const openTool = async (label) => {
+	await tap(label, "nav[aria-label=Tools]");
+	await sleep(1500);
+	const title = await page.evaluate(() => document.querySelector("[data-mobile-sheet] span")?.textContent ?? "");
+	if (title !== label) {
+		log(`tap on ${label} opened "${title}", clicking instead`);
+		await page.evaluate((l) => [...document.querySelectorAll("nav[aria-label=Tools] button")].find((b) => b.textContent.trim() === l)?.click(), label);
+		await sleep(1500);
+	}
+};
+/** What the preview is doing: frames drawn, canvas size and how bright it looks on screen. */
+const previewState = async () => {
+	const info = await page.evaluate(() => {
+		const c = document.querySelector("[data-preview-canvas] canvas");
+		const r = c?.getBoundingClientRect();
+		return {
+			canvas: c ? `${c.width}x${c.height}` : null,
+			box: r ? { x: r.x, y: r.y, width: r.width, height: r.height } : null,
+			stats: window.__previewStats ?? null,
+			degraded: document.body.innerText.includes("open AOSO CUT in Chrome"),
+		};
+	});
+	if (info.box && info.box.width > 4) {
+		// WebGL canvases can't be read back, so look at the screen instead.
+		const png = PNG.sync.read(Buffer.from(await page.screenshot({ clip: info.box })));
+		let sum = 0;
+		let n = 0;
+		for (let i = 0; i < png.data.length; i += 4 * 97) {
+			sum += png.data[i] + png.data[i + 1] + png.data[i + 2];
+			n++;
+		}
+		info.brightness = Math.round(sum / Math.max(1, n));
+	}
+	return info;
+};
+
 const waitFor = async (fn, seconds, what) => {
 	for (let i = 0; i < seconds * 2; i++) {
 		if (await page.evaluate(fn).catch(() => false)) return true;
@@ -136,8 +176,8 @@ await sleep(3000);
 await shot("editor");
 
 // 2. A photo, made in the page, imported through the Media tool.
-await tap("Media");
-await sleep(1500);
+await page.evaluate(() => (window.__renderPerf = true));
+await openTool("Media");
 await page.evaluate(async () => {
 	const c = document.createElement("canvas");
 	c.width = 1280;
@@ -163,10 +203,13 @@ await sleep(1500);
 if (!(await tap("Add to timeline", "[data-mobile-sheet]"))) fail("no add button for the photo");
 await sleep(2500);
 await shot("photo-added");
+log("preview after the photo", JSON.stringify(await previewState()));
 
 // 3. A text style.
-await tap("Text");
-await sleep(2500);
+await tap("Close");
+await sleep(800);
+await openTool("Text");
+await sleep(1500);
 if (!(await tap("Bold outline", "[data-mobile-sheet]"))) fail("no text style to tap");
 await sleep(2500);
 await shot("text-added");
@@ -178,6 +221,9 @@ await tap("Play");
 await sleep(3000);
 await tap("Pause");
 await shot("after-play");
+const preview = await previewState();
+log("preview after play", JSON.stringify(preview));
+if (typeof preview.brightness === "number" && preview.brightness < 30) fail("the preview stays black");
 await tap("Export");
 await sleep(2000);
 await shot("export-menu");
@@ -206,6 +252,7 @@ const serious = errors.filter((e) => !/favicon|ResizeObserver|Failed to load res
 log("errors", serious.length, JSON.stringify(serious.slice(0, 10)));
 if (serious.length) fail("errors in the page");
 fs.writeFileSync(path.join(outDir, "errors.json"), JSON.stringify(errors, null, 2));
+fs.writeFileSync(path.join(outDir, "console.txt"), consoleLog.join("\n"));
 if (process.env.DEVTOOLS_URL) await browser.disconnect();
 else await browser.close();
 log(process.exitCode ? "FAILED" : "PASSED");

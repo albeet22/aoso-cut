@@ -42,7 +42,12 @@ export function MediaDragOverlay({
 				<p className="text-muted-foreground max-w-sm text-xs">
 					{isProcessing
 						? `Processing your files (${progress}%)`
-						: "Drag and drop videos, photos, and audio files here"}
+						: (
+							<>
+								<span className="[@media(hover:none)]:hidden">Drag and drop videos, photos, and audio files here</span>
+								<span className="hidden [@media(hover:none)]:inline">Tap here to add videos, photos and sounds</span>
+							</>
+						)}
 				</p>
 			</div>
 

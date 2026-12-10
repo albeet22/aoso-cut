@@ -4298,6 +4298,9 @@ export const AR: Record<string, string> = {
 	"Couldn't save on the phone": "تعذّر الحفظ على الهاتف",
 	"GitHub did not answer": "لم يستجب GitHub",
 	"Open the downloaded file to install it over this version. Your projects stay.": "افتح الملف الذي نزل لتثبيته فوق هذا الإصدار. مشاريعك تبقى كما هي.",
+	// Phone import hint
+	"Drag and drop videos, photos, and audio files here": "اسحب الفيديوهات والصور والأصوات وأفلتها هنا",
+	"Tap here to add videos, photos and sounds": "اضغط هنا لإضافة فيديوهات وصور وأصوات",
 };
 
 /** Dynamic text: patterns with numbers or names. */

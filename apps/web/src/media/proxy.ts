@@ -10,6 +10,7 @@
  * (OPFS) so it is reused next time. The preview switches to the proxy once it
  * is ready; export always reads the original file.
  */
+import { getAndroid } from "@/android/bridge";
 import {
 	ALL_FORMATS,
 	BlobSource,
@@ -46,7 +47,10 @@ let quality: PreviewQuality = readQuality();
 function readQuality(): PreviewQuality {
 	try {
 		const saved = typeof localStorage === "undefined" ? null : localStorage.getItem(QUALITY_KEY);
-		return saved === "fast" || saved === "original" ? saved : "auto";
+		if (saved === "fast" || saved === "original" || saved === "auto") return saved;
+		// Phones decode less video at once: lighter preview copies by default.
+		const phone = typeof window !== "undefined" && (window.matchMedia?.("(max-width: 820px)").matches || Boolean(getAndroid()));
+		return phone ? "fast" : "auto";
 	} catch {
 		return "auto";
 	}
