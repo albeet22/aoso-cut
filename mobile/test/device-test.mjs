@@ -174,6 +174,29 @@ const caps = await page.evaluate(async () => ({
 log("capabilities", JSON.stringify(caps));
 fs.writeFileSync(path.join(outDir, "capabilities.json"), JSON.stringify(caps, null, 2));
 
+// 0b. Can this device show WebGL at all? A red square drawn with WebGL.
+{
+	const box = await page.evaluate(() => {
+		const c = document.createElement("canvas");
+		c.width = 64;
+		c.height = 64;
+		c.id = "gl-probe";
+		c.style.cssText = "position:fixed;left:0;top:0;width:64px;height:64px;z-index:99999";
+		document.body.appendChild(c);
+		const gl = c.getContext("webgl2");
+		if (!gl) return null;
+		gl.clearColor(1, 0, 0, 1);
+		gl.clear(gl.COLOR_BUFFER_BIT);
+		return { x: 8, y: 8, width: 48, height: 48 };
+	});
+	await sleep(500);
+	if (box) {
+		const png = PNG.sync.read(Buffer.from(await page.screenshot({ clip: box })));
+		log("webgl probe pixel", png.data[0], png.data[1], png.data[2]);
+	} else log("webgl probe: no webgl2");
+	await page.evaluate(() => document.getElementById("gl-probe")?.remove());
+}
+
 // 1. Project list, then a new project.
 await waitFor(() => /\/projects\/?$/.test(location.pathname) && document.body.innerText.length > 20, 90, "the project list");
 await sleep(1500);

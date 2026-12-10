@@ -97,6 +97,42 @@ async function pickHardwareAcceleration({
 	}
 }
 
+/** The lowest H.264 level that fits this size and frame rate (hex, e.g. "28" = 4.0). */
+export function avcLevelFor(width: number, height: number, fps: number): string {
+	const mbs = Math.ceil(width / 16) * Math.ceil(height / 16);
+	const rate = mbs * fps;
+	const levels: Array<[string, number, number]> = [
+		["1f", 3600, 108000], ["20", 5120, 216000], ["28", 8192, 245760], ["2a", 8704, 522240],
+		["32", 22080, 589824], ["33", 36864, 983040], ["34", 36864, 2073600],
+	];
+	for (const [hex, maxFrame, maxRate] of levels) if (mbs <= maxFrame && rate <= maxRate) return hex;
+	return "34";
+}
+
+/**
+ * The first H.264 profile this device can encode at this size (High, then
+ * Main, then Baseline), or null. Phones and emulators often lack some.
+ */
+async function pickAvcCodec(config: { width: number; height: number; bitrate: number; framerate: number }): Promise<{
+	codecString: string;
+	hardwareAcceleration: "prefer-hardware" | "no-preference";
+} | null> {
+	if (typeof VideoEncoder === "undefined") return null;
+	const level = avcLevelFor(config.width, config.height, config.framerate);
+	for (const profile of ["6400", "4d00", "4200", "42e0"]) {
+		const codecString = `avc1.${profile}${level}`;
+		for (const hardwareAcceleration of ["prefer-hardware", "no-preference"] as const) {
+			try {
+				const { supported } = await VideoEncoder.isConfigSupported({ codec: codecString, ...config, hardwareAcceleration });
+				if (supported) return { codecString, hardwareAcceleration };
+			} catch {
+				// Try the next one.
+			}
+		}
+	}
+	return null;
+}
+
 /** Rough bitrate in bits per second for a quality preset at this size and rate. */
 function bitrateFor({
 	quality,
@@ -217,9 +253,8 @@ export class SceneExporter extends EventEmitter<SceneExporterEvents> {
 				: new BufferTarget(),
 		});
 
-		const codec = this.format === "webm" ? "vp9" : this.format === "hevc" ? "hevc" : "avc";
-		const hardwareAcceleration = await pickHardwareAcceleration({
-			codec: codec === "avc" ? "avc1.640033" : codec === "hevc" ? "hvc1.1.6.L150.90" : "vp09.00.40.08",
+		let codec: "vp9" | "hevc" | "avc" = this.format === "webm" ? "vp9" : this.format === "hevc" ? "hevc" : "avc";
+		const encodeConfig = {
 			width: this.outputWidth,
 			height: this.outputHeight,
 			bitrate: bitrateFor({
@@ -229,7 +264,25 @@ export class SceneExporter extends EventEmitter<SceneExporterEvents> {
 				fps: fpsFloat,
 			}),
 			framerate: fpsFloat,
-		});
+		};
+		let fullCodecString: string | undefined;
+		let hardwareAcceleration: "prefer-hardware" | "no-preference";
+		if (codec === "avc") {
+			const avc = await pickAvcCodec(encodeConfig);
+			if (avc) {
+				fullCodecString = avc.codecString;
+				hardwareAcceleration = avc.hardwareAcceleration;
+			} else {
+				// No H.264 encoder at all here: VP9 still plays in an MP4 on phones and computers.
+				codec = "vp9";
+				hardwareAcceleration = await pickHardwareAcceleration({ codec: "vp09.00.40.08", ...encodeConfig });
+			}
+		} else {
+			hardwareAcceleration = await pickHardwareAcceleration({
+				codec: codec === "hevc" ? "hvc1.1.6.L150.90" : "vp09.00.40.08",
+				...encodeConfig,
+			});
+		}
 
 		// A different output size is drawn through a scaling canvas on the GPU.
 		// Each frame is copied out of the shared compositor the moment it is
@@ -244,6 +297,7 @@ export class SceneExporter extends EventEmitter<SceneExporterEvents> {
 			codec,
 			bitrate: qualityMap[this.quality],
 			hardwareAcceleration,
+			...(fullCodecString ? { fullCodecString } : {}),
 		});
 
 		output.addVideoTrack(videoSource, { frameRate: fpsFloat });
