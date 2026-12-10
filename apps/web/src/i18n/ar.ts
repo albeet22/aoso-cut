@@ -4304,6 +4304,8 @@ export const AR: Record<string, string> = {
 	// Phone quick add
 	"Add videos and photos": "أضف فيديوهات وصوراً",
 	"Or choose text, stickers, sounds and more from the tools below": "أو اختر نصاً أو ملصقات أو أصواتاً وغيرها من الأدوات في الأسفل",
+	// Import audio
+	"Import audio from your device": "استيراد صوت من جهازك",
 };
 
 /** Dynamic text: patterns with numbers or names. */

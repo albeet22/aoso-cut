@@ -112,12 +112,12 @@ const tap = async (label, scope = "body") => {
 };
 /** Opens a tool from the bottom row and checks that its sheet is showing. */
 const openTool = async (label) => {
-	await tap(label, "nav[aria-label=Tools]");
+	await tap(label, "nav[data-phone-tools]");
 	await sleep(1500);
 	const title = await page.evaluate(() => document.querySelector("[data-mobile-sheet] span")?.textContent ?? "");
 	if (title !== label) {
 		log(`tap on ${label} opened "${title}", clicking instead`);
-		await page.evaluate((l) => [...document.querySelectorAll("nav[aria-label=Tools] button")].find((b) => b.textContent.trim() === l)?.click(), label);
+		await page.evaluate((l) => [...document.querySelectorAll("nav[data-phone-tools] button")].find((b) => b.textContent.trim() === l)?.click(), label);
 		await sleep(1500);
 	}
 };

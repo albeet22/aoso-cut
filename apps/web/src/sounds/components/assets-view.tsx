@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useEditor } from "@/editor/use-editor";
+import { importFilesToTimeline } from "@/media/quick-import";
 import { Button } from "@/components/ui/button";
 import {
 	Dialog,
@@ -29,6 +31,7 @@ import { cn } from "@/utils/ui";
 import {
 	FavouriteIcon,
 	FilterMailIcon,
+	MusicNote01Icon,
 	PauseIcon,
 	PlayIcon,
 	PlusSignIcon,
@@ -37,10 +40,48 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { BuiltInSoundsView } from "@/sfx/components/built-in-sounds";
 import { MusicView } from "@/music/components/music-view";
 
+/** Picks sounds or music from the device and puts them on the timeline at the playhead. */
+function ImportAudioButton() {
+	const editor = useEditor();
+	const input = useRef<HTMLInputElement>(null);
+	const [busy, setBusy] = useState(false);
+	return (
+		<>
+			<Button
+				className="w-full gap-2"
+				disabled={busy}
+				onClick={() => input.current?.click()}
+			>
+				<HugeiconsIcon icon={MusicNote01Icon} className="size-4" />
+				Import audio from your device
+			</Button>
+			<input
+				ref={input}
+				type="file"
+				accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.opus,.flac"
+				multiple
+				className="hidden"
+				onChange={(event) => {
+					const files = Array.from(event.target.files ?? []);
+					event.target.value = "";
+					if (files.length === 0) return;
+					setBusy(true);
+					void importFilesToTimeline({ editor, files })
+						.catch((error) => console.error("Couldn't import the audio:", error))
+						.finally(() => setBusy(false));
+				}}
+			/>
+		</>
+	);
+}
+
 export function SoundsView() {
 	return (
 		<div className="flex h-full flex-col">
-			<Tabs defaultValue="built-in" className="flex h-full flex-col">
+			<div className="px-3 pt-4">
+				<ImportAudioButton />
+			</div>
+			<Tabs defaultValue="built-in" className="flex h-full min-h-0 flex-col">
 				<div className="px-3 pt-4 pb-0">
 					<TabsList>
 						<TabsTrigger value="built-in">Built-in</TabsTrigger>

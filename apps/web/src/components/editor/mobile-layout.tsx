@@ -13,13 +13,7 @@ import { Timeline } from "@/timeline/components";
 import { useElementSelection } from "@/timeline/hooks/element/use-element-selection";
 import { cn } from "@/utils/ui";
 import { useEditor } from "@/editor/use-editor";
-import { processMediaAssets } from "@/media/processing";
-import { showMediaUploadToast } from "@/media/upload-toast";
-import { DEFAULT_NEW_ELEMENT_DURATION } from "@/timeline/creation";
-import { buildElementFromMedia } from "@/timeline/element-utils";
-import type { MediaAsset } from "@/media/types";
-import type { EditorCore } from "@/core";
-import { mediaTimeFromSeconds, roundMediaTime } from "@/wasm";
+import { importFilesToTimeline } from "@/media/quick-import";
 
 type Sheet = { kind: "tool"; tab: Tab } | { kind: "edit" } | null;
 
@@ -103,6 +97,7 @@ export function MobileEditorLayout({ preview }: { preview: React.ComponentProps<
 			<nav
 				className="bg-background flex h-[76px] shrink-0 items-stretch gap-1 overflow-x-auto border-t px-1 py-1 [scrollbar-width:none]"
 				aria-label="Tools"
+				data-phone-tools
 				data-rtl-region
 			>
 				<ToolButton
@@ -189,24 +184,9 @@ function useQuickAdd(beforeInsert: () => void) {
 	const [busy, setBusy] = useState(false);
 
 	const add = async (files: File[]) => {
-		const project = editor.project.getActive();
-		if (!project || files.length === 0) return;
 		setBusy(true);
 		try {
-			await showMediaUploadToast({
-				filesCount: files.length,
-				promise: async () => {
-					const processed = await processMediaAssets({ files, onProgress: () => {} });
-					const added: MediaAsset[] = [];
-					for (const asset of processed) {
-						const saved = await editor.media.addMediaAsset({ projectId: project.metadata.id, asset });
-						if (saved) added.push(saved);
-					}
-					beforeInsert();
-					for (const asset of added) appendToTimeline(editor, asset);
-					return { uploadedCount: processed.length, assetNames: processed.map((asset) => asset.name) };
-				},
-			});
+			await importFilesToTimeline({ editor, files, beforeInsert });
 		} catch (error) {
 			console.error("Couldn't add the files:", error);
 		} finally {
@@ -215,24 +195,6 @@ function useQuickAdd(beforeInsert: () => void) {
 	};
 
 	return { inputRef, busy, add, open: () => inputRef.current?.click() };
-}
-
-function appendToTimeline(editor: EditorCore, asset: MediaAsset) {
-	const duration = asset.duration != null ? mediaTimeFromSeconds({ seconds: asset.duration }) : DEFAULT_NEW_ELEMENT_DURATION;
-	const main = editor.scenes.getActiveScene().tracks.main;
-	const mainEnd = main.elements.reduce((end, el) => Math.max(end, (el.startTime as number) + (el.duration as number)), 0);
-	const isAudio = asset.type === "audio";
-	const element = buildElementFromMedia({
-		mediaId: asset.id,
-		mediaType: asset.type,
-		name: asset.name,
-		duration,
-		startTime: roundMediaTime({ time: isAudio ? 0 : mainEnd }),
-	});
-	editor.timeline.insertElement({
-		element,
-		placement: isAudio ? { mode: "auto" } : { mode: "explicit", trackId: main.id },
-	});
 }
 
 /** True on phones (narrow screens), where the phone layout is used. */

@@ -1,7 +1,7 @@
 {
   "name": "aoso-cut-android",
   "private": true,
-  "version": "1.11.1",
+  "version": "1.11.2",
   "description": "AOSO CUT for Android: the editor packed in a native app shell (Capacitor).",
   "license": "LGPL-3.0-or-later",
   "scripts": {
