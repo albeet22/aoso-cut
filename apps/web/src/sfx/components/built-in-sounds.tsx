@@ -13,14 +13,10 @@ import { processMediaAssets } from "@/media/processing";
 import { buildElementFromMedia } from "@/timeline/element-utils";
 import { mediaTimeFromSeconds } from "@/wasm";
 import { encodeWav } from "@/audio-effects/voiceover";
-import { renderSfx, SFX_CATEGORIES, SFX_LIBRARY, type SfxDefinition } from "@/sfx/library";
+import { knownSfxSeconds, renderSfx, SFX_CATEGORIES, SFX_LIBRARY, type SfxDefinition } from "@/sfx/library";
 import { SFX_RATE } from "@/sfx/synth";
 import { cn } from "@/utils/ui";
 
-function secondsOf(id: string): number {
-	const channels = renderSfx(id);
-	return channels ? channels[0].length / SFX_RATE : 0;
-}
 
 /** Original, synthesised sound effects that work offline. */
 export function BuiltInSoundsView() {
@@ -148,9 +144,12 @@ export function BuiltInSoundsView() {
 											<HugeiconsIcon icon={playing === sfx.id ? PauseIcon : PlayIcon} size={14} />
 										</button>
 										<span className="flex-1 truncate text-sm">{sfx.name}</span>
-										<span className="text-muted-foreground text-xs" dir="ltr">
-											{`${secondsOf(sfx.id).toFixed(1)}s`}
-										</span>
+										{/* The length shows once the sound has been made (played or added). */}
+										{knownSfxSeconds(sfx.id) !== null && (
+											<span className="text-muted-foreground text-xs" dir="ltr">
+												{`${(knownSfxSeconds(sfx.id) ?? 0).toFixed(1)}s`}
+											</span>
+										)}
 										<button
 											type="button"
 											aria-label="Add to timeline"

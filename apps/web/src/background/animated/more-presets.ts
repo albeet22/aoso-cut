@@ -21,7 +21,7 @@ function rgba(hex: string, a: number): string {
 	return `rgba(${(v >> 16) & 255},${(v >> 8) & 255},${v & 255},${a})`;
 }
 
-const PALETTES: Array<[string, string, string[]]> = [
+export const PALETTES: Array<[string, string, string[]]> = [
 	["peach", "Peach", ["#ffb88c", "#ff6f91", "#ffc75f"]],
 	["lagoon", "Lagoon", ["#00c9a7", "#0089ba", "#2c73d2"]],
 	["berry", "Berry", ["#845ec2", "#d65db1", "#ff6f91"]],
@@ -38,131 +38,140 @@ const PALETTES: Array<[string, string, string[]]> = [
 
 const out: AnimatedBackground[] = [];
 
-for (const [id, name, [a, b, c]] of PALETTES) {
-	out.push({
-		id: `flow-${id}`,
-		name: `${name} flow`,
-		draw: (ctx, w, h, t) => {
-			const ang = t * 0.12;
-			const r = Math.hypot(w, h) / 2;
-			const g = ctx.createLinearGradient(w / 2 - Math.cos(ang) * r, h / 2 - Math.sin(ang) * r, w / 2 + Math.cos(ang) * r, h / 2 + Math.sin(ang) * r);
-			g.addColorStop(0, a);
-			g.addColorStop(0.5, b);
-			g.addColorStop(1, c);
-			ctx.fillStyle = g;
-			ctx.fillRect(0, 0, w, h);
-			blob(ctx, w * (0.5 + 0.35 * Math.sin(t * 0.27)), h * (0.5 + 0.3 * Math.cos(t * 0.21)), Math.max(w, h) * 0.4, rgba(c, 0.35));
-		},
-	});
-	out.push({
-		id: `bokeh-${id}`,
-		name: `${name} bokeh`,
-		draw: (ctx, w, h, t) => {
-			const g = ctx.createLinearGradient(0, 0, 0, h);
-			g.addColorStop(0, "#0a0a12");
-			g.addColorStop(1, rgba(a, 1).replace(/[\d.]+\)$/, "1)"));
-			ctx.fillStyle = "#0a0a12";
-			ctx.fillRect(0, 0, w, h);
-			ctx.globalAlpha = 0.35;
-			ctx.fillStyle = g;
-			ctx.fillRect(0, 0, w, h);
-			ctx.globalAlpha = 1;
-			ctx.globalCompositeOperation = "lighter";
-			const s = Math.min(w, h);
-			for (let i = 0; i < 26; i++) {
-				const col = [a, b, c][i % 3];
-				const x = ((hash(i) + t * 0.01 * (0.5 + hash(i + 9))) % 1) * w;
-				const y = (hash(i + 3) * 1.2 - 0.1) * h + Math.sin(t * 0.4 + i) * s * 0.03;
-				const r = s * (0.03 + 0.08 * hash(i + 5));
-				ctx.globalAlpha = 0.25 + 0.25 * Math.sin(t * 0.8 + i) ** 2;
-				ctx.fillStyle = col;
-				ctx.beginPath();
-				ctx.arc(x, y, r, 0, Math.PI * 2);
-				ctx.fill();
-			}
-			ctx.globalAlpha = 1;
-			ctx.globalCompositeOperation = "source-over";
-		},
-	});
-}
-for (const [id, name, [a, b, c]] of PALETTES.slice(0, 6)) {
-	out.push({
-		id: `rays-${id}`,
-		name: `${name} rays`,
-		draw: (ctx, w, h, t) => {
-			ctx.fillStyle = a;
-			ctx.fillRect(0, 0, w, h);
-			const r = Math.hypot(w, h);
-			const n = 18;
-			ctx.fillStyle = b;
-			for (let i = 0; i < n; i += 2) {
-				const a0 = t * 0.15 + (i / n) * Math.PI * 2;
-				const a1 = a0 + Math.PI / n;
-				ctx.beginPath();
-				ctx.moveTo(w / 2, h / 2);
-				ctx.lineTo(w / 2 + Math.cos(a0) * r, h / 2 + Math.sin(a0) * r);
-				ctx.lineTo(w / 2 + Math.cos(a1) * r, h / 2 + Math.sin(a1) * r);
-				ctx.closePath();
-				ctx.fill();
-			}
-			blob(ctx, w / 2, h / 2, Math.min(w, h) * 0.5, rgba(c, 0.6));
-		},
-	});
-	out.push({
-		id: `stripes-${id}`,
-		name: `${name} stripes`,
-		draw: (ctx, w, h, t) => {
-			ctx.fillStyle = a;
-			ctx.fillRect(0, 0, w, h);
-			ctx.save();
-			ctx.translate(w / 2, h / 2);
-			ctx.rotate(-Math.PI / 4);
-			const size = Math.max(w, h) / 10;
-			const span = Math.hypot(w, h);
-			const shift = (t * size * 0.5) % (size * 2);
-			ctx.fillStyle = b;
-			for (let x = -span - size * 2; x < span; x += size * 2) ctx.fillRect(x + shift, -span, size, span * 2);
-			ctx.restore();
-		},
-	});
-	out.push({
-		id: `circles-${id}`,
-		name: `${name} ripples`,
-		draw: (ctx, w, h, t) => {
-			ctx.fillStyle = a;
-			ctx.fillRect(0, 0, w, h);
-			const step = Math.min(w, h) / 7;
-			const far = Math.hypot(w, h) / 2;
-			ctx.lineWidth = step * 0.35;
-			for (let r = (t * step * 0.6) % step; r < far; r += step) {
-				ctx.strokeStyle = rgba(r / step % 2 < 1 ? b : c, 0.6 * (1 - r / far) + 0.2);
-				ctx.beginPath();
-				ctx.arc(w / 2, h / 2, r, 0, Math.PI * 2);
-				ctx.stroke();
-			}
-		},
-	});
-	out.push({
-		id: `dots-${id}`,
-		name: `${name} dots`,
-		draw: (ctx, w, h, t) => {
-			ctx.fillStyle = a;
-			ctx.fillRect(0, 0, w, h);
-			const step = Math.min(w, h) / 9;
-			const ox = (t * step * 0.3) % step;
-			const oy = (t * step * 0.2) % step;
-			ctx.fillStyle = b;
-			for (let y = -step; y < h + step; y += step) {
-				for (let x = -step; x < w + step; x += step) {
-					const r = step * (0.12 + 0.08 * Math.sin(t + x * 0.01 + y * 0.013));
+export type Palette = [id: string, name: string, colors: string[]];
+
+/** Flow and bokeh for every palette; rays, stripes, circles and dots for `patterned`. */
+export function paletteFamilies(palettes: Palette[], patterned: Palette[]): AnimatedBackground[] {
+	const out: AnimatedBackground[] = [];
+	for (const [id, name, [a, b, c]] of palettes) {
+		out.push({
+			id: `flow-${id}`,
+			name: `${name} flow`,
+			draw: (ctx, w, h, t) => {
+				const ang = t * 0.12;
+				const r = Math.hypot(w, h) / 2;
+				const g = ctx.createLinearGradient(w / 2 - Math.cos(ang) * r, h / 2 - Math.sin(ang) * r, w / 2 + Math.cos(ang) * r, h / 2 + Math.sin(ang) * r);
+				g.addColorStop(0, a);
+				g.addColorStop(0.5, b);
+				g.addColorStop(1, c);
+				ctx.fillStyle = g;
+				ctx.fillRect(0, 0, w, h);
+				blob(ctx, w * (0.5 + 0.35 * Math.sin(t * 0.27)), h * (0.5 + 0.3 * Math.cos(t * 0.21)), Math.max(w, h) * 0.4, rgba(c, 0.35));
+			},
+		});
+		out.push({
+			id: `bokeh-${id}`,
+			name: `${name} bokeh`,
+			draw: (ctx, w, h, t) => {
+				const g = ctx.createLinearGradient(0, 0, 0, h);
+				g.addColorStop(0, "#0a0a12");
+				g.addColorStop(1, rgba(a, 1).replace(/[\d.]+\)$/, "1)"));
+				ctx.fillStyle = "#0a0a12";
+				ctx.fillRect(0, 0, w, h);
+				ctx.globalAlpha = 0.35;
+				ctx.fillStyle = g;
+				ctx.fillRect(0, 0, w, h);
+				ctx.globalAlpha = 1;
+				ctx.globalCompositeOperation = "lighter";
+				const s = Math.min(w, h);
+				for (let i = 0; i < 26; i++) {
+					const col = [a, b, c][i % 3];
+					const x = ((hash(i) + t * 0.01 * (0.5 + hash(i + 9))) % 1) * w;
+					const y = (hash(i + 3) * 1.2 - 0.1) * h + Math.sin(t * 0.4 + i) * s * 0.03;
+					const r = s * (0.03 + 0.08 * hash(i + 5));
+					ctx.globalAlpha = 0.25 + 0.25 * Math.sin(t * 0.8 + i) ** 2;
+					ctx.fillStyle = col;
 					ctx.beginPath();
-					ctx.arc(x + ox, y + oy, r, 0, Math.PI * 2);
+					ctx.arc(x, y, r, 0, Math.PI * 2);
 					ctx.fill();
 				}
-			}
-		},
-	});
+				ctx.globalAlpha = 1;
+				ctx.globalCompositeOperation = "source-over";
+			},
+		});
+	}
+	for (const [id, name, [a, b, c]] of patterned) {
+		out.push({
+			id: `rays-${id}`,
+			name: `${name} rays`,
+			draw: (ctx, w, h, t) => {
+				ctx.fillStyle = a;
+				ctx.fillRect(0, 0, w, h);
+				const r = Math.hypot(w, h);
+				const n = 18;
+				ctx.fillStyle = b;
+				for (let i = 0; i < n; i += 2) {
+					const a0 = t * 0.15 + (i / n) * Math.PI * 2;
+					const a1 = a0 + Math.PI / n;
+					ctx.beginPath();
+					ctx.moveTo(w / 2, h / 2);
+					ctx.lineTo(w / 2 + Math.cos(a0) * r, h / 2 + Math.sin(a0) * r);
+					ctx.lineTo(w / 2 + Math.cos(a1) * r, h / 2 + Math.sin(a1) * r);
+					ctx.closePath();
+					ctx.fill();
+				}
+				blob(ctx, w / 2, h / 2, Math.min(w, h) * 0.5, rgba(c, 0.6));
+			},
+		});
+		out.push({
+			id: `stripes-${id}`,
+			name: `${name} stripes`,
+			draw: (ctx, w, h, t) => {
+				ctx.fillStyle = a;
+				ctx.fillRect(0, 0, w, h);
+				ctx.save();
+				ctx.translate(w / 2, h / 2);
+				ctx.rotate(-Math.PI / 4);
+				const size = Math.max(w, h) / 10;
+				const span = Math.hypot(w, h);
+				const shift = (t * size * 0.5) % (size * 2);
+				ctx.fillStyle = b;
+				for (let x = -span - size * 2; x < span; x += size * 2) ctx.fillRect(x + shift, -span, size, span * 2);
+				ctx.restore();
+			},
+		});
+		out.push({
+			id: `circles-${id}`,
+			name: `${name} ripples`,
+			draw: (ctx, w, h, t) => {
+				ctx.fillStyle = a;
+				ctx.fillRect(0, 0, w, h);
+				const step = Math.min(w, h) / 7;
+				const far = Math.hypot(w, h) / 2;
+				ctx.lineWidth = step * 0.35;
+				for (let r = (t * step * 0.6) % step; r < far; r += step) {
+					ctx.strokeStyle = rgba(r / step % 2 < 1 ? b : c, 0.6 * (1 - r / far) + 0.2);
+					ctx.beginPath();
+					ctx.arc(w / 2, h / 2, r, 0, Math.PI * 2);
+					ctx.stroke();
+				}
+			},
+		});
+		out.push({
+			id: `dots-${id}`,
+			name: `${name} dots`,
+			draw: (ctx, w, h, t) => {
+				ctx.fillStyle = a;
+				ctx.fillRect(0, 0, w, h);
+				const step = Math.min(w, h) / 9;
+				const ox = (t * step * 0.3) % step;
+				const oy = (t * step * 0.2) % step;
+				ctx.fillStyle = b;
+				for (let y = -step; y < h + step; y += step) {
+					for (let x = -step; x < w + step; x += step) {
+						const r = step * (0.12 + 0.08 * Math.sin(t + x * 0.01 + y * 0.013));
+						ctx.beginPath();
+						ctx.arc(x + ox, y + oy, r, 0, Math.PI * 2);
+						ctx.fill();
+					}
+				}
+			},
+		});
+	}
+	return out;
 }
+
+out.push(...paletteFamilies(PALETTES, PALETTES.slice(0, 6)));
 out.push({
 	id: "night-sky",
 	name: "Starry night",

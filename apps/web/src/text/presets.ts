@@ -5,6 +5,7 @@
  * background box. Sizes for outline and shadow are a percentage of the
  * font size (see readTextOutlineAndShadow).
  */
+import { EXTRA_TEXT_PRESETS } from "./extra-presets";
 import type { ClipMotion } from "@/motion/definitions";
 import type { LetterAnim } from "@/text/letters";
 
@@ -632,6 +633,7 @@ export const TEXT_PRESETS: TextPreset[] = [
 		},
 	},
 	...MORE_TEXT_PRESETS,
+	...EXTRA_TEXT_PRESETS,
 ];
 
 /** Params that make up a style; content and position are left alone. */

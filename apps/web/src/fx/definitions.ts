@@ -14,6 +14,7 @@
 /** "key" effects (chroma key) are not listed in the effects grid; they have their own tab. */
 import { MORE_FX } from "./more-definitions";
 import { LIBRARY_FX } from "./library-definitions";
+import { EXTRA_FX } from "./extra-definitions";
 import { OVERLAY_FX, OVERLAY_MEMBERS } from "./overlay-definitions";
 
 export type FxGroup = "overlay" | "party" | "retro" | "glitch" | "distort" | "light" | "stylize" | "motion" | "frame" | "key";
@@ -1286,7 +1287,7 @@ vec4 fx(vec2 uv) {
 // The chroma key stays last so it remains the final entry, as before.
 export const FX_DEFINITIONS: FxDefinition[] = [
 	...OVERLAY_FX,
-	...[...BASE_FX.filter((d) => d.group !== "key"), ...MORE_FX, ...LIBRARY_FX].map((d) =>
+	...[...BASE_FX.filter((d) => d.group !== "key"), ...MORE_FX, ...LIBRARY_FX, ...EXTRA_FX].map((d) =>
 		OVERLAY_MEMBERS.includes(d.id) ? { ...d, group: "overlay" as const } : d,
 	),
 	...BASE_FX.filter((d) => d.group === "key"),

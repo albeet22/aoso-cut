@@ -11,6 +11,7 @@
  */
 
 import { MORE_TRANSITIONS } from "./more-definitions";
+import { EXTRA_TRANSITIONS } from "./extra-definitions";
 import { SHAPE_TRANSITIONS } from "./shape-definitions";
 
 export type MaskCtx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
@@ -957,6 +958,7 @@ add({
 export const TRANSITIONS: TransitionDefinition[] = defs;
 for (const def of SHAPE_TRANSITIONS) add(def);
 for (const def of MORE_TRANSITIONS) add(def);
+for (const def of EXTRA_TRANSITIONS) add(def);
 
 const byId = new Map(defs.map((d) => [d.id, d]));
 

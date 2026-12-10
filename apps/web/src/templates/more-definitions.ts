@@ -7,7 +7,7 @@
  */
 import type { ProjectTemplate, TemplateClip, TemplatePlan } from "./definitions";
 
-interface Theme {
+export interface Theme {
 	id: string;
 	name: string;
 	hint: string;
@@ -45,7 +45,10 @@ const THEMES: Theme[] = [
 	{ id: "pets", name: "Cute pets", hint: "Bouncy cuts, hearts and fun sounds", seconds: 1.8, transitions: ["shape-cloud", "elastic-slide", "circle"], loops: ["loop-jelly", "loop-bounce"], fx: { type: "hearts", amount: 0.35 }, title: { preset: "bubble", text: "Meet my buddy" }, ending: { preset: "comic-burst", text: "SO CUTE!" }, cut: "pop-5" },
 ];
 
-function plan(theme: Theme, count: number, tall: boolean): TemplatePlan {
+type Shape = "wide" | "tall" | "square";
+
+function plan(theme: Theme, count: number, shape: Shape): TemplatePlan {
+	const tall = shape !== "wide";
 	const n = Math.max(3, Math.min(20, count));
 	const clips: TemplateClip[] = Array.from({ length: n }, (_, i) => ({
 		media: i,
@@ -58,10 +61,10 @@ function plan(theme: Theme, count: number, tall: boolean): TemplatePlan {
 	const titleLength = Math.min(2.6, total * 0.4);
 	const endLength = Math.min(2.4, total * 0.35);
 	return {
-		canvas: tall ? { width: 1080, height: 1920 } : { width: 1920, height: 1080 },
+		canvas: shape === "tall" ? { width: 1080, height: 1920 } : shape === "square" ? { width: 1080, height: 1080 } : { width: 1920, height: 1080 },
 		clips,
 		texts: [
-			{ preset: theme.title.preset, content: theme.title.text, start: 0.2, seconds: titleLength, y: tall ? 0.3 : 0.5, motion: { in: { type: "in-pop", duration: 0.45 }, out: { type: "out-fade", duration: 0.4 } } },
+			{ preset: theme.title.preset, content: theme.title.text, start: 0.2, seconds: titleLength, y: shape === "tall" ? 0.3 : shape === "square" ? 0.35 : 0.5, motion: { in: { type: "in-pop", duration: 0.45 }, out: { type: "out-fade", duration: 0.4 } } },
 			{ preset: theme.ending.preset, content: theme.ending.text, start: total - endLength, seconds: endLength, y: 0.5, motion: { in: { type: "in-fade", duration: 0.6 } } },
 		],
 		sounds: [
@@ -71,13 +74,20 @@ function plan(theme: Theme, count: number, tall: boolean): TemplatePlan {
 	};
 }
 
-export const MORE_TEMPLATES: ProjectTemplate[] = THEMES.flatMap((theme) =>
-	[false, true].map((tall) => ({
-		id: `theme-${theme.id}-${tall ? "tall" : "wide"}`,
-		name: `${theme.name}${tall ? " · 9:16" : ""}`,
-		hint: theme.hint,
-		min: 3,
-		max: 20,
-		build: (count: number) => plan(theme, count, tall),
-	})),
-);
+const SHAPE_LABEL: Record<Shape, string> = { wide: "", tall: " · 9:16", square: " · 1:1" };
+
+/** Each theme as a wide (16:9), tall (9:16) and square (1:1) template. */
+export function themeTemplates(themes: Theme[]): ProjectTemplate[] {
+	return themes.flatMap((theme) =>
+		(["wide", "tall", "square"] as const).map((shape) => ({
+			id: `theme-${theme.id}-${shape}`,
+			name: `${theme.name}${SHAPE_LABEL[shape]}`,
+			hint: theme.hint,
+			min: 3,
+			max: 20,
+			build: (count: number) => plan(theme, count, shape),
+		})),
+	);
+}
+
+export const MORE_TEMPLATES: ProjectTemplate[] = themeTemplates(THEMES);

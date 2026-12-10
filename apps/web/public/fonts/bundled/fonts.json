@@ -1,7 +1,23 @@
 [
  {
+  "family": "Abel",
+  "slug": "abel",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
   "family": "Abril Fatface",
   "slug": "abril-fatface",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Alex Brush",
+  "slug": "alex-brush",
   "weights": [
    400
   ],
@@ -25,6 +41,30 @@
   "arabic": false
  },
  {
+  "family": "Alkalami",
+  "slug": "alkalami",
+  "weights": [
+   400
+  ],
+  "arabic": true
+ },
+ {
+  "family": "Allerta Stencil",
+  "slug": "allerta-stencil",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Allura",
+  "slug": "allura",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
   "family": "Almarai",
   "slug": "almarai",
   "weights": [
@@ -32,6 +72,15 @@
    700
   ],
   "arabic": true
+ },
+ {
+  "family": "Amatic SC",
+  "slug": "amatic-sc",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": false
  },
  {
   "family": "Amiri",
@@ -43,8 +92,33 @@
   "arabic": true
  },
  {
+  "family": "Amiri Quran",
+  "slug": "amiri-quran",
+  "weights": [
+   400
+  ],
+  "arabic": true
+ },
+ {
   "family": "Anton",
   "slug": "anton",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Antonio",
+  "slug": "antonio",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Architects Daughter",
+  "slug": "architects-daughter",
   "weights": [
    400
   ],
@@ -68,10 +142,44 @@
   "arabic": true
  },
  {
+  "family": "Arvo",
+  "slug": "arvo",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": false
+ },
+ {
   "family": "Audiowide",
   "slug": "audiowide",
   "weights": [
    400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Badeen Display",
+  "slug": "badeen-display",
+  "weights": [
+   400
+  ],
+  "arabic": true
+ },
+ {
+  "family": "Bagel Fat One",
+  "slug": "bagel-fat-one",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Baloo 2",
+  "slug": "baloo-2",
+  "weights": [
+   400,
+   700
   ],
   "arabic": false
  },
@@ -110,6 +218,41 @@
   "arabic": false
  },
  {
+  "family": "Beiruti",
+  "slug": "beiruti",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": true
+ },
+ {
+  "family": "Berkshire Swash",
+  "slug": "berkshire-swash",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Big Shoulders Display",
+  "slug": "big-shoulders-display",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Bitter",
+  "slug": "bitter",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": false
+ },
+ {
   "family": "Black Ops One",
   "slug": "black-ops-one",
   "weights": [
@@ -126,8 +269,41 @@
   "arabic": true
  },
  {
+  "family": "Blaka Hollow",
+  "slug": "blaka-hollow",
+  "weights": [
+   400
+  ],
+  "arabic": true
+ },
+ {
+  "family": "Bodoni Moda",
+  "slug": "bodoni-moda",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Boogaloo",
+  "slug": "boogaloo",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
   "family": "Bowlby One",
   "slug": "bowlby-one",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Bubblegum Sans",
+  "slug": "bubblegum-sans",
   "weights": [
    400
   ],
@@ -142,8 +318,40 @@
   "arabic": false
  },
  {
+  "family": "Bungee Hairline",
+  "slug": "bungee-hairline",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Bungee Inline",
+  "slug": "bungee-inline",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Bungee Outline",
+  "slug": "bungee-outline",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
   "family": "Bungee Shade",
   "slug": "bungee-shade",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Butcherman",
+  "slug": "butcherman",
   "weights": [
    400
   ],
@@ -159,8 +367,34 @@
   "arabic": true
  },
  {
+  "family": "Cairo Play",
+  "slug": "cairo-play",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": true
+ },
+ {
+  "family": "Carter One",
+  "slug": "carter-one",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
   "family": "Caveat",
   "slug": "caveat",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Chakra Petch",
+  "slug": "chakra-petch",
   "weights": [
    400,
    700
@@ -177,11 +411,52 @@
   "arabic": true
  },
  {
+  "family": "Chango",
+  "slug": "chango",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Chewy",
+  "slug": "chewy",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
   "family": "Cinzel",
   "slug": "cinzel",
   "weights": [
    400,
    700
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Cinzel Decorative",
+  "slug": "cinzel-decorative",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Climate Crisis",
+  "slug": "climate-crisis",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Coda",
+  "slug": "coda",
+  "weights": [
+   400
   ],
   "arabic": false
  },
@@ -195,6 +470,47 @@
   "arabic": false
  },
  {
+  "family": "Coming Soon",
+  "slug": "coming-soon",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Concert One",
+  "slug": "concert-one",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Cookie",
+  "slug": "cookie",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Cormorant Garamond",
+  "slug": "cormorant-garamond",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Courgette",
+  "slug": "courgette",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
   "family": "Courier Prime",
   "slug": "courier-prime",
   "weights": [
@@ -204,8 +520,33 @@
   "arabic": false
  },
  {
+  "family": "Covered By Your Grace",
+  "slug": "covered-by-your-grace",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
   "family": "Creepster",
   "slug": "creepster",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Crimson Text",
+  "slug": "crimson-text",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Damion",
+  "slug": "damion",
   "weights": [
    400
   ],
@@ -221,10 +562,53 @@
   "arabic": false
  },
  {
+  "family": "Dela Gothic One",
+  "slug": "dela-gothic-one",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "DM Sans",
+  "slug": "dm-sans",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": false
+ },
+ {
   "family": "DM Serif Display",
   "slug": "dm-serif-display",
   "weights": [
    400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "DynaPuff",
+  "slug": "dynapuff",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Eater",
+  "slug": "eater",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "EB Garamond",
+  "slug": "eb-garamond",
+  "weights": [
+   400,
+   700
   ],
   "arabic": false
  },
@@ -247,6 +631,39 @@
   "arabic": false
  },
  {
+  "family": "Fascinate",
+  "slug": "fascinate",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Faster One",
+  "slug": "faster-one",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Figtree",
+  "slug": "figtree",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Fjalla One",
+  "slug": "fjalla-one",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
   "family": "Fredoka",
   "slug": "fredoka",
   "weights": [
@@ -256,10 +673,60 @@
   "arabic": false
  },
  {
+  "family": "Frijole",
+  "slug": "frijole",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Fuzzy Bubbles",
+  "slug": "fuzzy-bubbles",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Gloock",
+  "slug": "gloock",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
   "family": "Gloria Hallelujah",
   "slug": "gloria-hallelujah",
   "weights": [
    400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Gochi Hand",
+  "slug": "gochi-hand",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Graduate",
+  "slug": "graduate",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Grandstander",
+  "slug": "grandstander",
+  "weights": [
+   400,
+   700
   ],
   "arabic": false
  },
@@ -280,6 +747,15 @@
   "arabic": true
  },
  {
+  "family": "Handjet",
+  "slug": "handjet",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": true
+ },
+ {
   "family": "Harmattan",
   "slug": "harmattan",
   "weights": [
@@ -289,6 +765,22 @@
   "arabic": true
  },
  {
+  "family": "Holtwood One SC",
+  "slug": "holtwood-one-sc",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Homemade Apple",
+  "slug": "homemade-apple",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
   "family": "IBM Plex Sans Arabic",
   "slug": "ibm-plex-sans-arabic",
   "weights": [
@@ -296,6 +788,14 @@
    700
   ],
   "arabic": true
+ },
+ {
+  "family": "Iceland",
+  "slug": "iceland",
+  "weights": [
+   400
+  ],
+  "arabic": false
  },
  {
   "family": "Indie Flower",
@@ -315,6 +815,14 @@
   "arabic": false
  },
  {
+  "family": "Italiana",
+  "slug": "italiana",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
   "family": "Jomhuria",
   "slug": "jomhuria",
   "weights": [
@@ -328,6 +836,23 @@
   "weights": [
    400,
    700
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Josefin Slab",
+  "slug": "josefin-slab",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Kablammo",
+  "slug": "kablammo",
+  "weights": [
+   400
   ],
   "arabic": false
  },
@@ -356,6 +881,14 @@
    400
   ],
   "arabic": true
+ },
+ {
+  "family": "Kaushan Script",
+  "slug": "kaushan-script",
+  "weights": [
+   400
+  ],
+  "arabic": false
  },
  {
   "family": "Kufam",
@@ -393,6 +926,23 @@
   "arabic": false
  },
  {
+  "family": "League Gothic",
+  "slug": "league-gothic",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "League Spartan",
+  "slug": "league-spartan",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": false
+ },
+ {
   "family": "Lemonada",
   "slug": "lemonada",
   "weights": [
@@ -402,10 +952,45 @@
   "arabic": true
  },
  {
+  "family": "Lexend",
+  "slug": "lexend",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Libre Baskerville",
+  "slug": "libre-baskerville",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Lilita One",
+  "slug": "lilita-one",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
   "family": "Lobster",
   "slug": "lobster",
   "weights": [
    400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Lobster Two",
+  "slug": "lobster-two",
+  "weights": [
+   400,
+   700
   ],
   "arabic": false
  },
@@ -436,6 +1021,31 @@
   "arabic": true
  },
  {
+  "family": "Major Mono Display",
+  "slug": "major-mono-display",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Manrope",
+  "slug": "manrope",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Marcellus",
+  "slug": "marcellus",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
   "family": "Marhey",
   "slug": "marhey",
   "weights": [
@@ -463,6 +1073,14 @@
   "arabic": false
  },
  {
+  "family": "Michroma",
+  "slug": "michroma",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
   "family": "Mirza",
   "slug": "mirza",
   "weights": [
@@ -485,6 +1103,30 @@
   "weights": [
    400,
    700
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Mr Dafoe",
+  "slug": "mr-dafoe",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Nosifer",
+  "slug": "nosifer",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Nothing You Could Do",
+  "slug": "nothing-you-could-do",
+  "weights": [
+   400
   ],
   "arabic": false
  },
@@ -525,6 +1167,23 @@
   "arabic": false
  },
  {
+  "family": "Oi",
+  "slug": "oi",
+  "weights": [
+   400
+  ],
+  "arabic": true
+ },
+ {
+  "family": "Old Standard TT",
+  "slug": "old-standard-tt",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": false
+ },
+ {
   "family": "Open Sans",
   "slug": "open-sans",
   "weights": [
@@ -552,6 +1211,24 @@
   "arabic": false
  },
  {
+  "family": "Outfit",
+  "slug": "outfit",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Oxanium",
+  "slug": "oxanium",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": false
+ },
+ {
   "family": "Pacifico",
   "slug": "pacifico",
   "weights": [
@@ -560,8 +1237,83 @@
   "arabic": false
  },
  {
+  "family": "Parisienne",
+  "slug": "parisienne",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Passion One",
+  "slug": "passion-one",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Pathway Gothic One",
+  "slug": "pathway-gothic-one",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Patrick Hand",
+  "slug": "patrick-hand",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Paytone One",
+  "slug": "paytone-one",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
   "family": "Permanent Marker",
   "slug": "permanent-marker",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Philosopher",
+  "slug": "philosopher",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Pinyon Script",
+  "slug": "pinyon-script",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Pixelify Sans",
+  "slug": "pixelify-sans",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Playball",
+  "slug": "playball",
   "weights": [
    400
   ],
@@ -577,11 +1329,45 @@
   "arabic": false
  },
  {
+  "family": "Playpen Sans Arabic",
+  "slug": "playpen-sans-arabic",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": true
+ },
+ {
+  "family": "Plus Jakarta Sans",
+  "slug": "plus-jakarta-sans",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Poiret One",
+  "slug": "poiret-one",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
   "family": "Poppins",
   "slug": "poppins",
   "weights": [
    400,
    700
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Prata",
+  "slug": "prata",
+  "weights": [
+   400
   ],
   "arabic": false
  },
@@ -637,6 +1423,22 @@
   "arabic": false
  },
  {
+  "family": "Rammetto One",
+  "slug": "rammetto-one",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Rampart One",
+  "slug": "rampart-one",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
   "family": "Readex Pro",
   "slug": "readex-pro",
   "weights": [
@@ -646,6 +1448,15 @@
   "arabic": true
  },
  {
+  "family": "Red Hat Display",
+  "slug": "red-hat-display",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": false
+ },
+ {
   "family": "Reem Kufi",
   "slug": "reem-kufi",
   "weights": [
@@ -653,6 +1464,31 @@
    700
   ],
   "arabic": true
+ },
+ {
+  "family": "Reem Kufi Fun",
+  "slug": "reem-kufi-fun",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": true
+ },
+ {
+  "family": "Reenie Beanie",
+  "slug": "reenie-beanie",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Reggae One",
+  "slug": "reggae-one",
+  "weights": [
+   400
+  ],
+  "arabic": false
  },
  {
   "family": "Righteous",
@@ -672,10 +1508,28 @@
   "arabic": false
  },
  {
+  "family": "Roboto Slab",
+  "slug": "roboto-slab",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": false
+ },
+ {
   "family": "Rock Salt",
   "slug": "rock-salt",
   "weights": [
    400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Rokkitt",
+  "slug": "rokkitt",
+  "weights": [
+   400,
+   700
   ],
   "arabic": false
  },
@@ -689,8 +1543,113 @@
   "arabic": true
  },
  {
+  "family": "Rubik Beastly",
+  "slug": "rubik-beastly",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Rubik Bubbles",
+  "slug": "rubik-bubbles",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Rubik Glitch",
+  "slug": "rubik-glitch",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Rubik Maze",
+  "slug": "rubik-maze",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Rubik Mono One",
+  "slug": "rubik-mono-one",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Rubik Moonrocks",
+  "slug": "rubik-moonrocks",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Rubik Puddles",
+  "slug": "rubik-puddles",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Rubik Spray Paint",
+  "slug": "rubik-spray-paint",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Rubik Vinyl",
+  "slug": "rubik-vinyl",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Rubik Wet Paint",
+  "slug": "rubik-wet-paint",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
   "family": "Russo One",
   "slug": "russo-one",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Ruwudu",
+  "slug": "ruwudu",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": true
+ },
+ {
+  "family": "Sacramento",
+  "slug": "sacramento",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Saira Stencil One",
+  "slug": "saira-stencil-one",
   "weights": [
    400
   ],
@@ -714,8 +1673,24 @@
   "arabic": true
  },
  {
+  "family": "Schoolbell",
+  "slug": "schoolbell",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
   "family": "Shadows Into Light",
   "slug": "shadows-into-light",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Share Tech Mono",
+  "slug": "share-tech-mono",
   "weights": [
    400
   ],
@@ -747,6 +1722,48 @@
   "arabic": false
  },
  {
+  "family": "Six Caps",
+  "slug": "six-caps",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Sixtyfour",
+  "slug": "sixtyfour",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Sniglet",
+  "slug": "sniglet",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Sora",
+  "slug": "sora",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Space Grotesk",
+  "slug": "space-grotesk",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": false
+ },
+ {
   "family": "Special Elite",
   "slug": "special-elite",
   "weights": [
@@ -759,6 +1776,24 @@
   "slug": "staatliches",
   "weights": [
    400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Stardos Stencil",
+  "slug": "stardos-stencil",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Syncopate",
+  "slug": "syncopate",
+  "weights": [
+   400,
+   700
   ],
   "arabic": false
  },
@@ -781,8 +1816,83 @@
   "arabic": false
  },
  {
+  "family": "Tenor Sans",
+  "slug": "tenor-sans",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Tilt Neon",
+  "slug": "tilt-neon",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Tilt Warp",
+  "slug": "tilt-warp",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Tiny5",
+  "slug": "tiny5",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": false
+ },
+ {
   "family": "Titan One",
   "slug": "titan-one",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Train One",
+  "slug": "train-one",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Turret Road",
+  "slug": "turret-road",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Ultra",
+  "slug": "ultra",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Urbanist",
+  "slug": "urbanist",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Varela Round",
+  "slug": "varela-round",
   "weights": [
    400
   ],
@@ -806,6 +1916,39 @@
   "arabic": false
  },
  {
+  "family": "Wallpoet",
+  "slug": "wallpoet",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Work Sans",
+  "slug": "work-sans",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Workbench",
+  "slug": "workbench",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Yellowtail",
+  "slug": "yellowtail",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
   "family": "Yeseva One",
   "slug": "yeseva-one",
   "weights": [
@@ -821,5 +1964,22 @@
    700
   ],
   "arabic": true
+ },
+ {
+  "family": "Zen Dots",
+  "slug": "zen-dots",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Zilla Slab",
+  "slug": "zilla-slab",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": false
  }
 ]

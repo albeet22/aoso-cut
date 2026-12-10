@@ -134,7 +134,7 @@ for (const d of DIRS8) {
 for (const d of DIRS4) {
 	add({
 		id: `hard-wipe-${d.id}`,
-		name: `Wipe ${d.name}`,
+		name: `Hard wipe ${d.name}`,
 		group: "wipe",
 		keywords: ["wipe", "hard", d.name, d.ar],
 		outgoing: () => NONE,
@@ -272,7 +272,7 @@ const SHAPES: Array<{ id: string; name: string; ar: string; draw: (ctx: MaskCtx,
 	{ id: "burst", name: "Burst", ar: "انفجار", draw: (c, w, h, e) => polygon(c, w / 2, h / 2, Math.hypot(w, h) * 1.3 * e, 16, e * 0.6, 0.6) },
 	{
 		id: "plus",
-		name: "Plus",
+		name: "Wide plus",
 		ar: "زائد",
 		draw: (c, w, h, e) => {
 			const s = Math.max(w, h) * e;

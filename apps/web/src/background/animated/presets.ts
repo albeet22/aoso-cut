@@ -2,6 +2,7 @@
 // Copyright (C) 2026 AWS ALRAMMAHI
 /** Moving backgrounds, drawn fresh for each frame (original designs). */
 import { MORE_ANIMATED_BACKGROUNDS } from "./more-presets";
+import { EXTRA_ANIMATED_BACKGROUNDS } from "./extra-presets";
 
 export type Ctx2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
@@ -156,6 +157,7 @@ export const ANIMATED_BACKGROUNDS: AnimatedBackground[] = [
 		},
 	},
 	...MORE_ANIMATED_BACKGROUNDS,
+	...EXTRA_ANIMATED_BACKGROUNDS,
 ];
 
 export function getAnimatedBackground(id: string): AnimatedBackground | null {

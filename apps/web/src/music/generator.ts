@@ -16,7 +16,10 @@ type Engine = "lofi" | "upbeat" | "epic" | "calm" | "arabic";
 export type MusicMood =
 	| Engine
 	| "hiphop" | "jazzy" | "nostalgic" | "sad" | "romantic" | "dreamy" | "dance" | "corporate"
-	| "kids" | "summer" | "action" | "suspense" | "heroic" | "kurd" | "oriental";
+	| "kids" | "summer" | "action" | "suspense" | "heroic" | "kurd" | "oriental"
+	| "trap" | "latin" | "funk" | "house" | "chillhop" | "study" | "meditation" | "lullaby" | "hopeful" | "elegant"
+	| "documentary" | "adventure" | "horror" | "sport" | "bayati" | "rast" | "nahawand" | "saba" | "ramadan" | "tech"
+	| "retrowave" | "acoustic";
 
 interface MoodInfo {
 	id: MusicMood;
@@ -35,6 +38,7 @@ const MINOR_PROGRESSIONS = [
 const MINOR_SCALE = [57, 59, 60, 62, 64, 65, 67, 69, 72];
 const SUS_PROGRESSIONS = [[[48, 53, 55, 60], [50, 55, 57, 62], [53, 58, 60, 65], [55, 60, 62, 67]]];
 const PENTATONIC = [60, 62, 64, 67, 69, 72, 74, 76, 79];
+const SEVENTH_PROGRESSIONS = [[[48, 52, 55, 59], [57, 60, 64, 67], [50, 53, 57, 60], [55, 59, 62, 65]]];
 
 export const MUSIC_MOODS: MoodInfo[] = [
 	{ id: "lofi", name: "Lo-fi chill", hint: "Relaxed beats for vlogs and study videos", bpm: 80, engine: "lofi" },
@@ -57,6 +61,28 @@ export const MUSIC_MOODS: MoodInfo[] = [
 	{ id: "heroic", name: "Heroic", hint: "Major-key triumph", bpm: 96, engine: "epic", progressions: [[[48, 52, 55], [53, 57, 60], [55, 59, 62], [48, 52, 55]]], scale: [60, 62, 64, 65, 67, 69, 71, 72] },
 	{ id: "kurd", name: "Maqam Kurd", hint: "Melancholic Arabic melody", bpm: 92, engine: "arabic", progressions: [[[50, 53, 57], [48, 51, 55], [46, 50, 53], [50, 53, 57]]], scale: [62, 63, 65, 67, 69, 70, 72, 74, 75] },
 	{ id: "oriental", name: "Oriental dance", hint: "Fast darbuka for celebrations", bpm: 118, engine: "arabic" },
+	{ id: "trap", name: "Trap", hint: "Dark minor beat with a fast pulse", bpm: 140, engine: "lofi", progressions: MINOR_PROGRESSIONS, scale: MINOR_SCALE },
+	{ id: "latin", name: "Latin pop", hint: "Warm minor groove for dancing", bpm: 96, engine: "upbeat", progressions: MINOR_PROGRESSIONS, scale: MINOR_SCALE },
+	{ id: "funk", name: "Funk", hint: "Bouncy seventh chords", bpm: 108, engine: "upbeat", progressions: SEVENTH_PROGRESSIONS },
+	{ id: "house", name: "Deep house", hint: "Steady club beat in minor", bpm: 124, engine: "upbeat", progressions: MINOR_PROGRESSIONS },
+	{ id: "chillhop", name: "Chillhop", hint: "Floating chords over a soft beat", bpm: 86, engine: "lofi", progressions: SUS_PROGRESSIONS },
+	{ id: "study", name: "Study beats", hint: "Simple and calm, keeps you focused", bpm: 74, engine: "lofi", scale: PENTATONIC },
+	{ id: "meditation", name: "Meditation", hint: "Very slow floating pads", bpm: 54, engine: "calm", progressions: SUS_PROGRESSIONS, scale: PENTATONIC },
+	{ id: "lullaby", name: "Lullaby", hint: "Gentle and sleepy for babies and night scenes", bpm: 62, engine: "calm", scale: PENTATONIC },
+	{ id: "hopeful", name: "Hopeful piano", hint: "Rising major chords for inspiring stories", bpm: 78, engine: "calm", progressions: [[[48, 52, 55], [55, 59, 62], [57, 60, 64], [53, 57, 60]]] },
+	{ id: "elegant", name: "Elegant", hint: "Graceful and classy", bpm: 72, engine: "calm", progressions: SEVENTH_PROGRESSIONS },
+	{ id: "documentary", name: "Documentary", hint: "Serious and thoughtful", bpm: 80, engine: "epic", progressions: MINOR_PROGRESSIONS, scale: MINOR_SCALE },
+	{ id: "adventure", name: "Adventure", hint: "Bold major themes for journeys", bpm: 108, engine: "epic", progressions: [[[50, 54, 57], [55, 59, 62], [52, 55, 59], [57, 61, 64]]], scale: [62, 64, 66, 67, 69, 71, 73, 74] },
+	{ id: "horror", name: "Horror", hint: "Unsettling and dark", bpm: 60, engine: "epic", progressions: [[[48, 51, 54], [49, 52, 55], [48, 51, 54], [47, 50, 53]]], scale: [60, 61, 63, 64, 66, 67, 69, 70] },
+	{ id: "sport", name: "Sports energy", hint: "Driving drums for highlights", bpm: 128, engine: "epic" },
+	{ id: "bayati", name: "Maqam Bayati", hint: "Warm, familiar Arabic mode", bpm: 96, engine: "arabic", progressions: [[[50, 53, 57], [48, 52, 55], [46, 50, 53], [50, 53, 57]]], scale: [62, 63, 65, 67, 69, 70, 72, 74] },
+	{ id: "rast", name: "Maqam Rast", hint: "Proud and bright Arabic mode", bpm: 100, engine: "arabic", progressions: [[[48, 52, 55], [53, 57, 60], [55, 58, 62], [48, 52, 55]]], scale: [60, 62, 64, 65, 67, 69, 70, 72] },
+	{ id: "nahawand", name: "Maqam Nahawand", hint: "Romantic, minor Arabic mode", bpm: 88, engine: "arabic", progressions: MINOR_PROGRESSIONS, scale: [60, 62, 63, 65, 67, 68, 71, 72] },
+	{ id: "saba", name: "Maqam Saba", hint: "Deeply sad Arabic mode", bpm: 80, engine: "arabic", progressions: [[[50, 53, 57], [46, 50, 53], [48, 51, 55], [50, 53, 57]]], scale: [62, 63, 65, 66, 69, 70, 72, 74] },
+	{ id: "ramadan", name: "Ramadan nights", hint: "Slow, spiritual Arabic melody", bpm: 76, engine: "arabic" },
+	{ id: "tech", name: "Tech & startup", hint: "Clean, modern and optimistic", bpm: 112, engine: "upbeat", scale: PENTATONIC, progressions: SUS_PROGRESSIONS },
+	{ id: "retrowave", name: "Retrowave", hint: "80s synth mood in minor", bpm: 110, engine: "upbeat", progressions: MINOR_PROGRESSIONS, scale: MINOR_SCALE },
+	{ id: "acoustic", name: "Acoustic folk", hint: "Light and friendly strumming feel", bpm: 100, engine: "lofi", scale: PENTATONIC },
 ];
 
 // ------------------------------------------------------------------ helpers

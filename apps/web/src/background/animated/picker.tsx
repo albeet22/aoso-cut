@@ -2,7 +2,8 @@
 // Copyright (C) 2026 AWS ALRAMMAHI
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useNearViewport } from "@/hooks/use-near-viewport";
 import { useEditor } from "@/editor/use-editor";
 import { cn } from "@/utils/ui";
 import { ANIMATED_BACKGROUNDS, type AnimatedBackground } from "./presets";
@@ -32,10 +33,18 @@ export function AnimatedBackgroundPicker() {
 
 function Thumb({ preset, selected, onSelect }: { preset: AnimatedBackground; selected: boolean; onSelect: () => void }) {
 	const ref = useRef<HTMLCanvasElement>(null);
+	const near = useNearViewport(ref);
+	const [hovered, setHovered] = useState(false);
+	// A still frame for every thumbnail; it moves while hovered or chosen.
+	const moving = hovered || selected;
 	useEffect(() => {
 		const canvas = ref.current;
 		const ctx = canvas?.getContext("2d");
-		if (!canvas || !ctx) return;
+		if (!canvas || !ctx || !near) return;
+		if (!moving) {
+			preset.draw(ctx, canvas.width, canvas.height, 3);
+			return;
+		}
 		let frame = 0;
 		const start = performance.now();
 		const tick = () => {
@@ -44,7 +53,7 @@ function Thumb({ preset, selected, onSelect }: { preset: AnimatedBackground; sel
 		};
 		tick();
 		return () => cancelAnimationFrame(frame);
-	}, [preset]);
+	}, [preset, near, moving]);
 	return (
 		<button
 			type="button"
@@ -52,6 +61,8 @@ function Thumb({ preset, selected, onSelect }: { preset: AnimatedBackground; sel
 			aria-label={preset.name}
 			aria-pressed={selected}
 			onClick={onSelect}
+			onMouseEnter={() => setHovered(true)}
+			onMouseLeave={() => setHovered(false)}
 			className={cn(
 				"flex flex-col items-center gap-1 rounded-md border-2 p-0.5",
 				selected ? "border-primary" : "border-transparent",

@@ -3,6 +3,7 @@
 // Copyright (C) 2026 AWS ALRAMMAHI
 
 
+import { useNearViewport } from "@/hooks/use-near-viewport";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { PanelView } from "@/components/editor/panels/assets/views/base-panel";
@@ -274,10 +275,11 @@ function TransitionCard({
 }) {
 	const canvasRef = useRef<HTMLCanvasElement>(null);
 	const [isHovered, setIsHovered] = useState(false);
+	const near = useNearViewport(canvasRef);
 
 	useEffect(() => {
 		const canvas = canvasRef.current;
-		if (!canvas) return;
+		if (!canvas || !near) return;
 		if (!isHovered) {
 			drawTransitionPreview({ canvas, definition, p: 0.5 });
 			return;
@@ -293,7 +295,7 @@ function TransitionCard({
 		};
 		frame = requestAnimationFrame(loop);
 		return () => cancelAnimationFrame(frame);
-	}, [definition, isHovered]);
+	}, [definition, isHovered, near]);
 
 	return (
 		<button

@@ -12,6 +12,7 @@
  */
 import type { ClipMotion } from "@/motion/definitions";
 import { MORE_TITLES } from "./more-definitions";
+import { EXTRA_TITLES } from "./extra-definitions";
 
 export type TitleGroup = "lower" | "intro" | "outro";
 
@@ -227,4 +228,5 @@ export const TITLES: TitleDefinition[] = [
 		],
 	},
 	...MORE_TITLES,
+	...EXTRA_TITLES,
 ];

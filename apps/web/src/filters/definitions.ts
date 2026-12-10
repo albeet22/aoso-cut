@@ -7,6 +7,8 @@
  * while drawing each frame, so preview and export always match.
  */
 
+import { EXTRA_FILTERS } from "./extra";
+
 export interface ColorAdjust {
 	/** All in -100..100 except hue (-180..180 degrees). */
 	brightness: number;
@@ -39,7 +41,7 @@ export const DEFAULT_COLOR_FILTER: ClipColorFilter = {
 	adjust: DEFAULT_ADJUST,
 };
 
-interface FilterParts {
+export interface FilterParts {
 	brightness?: number; // multiplier offset, e.g. 0.1 = +10%
 	contrast?: number;
 	saturate?: number;
@@ -198,6 +200,7 @@ export const FILTER_PRESETS: FilterPreset[] = [
 	{ id: "punch", name: "Punch", parts: { contrast: 0.35, saturate: 0.35, brightness: -0.02 } },
 	{ id: "soft-glow", name: "Soft glow", parts: { brightness: 0.15, contrast: -0.12, saturate: 0.1 } },
 	...MORE_FILTERS,
+	...EXTRA_FILTERS,
 ];
 
 const presetById = new Map(FILTER_PRESETS.map((preset) => [preset.id, preset]));

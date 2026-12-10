@@ -2,6 +2,7 @@
 // Copyright (C) 2026 AWS ALRAMMAHI
 "use client";
 
+import { useNearViewport } from "@/hooks/use-near-viewport";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useEditor } from "@/editor/use-editor";
@@ -80,13 +81,14 @@ function drawTitle(canvas: HTMLCanvasElement, title: TitleDefinition) {
 
 function TitleCard({ title, onPick, busy }: { title: TitleDefinition; onPick: () => void; busy: boolean }) {
 	const canvas = useRef<HTMLCanvasElement>(null);
+	const near = useNearViewport(canvas);
 	useEffect(() => {
-		if (!canvas.current) return;
+		if (!canvas.current || !near) return;
 		drawTitle(canvas.current, title);
 		// Redraw once web fonts arrive.
 		const el = canvas.current;
 		void document.fonts?.ready.then(() => drawTitle(el, title));
-	}, [title]);
+	}, [title, near]);
 	return (
 		<button
 			type="button"

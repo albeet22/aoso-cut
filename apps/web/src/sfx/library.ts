@@ -17,6 +17,7 @@ import {
 	tone,
 } from "./synth";
 import { MORE_SFX } from "./more";
+import { EXTRA_SFX } from "./extra";
 
 export type SfxCategory = "transitions" | "ui" | "funny" | "impacts" | "game" | "everyday" | "drums" | "musical" | "scifi" | "nature";
 
@@ -557,6 +558,7 @@ export const SFX_LIBRARY: SfxDefinition[] = [
 ];
 
 SFX_LIBRARY.push(...(MORE_SFX as SfxDefinition[]));
+SFX_LIBRARY.push(...(EXTRA_SFX as SfxDefinition[]));
 
 const byId = new Map(SFX_LIBRARY.map((s) => [s.id, s]));
 
@@ -565,14 +567,33 @@ export function getSfx(id: string): SfxDefinition | null {
 }
 
 const rendered = new Map<string, Float32Array[]>();
+/** Sounds kept in memory; older ones are made again when needed. */
+const CACHE_LIMIT = 48;
+const lengths = new Map<string, number>();
 
 /** The sound's samples (stereo, SFX_RATE), made once and cached. */
 export function renderSfx(id: string): Float32Array[] | null {
 	const hit = rendered.get(id);
-	if (hit) return hit;
+	if (hit) {
+		// Most recently used goes to the end.
+		rendered.delete(id);
+		rendered.set(id, hit);
+		return hit;
+	}
 	const def = getSfx(id);
 	if (!def) return null;
 	const channels = def.render();
 	rendered.set(id, channels);
+	lengths.set(id, channels[0].length / SFX_RATE);
+	while (rendered.size > CACHE_LIMIT) {
+		const oldest = rendered.keys().next().value;
+		if (oldest === undefined) break;
+		rendered.delete(oldest);
+	}
 	return channels;
+}
+
+/** The length in seconds if the sound has been made already, without making it. */
+export function knownSfxSeconds(id: string): number | null {
+	return lengths.get(id) ?? null;
 }

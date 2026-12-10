@@ -249,6 +249,8 @@ function FilterCard({
 			type="button"
 			onClick={onClick}
 			title={name}
+			// Offscreen tiles are skipped by the browser until scrolled to.
+			style={{ contentVisibility: "auto", containIntrinsicSize: "auto 72px" }}
 			className={cn(
 				"flex flex-col gap-1 rounded-md p-1 text-left transition-colors hover:bg-accent",
 				active && "bg-primary/10 ring-1 ring-primary",
@@ -258,6 +260,8 @@ function FilterCard({
 			<img
 				src={image}
 				alt=""
+				loading="lazy"
+				decoding="async"
 				className="aspect-video w-full rounded-sm bg-black object-cover"
 				style={{ filter: css || undefined }}
 			/>

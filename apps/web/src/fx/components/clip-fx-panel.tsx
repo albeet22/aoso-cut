@@ -3,6 +3,7 @@
 // Copyright (C) 2026 AWS ALRAMMAHI
 
 
+import { useNearViewport } from "@/hooks/use-near-viewport";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -293,10 +294,11 @@ export function FxCard({ def, isActive, onPick }: { def: FxDefinition; isActive:
 	const canvasRef = useRef<HTMLCanvasElement>(null);
 	const owner = useRef({});
 	const [isHovered, setIsHovered] = useState(false);
+	const near = useNearViewport(canvasRef);
 
 	useEffect(() => {
 		const canvas = canvasRef.current;
-		if (!canvas) return;
+		if (!canvas || !near) return;
 		const draw = (time: number) => {
 			const ctx = canvas.getContext("2d");
 			if (!ctx) return;
@@ -324,7 +326,7 @@ export function FxCard({ def, isActive, onPick }: { def: FxDefinition; isActive:
 		};
 		raf = requestAnimationFrame(loop);
 		return () => cancelAnimationFrame(raf);
-	}, [def, isHovered]);
+	}, [def, isHovered, near]);
 
 	return (
 		<button

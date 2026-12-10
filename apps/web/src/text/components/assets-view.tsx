@@ -1,5 +1,6 @@
 "use client";
 
+import { useNearViewport } from "@/hooks/use-near-viewport";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -159,8 +160,11 @@ function PresetCard({ preset, onPick }: { preset: TextPreset; onPick: () => void
 	const canvasRef = useRef<HTMLCanvasElement>(null);
 	const [fontReady, setFontReady] = useState(false);
 	const family = String(preset.params.fontFamily ?? "Arial");
+	// Fonts load and previews draw only for cards near the visible area.
+	const near = useNearViewport(canvasRef);
 
 	useEffect(() => {
+		if (!near) return;
 		let cancelled = false;
 		if (SYSTEM_FONTS.has(family)) {
 			setFontReady(true);
@@ -174,15 +178,15 @@ function PresetCard({ preset, onPick }: { preset: TextPreset; onPick: () => void
 		return () => {
 			cancelled = true;
 		};
-	}, [family]);
+	}, [family, near]);
 
 	const style = useMemo(() => presetStyleParams(preset), [preset]);
 
 	useEffect(() => {
 		const canvas = canvasRef.current;
-		if (!canvas) return;
+		if (!canvas || !near) return;
 		drawPresetPreview({ canvas, preset, style });
-	}, [preset, style, fontReady]);
+	}, [preset, style, fontReady, near]);
 
 	return (
 		<button
