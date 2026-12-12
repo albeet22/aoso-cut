@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { loadFullFont } from "@/fonts/google-fonts";
 import { SYSTEM_FONTS } from "@/fonts/system-fonts";
 import { BUNDLED_FONT_FAMILIES, BUNDLED_FONTS } from "@/fonts/bundled-fonts";
+import { SCRIPT_FONTS } from "@/fonts/script-fonts";
 import type { FontAtlas, FontAtlasEntry } from "@/fonts/types";
 import { useFontAtlas } from "@/fonts/use-font-atlas";
 import { cn } from "@/utils/ui";
@@ -23,6 +24,7 @@ const FONT_TABS = [
 	{ key: "all", label: "All fonts" },
 	{ key: "offline", label: "Built-in" },
 	{ key: "arabic", label: "Arabic" },
+	{ key: "script", label: "Script" },
 ] as const;
 
 type FontTab = (typeof FONT_TABS)[number]["key"];
@@ -59,7 +61,9 @@ export function FontPicker({
 				? builtIn.map((f) => f.family)
 				: activeTab === "arabic"
 					? builtIn.filter((f) => f.arabic).map((f) => f.family)
-					: [...builtIn.map((f) => f.family), ...fontNames.filter((n) => !BUNDLED_FONT_FAMILIES.has(n))];
+					: activeTab === "script"
+						? SCRIPT_FONTS.filter((name) => known.has(name))
+						: [...builtIn.map((f) => f.family), ...fontNames.filter((n) => !BUNDLED_FONT_FAMILIES.has(n))];
 		if (!search) return base;
 		const query = search.toLowerCase();
 		return base.filter((name) => name.toLowerCase().includes(query));
@@ -143,7 +147,7 @@ export function FontPicker({
 							key={tab.key}
 							type="button"
 							className={cn(
-								"px-3 py-1.5 text-xs border-b-2 -mb-px",
+								"px-2.5 py-1.5 text-xs border-b-2 -mb-px",
 								activeTab === tab.key
 									? "border-foreground text-foreground"
 									: "border-transparent text-muted-foreground hover:text-foreground",

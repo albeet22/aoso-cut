@@ -194,6 +194,88 @@ const ENTERS: Enter[] = [
 		},
 	},
 	{
+		id: "dream",
+		name: "Dreamy",
+		keywords: ["dream", "soft", "blur", "lyrics", "rise"],
+		at: (p) => {
+			const e = easeOutCubic(p);
+			const b = (1 - e) * 24;
+			return { blurX: b, blurY: b, opacity: e, dy: (1 - e) * 0.03, scale: lerp(1.05, 1, e) };
+		},
+	},
+	{
+		id: "focus",
+		name: "Focus",
+		keywords: ["focus", "blur", "sharpen", "lens"],
+		at: (p) => {
+			const e = easeOutCubic(p);
+			const b = (1 - e) * 18;
+			return { blurX: b, blurY: b, opacity: clamp01(p * 1.5), scale: lerp(0.92, 1, e) };
+		},
+	},
+	{
+		id: "drift",
+		name: "Drift in",
+		keywords: ["drift", "float", "soft", "side"],
+		at: (p) => {
+			const e = easeOutCubic(p);
+			const b = (1 - e) * 12;
+			return { dx: (1 - e) * 0.08, blurX: b, blurY: b, opacity: e };
+		},
+	},
+	{
+		id: "glide-up",
+		name: "Glide up",
+		keywords: ["glide", "up", "smooth", "rise"],
+		at: (p) => {
+			const e = easeOutCubic(p);
+			return { dy: (1 - e) * 0.12, opacity: e };
+		},
+	},
+	{
+		id: "unfold",
+		name: "Unfold",
+		keywords: ["unfold", "open", "vertical"],
+		at: (p) => ({ scaleY: Math.max(0.001, easeOutBack(p, 1.2)), opacity: clamp01(p * 3) }),
+	},
+	{
+		id: "tilt",
+		name: "Tilt in",
+		keywords: ["tilt", "rotate", "angle"],
+		at: (p) => {
+			const e = easeOutCubic(p);
+			return { rotate: (1 - e) * -10, scale: lerp(0.9, 1, e), opacity: e };
+		},
+	},
+	{
+		id: "squeeze",
+		name: "Squeeze",
+		keywords: ["squeeze", "squash", "stretch", "jelly"],
+		at: (p) => {
+			const e = easeOutElastic(p);
+			return { scaleX: lerp(1.6, 1, e), scaleY: lerp(0.6, 1, e), opacity: clamp01(p * 4) };
+		},
+	},
+	{
+		id: "whip",
+		name: "Whip",
+		keywords: ["whip", "fast", "motion blur", "swipe"],
+		at: (p) => {
+			const e = easeOutCubic(p);
+			return { dx: (1 - e) * 0.5, blurX: (1 - e) * 40, opacity: clamp01(p * 3) };
+		},
+	},
+	{
+		id: "zoom-blur",
+		name: "Zoom blur",
+		keywords: ["zoom", "blur", "punch", "impact"],
+		at: (p) => {
+			const e = easeOutCubic(p);
+			const b = (1 - e) * 20;
+			return { scale: lerp(1.6, 1, e), blurX: b, blurY: b, opacity: clamp01(p * 2) };
+		},
+	},
+	{
 		id: "blur",
 		name: "Blur",
 		keywords: ["blur", "focus", "soft"],
@@ -372,6 +454,52 @@ const LOOP_PRESETS: MotionPreset[] = [
 			const c = (t * s * 1.3) % 1;
 			const h = Math.abs(Math.sin(c * Math.PI));
 			return { dy: -0.04 * h, scaleY: 1 - 0.05 * (1 - h), scaleX: 1 + 0.03 * (1 - h) };
+		},
+	},
+	{
+		id: "loop-drift",
+		name: "Dreamy drift",
+		kind: "loop",
+		keywords: ["drift", "dream", "float", "lyrics", "soft"],
+		frame: (_p, t, s) => ({
+			dx: 0.012 * Math.sin(t * s * 0.6),
+			dy: 0.008 * Math.cos(t * s * 0.45),
+			rotate: 1.2 * Math.sin(t * s * 0.35),
+		}),
+	},
+	{
+		id: "loop-breathe",
+		name: "Breathe",
+		kind: "loop",
+		keywords: ["breathe", "calm", "soft", "pulse"],
+		frame: (_p, t, s) => ({ scale: 1 + 0.03 * Math.sin(t * s * 1.6), opacity: 0.92 + 0.08 * Math.sin(t * s * 1.6) }),
+	},
+	{
+		id: "loop-sway",
+		name: "Sway",
+		kind: "loop",
+		keywords: ["sway", "gentle", "rock", "wind"],
+		frame: (_p, t, s) => ({ rotate: 3 * Math.sin(t * s * 1.1), dx: 0.006 * Math.sin(t * s * 1.1) }),
+	},
+	{
+		id: "loop-glitch",
+		name: "Glitch",
+		kind: "loop",
+		keywords: ["glitch", "digital", "error", "jump"],
+		frame: (_p, t, s) => {
+			const tick = Math.floor(t * s * 12);
+			const on = noise(tick * 1.7) > 0.7;
+			return on ? { dx: 0.02 * noise(tick), blurX: 10, opacity: 0.85 } : {};
+		},
+	},
+	{
+		id: "loop-soft-focus",
+		name: "Soft focus",
+		kind: "loop",
+		keywords: ["blur", "focus", "dream", "soft"],
+		frame: (_p, t, s) => {
+			const b = 3 * (0.5 + 0.5 * Math.sin(t * s * 1.2));
+			return { blurX: b, blurY: b };
 		},
 	},
 	{

@@ -6,10 +6,11 @@
  * font size (see readTextOutlineAndShadow).
  */
 import { EXTRA_TEXT_PRESETS } from "./extra-presets";
+import { LYRICS_TEXT_PRESETS } from "./lyrics-presets";
 import type { ClipMotion } from "@/motion/definitions";
 import type { LetterAnim } from "@/text/letters";
 
-export type TextPresetGroup = "titles" | "styled" | "captions" | "arabic" | "fun" | "animated" | "neon" | "labels" | "outline" | "elegant";
+export type TextPresetGroup = "lyrics" | "titles" | "styled" | "captions" | "arabic" | "fun" | "animated" | "neon" | "labels" | "outline" | "elegant";
 
 export interface TextPreset {
 	id: string;
@@ -24,6 +25,7 @@ export interface TextPreset {
 }
 
 export const TEXT_PRESET_GROUPS: Array<{ key: TextPresetGroup; title: string }> = [
+	{ key: "lyrics", title: "Lyrics" },
 	{ key: "titles", title: "Titles" },
 	{ key: "styled", title: "Gradient & 3D" },
 	{ key: "captions", title: "Captions" },
@@ -634,6 +636,7 @@ export const TEXT_PRESETS: TextPreset[] = [
 	},
 	...MORE_TEXT_PRESETS,
 	...EXTRA_TEXT_PRESETS,
+	...LYRICS_TEXT_PRESETS,
 ];
 
 /** Params that make up a style; content and position are left alone. */

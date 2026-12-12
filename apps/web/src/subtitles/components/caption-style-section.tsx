@@ -6,9 +6,10 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { FontPicker } from "@/components/ui/font-picker";
 import { Slider } from "@/components/ui/slider";
+import { Switch } from "@/components/ui/switch";
 import { useEditor } from "@/editor/use-editor";
 import { presetsOfKind } from "@/motion/definitions";
-import { LETTER_STYLES } from "@/text/letters";
+import { isLoopStyle, LETTER_STYLES } from "@/text/letters";
 import { TEXT_PRESET_GROUPS, TEXT_PRESETS, type TextPresetGroup } from "@/text/presets";
 import { DEFAULT_KARAOKE_COLOR, TEXT_REVEAL_PRESETS } from "@/text/reveal";
 import { PresetCard } from "@/text/components/assets-view";
@@ -22,7 +23,7 @@ export function CaptionStyleSection() {
 	const editor = useEditor();
 	const { style, set, reset } = useCaptionStyle();
 	const [tab, setTab] = useState<Tab>("font");
-	const [group, setGroup] = useState<TextPresetGroup>("captions");
+	const [group, setGroup] = useState<TextPresetGroup>("lyrics");
 	const count = useEditor((e) => getCaptionTargets(e).length);
 	const first = useEditor((e) => getCaptionTargets(e)[0]?.element);
 
@@ -134,7 +135,15 @@ export function CaptionStyleSection() {
 					<span className="text-muted-foreground text-xs">Keeps each caption's words, size and place.</span>
 					<div className="grid max-h-72 gap-2 overflow-y-auto" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(110px, 1fr))" }}>
 						{TEXT_PRESETS.filter((preset) => preset.group === group).map((preset) => (
-							<PresetCard key={preset.id} preset={preset} onPick={() => void change({ presetId: preset.id, color: undefined, fontFamily: undefined })} />
+							<PresetCard key={preset.id} preset={preset} onPick={() =>
+								void change({
+									presetId: preset.id,
+									color: undefined,
+									fontFamily: undefined,
+									// A style with its own animation (the Lyrics styles) brings it along.
+									...(preset.letterAnim ? { letters: preset.letterAnim, reveal: null } : {}),
+								})
+							} />
 						))}
 					</div>
 				</div>
@@ -185,16 +194,58 @@ export function CaptionStyleSection() {
 						</label>
 					)}
 					<ChipRow
-						label="Letters"
+						label="Letters & words"
 						value={style.letters?.style ?? null}
 						options={LETTER_STYLES.map((s) => ({ id: s.id, label: s.name }))}
 						onPick={(id) =>
 							void change({
-								letters: id ? { style: id as (typeof LETTER_STYLES)[number]["id"], speed: 1.5, out: false } : null,
+								letters: id
+									? {
+											style: id as (typeof LETTER_STYLES)[number]["id"],
+											speed: style.letters?.speed ?? 1,
+											out: style.letters?.out ?? true,
+											by: style.letters?.by ?? "word",
+										}
+									: null,
 								...(id ? { reveal: null } : {}),
 							})
 						}
 					/>
+					{style.letters && (
+						<div className="flex flex-col gap-2 rounded-lg border p-2" data-caption-letter-options>
+							<label className="flex items-center justify-between gap-2 text-xs">
+								Word by word
+								<Switch
+									checked={style.letters.by === "word"}
+									onCheckedChange={(on) => style.letters && void change({ letters: { ...style.letters, by: on ? "word" : "letter" } }, true)}
+								/>
+							</label>
+							{!isLoopStyle(style.letters.style) && (
+								<label className="flex items-center justify-between gap-2 text-xs">
+									Words leave the same way
+									<Switch
+										checked={Boolean(style.letters.out)}
+										onCheckedChange={(out) => style.letters && void change({ letters: { ...style.letters, out } }, true)}
+									/>
+								</label>
+							)}
+							<span className="text-muted-foreground flex justify-between text-xs">
+								<span>Speed</span>
+								<span dir="ltr">{`${style.letters.speed.toFixed(1)}×`}</span>
+							</span>
+							<div dir="ltr">
+								<Slider
+									value={[Math.round(style.letters.speed * 10)]}
+									min={5}
+									max={20}
+									step={1}
+									aria-label="Animation speed"
+									onValueChange={([v]) => style.letters && set({ letters: { ...style.letters, speed: v / 10 } })}
+									onValueCommit={([v]) => style.letters && void change({ letters: { ...style.letters, speed: v / 10 } }, true)}
+								/>
+							</div>
+						</div>
+					)}
 				</div>
 			)}
 		</div>

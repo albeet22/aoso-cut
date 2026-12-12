@@ -238,7 +238,7 @@ export function drawMeasuredTextLayout({
 	// Letters are numbered across all lines so they follow on from one another.
 	const letterCounter = { value: 0 };
 	const letterTotal = letters
-		? layout.lines.reduce((n, line) => n + letterUnits(line).filter((u) => !u.space).length, 0)
+		? layout.lines.reduce((n, line) => n + letterUnits(line, letters.anim.by === "word").filter((u) => !u.space).length, 0)
 		: 0;
 	let lineStartChar = 0;
 	for (let index = 0; index < layout.lines.length; index++) {
@@ -472,7 +472,7 @@ function drawLetterLine({
 	const left = layout.textAlign === "left" ? 0 : layout.textAlign === "right" ? -width : -width / 2;
 	const rtl = startsRightToLeft(line);
 	const em = layout.scaledFontSize;
-	for (const unit of letterUnits(line)) {
+	for (const unit of letterUnits(line, frame.anim.by === "word")) {
 		if (unit.space) continue;
 		const before = ctx.measureText(line.slice(0, unit.start)).width;
 		const own = ctx.measureText(unit.text).width;
@@ -482,9 +482,23 @@ function drawLetterLine({
 		ctx.save();
 		ctx.translate(x0 + own / 2 + pose.dx * em, lineY + pose.dy * em);
 		if (pose.rotate) ctx.rotate(pose.rotate);
-		if (pose.scale !== 1) ctx.scale(pose.scale, pose.scale);
+		const sx = pose.sx ?? 1;
+		if (pose.scale !== 1 || sx !== 1) ctx.scale(pose.scale * sx, pose.scale);
 		ctx.globalAlpha *= pose.alpha;
 		ctx.textAlign = "center";
+		const blurPx = (pose.blur ?? 0) * em;
+		if (blurPx > 0.3 && "filter" in ctx) ctx.filter = `blur(${blurPx.toFixed(1)}px)`;
+		if (pose.glow && pose.glow > 0.02) {
+			// A soft light around the letter, in the glow colour or the text colour.
+			ctx.save();
+			ctx.shadowColor = glow?.color ?? (typeof fill === "string" ? fill : "#ffffff");
+			ctx.shadowBlur = em * 0.7 * pose.glow;
+			ctx.globalAlpha *= Math.min(1, pose.glow);
+			ctx.fillStyle = typeof fill === "string" ? fill : "#ffffff";
+			ctx.fillText(unit.text, 0, 0);
+			ctx.fillText(unit.text, 0, 0);
+			ctx.restore();
+		}
 		if (extrude) drawExtrusion({ ctx, text: unit.text, y: 0, extrude, outline });
 		if (glow) {
 			ctx.save();

@@ -6,7 +6,29 @@
  * another.
  */
 
-export type LetterStyle = "pop" | "drop" | "rise" | "spin" | "slide" | "wave" | "bounce" | "swing" | "jitter";
+export type LetterStyle =
+	| "pop"
+	| "drop"
+	| "rise"
+	| "spin"
+	| "slide"
+	| "blur"
+	| "glow"
+	| "dream"
+	| "fade"
+	| "zoom"
+	| "fall"
+	| "stretch"
+	| "elastic"
+	| "flicker"
+	| "wave"
+	| "bounce"
+	| "swing"
+	| "jitter"
+	| "glowpulse"
+	| "float"
+	| "shimmer"
+	| "neon";
 
 export interface LetterAnim {
 	style: LetterStyle;
@@ -14,6 +36,8 @@ export interface LetterAnim {
 	speed: number;
 	/** Also play the animation backwards at the end of the clip (entrance styles). */
 	out?: boolean;
+	/** Animate whole words instead of single letters (Arabic is always by word). */
+	by?: "letter" | "word";
 }
 
 export const LETTER_STYLES: Array<{ id: LetterStyle; name: string; loop: boolean }> = [
@@ -22,10 +46,23 @@ export const LETTER_STYLES: Array<{ id: LetterStyle; name: string; loop: boolean
 	{ id: "rise", name: "Rise", loop: false },
 	{ id: "spin", name: "Spin", loop: false },
 	{ id: "slide", name: "Slide", loop: false },
+	{ id: "blur", name: "Blur in", loop: false },
+	{ id: "glow", name: "Light up", loop: false },
+	{ id: "dream", name: "Dreamy", loop: false },
+	{ id: "fade", name: "Fade", loop: false },
+	{ id: "zoom", name: "Zoom", loop: false },
+	{ id: "fall", name: "Fall", loop: false },
+	{ id: "stretch", name: "Stretch", loop: false },
+	{ id: "elastic", name: "Elastic", loop: false },
+	{ id: "flicker", name: "Neon on", loop: false },
 	{ id: "wave", name: "Wave", loop: true },
 	{ id: "bounce", name: "Bounce", loop: true },
 	{ id: "swing", name: "Swing", loop: true },
 	{ id: "jitter", name: "Jitter", loop: true },
+	{ id: "glowpulse", name: "Glow pulse", loop: true },
+	{ id: "float", name: "Float", loop: true },
+	{ id: "shimmer", name: "Shimmer", loop: true },
+	{ id: "neon", name: "Neon flicker", loop: true },
 ];
 
 export interface LetterFrame {
@@ -36,13 +73,19 @@ export interface LetterFrame {
 	duration: number;
 }
 
-/** Offsets in em, rotation in radians. */
+/** Offsets and blur in em, rotation in radians. */
 export interface LetterPose {
 	dx: number;
 	dy: number;
 	rotate: number;
 	scale: number;
 	alpha: number;
+	/** Extra horizontal scale (stretch). */
+	sx?: number;
+	/** Blur radius in em. */
+	blur?: number;
+	/** Extra glow 0..1 around the letter. */
+	glow?: number;
 }
 
 const REST: LetterPose = { dx: 0, dy: 0, rotate: 0, scale: 1, alpha: 1 };
@@ -57,10 +100,10 @@ export interface LetterUnit {
 	space: boolean;
 }
 
-/** Letters, or words for joined scripts. */
-export function letterUnits(line: string): LetterUnit[] {
+/** Letters, or words (always for joined scripts, so their letters stay joined). */
+export function letterUnits(line: string, byWord = false): LetterUnit[] {
 	const units: LetterUnit[] = [];
-	if (JOINED.test(line)) {
+	if (byWord || JOINED.test(line)) {
 		const pattern = /\s+|\S+/g;
 		for (let m = pattern.exec(line); m; m = pattern.exec(line)) {
 			units.push({ text: m[0], start: m.index, space: /^\s+$/.test(m[0]) });
@@ -97,6 +140,10 @@ function easeOutBounce(t: number): number {
 	if (t < 2.5 / d) return n * (t -= 2.25 / d) * t + 0.9375;
 	return n * (t -= 2.625 / d) * t + 0.984375;
 }
+function easeOutElastic(t: number): number {
+	if (t <= 0 || t >= 1) return t <= 0 ? 0 : 1;
+	return 2 ** (-10 * t) * Math.sin((t * 10 - 0.75) * ((2 * Math.PI) / 3)) + 1;
+}
 function hash(a: number, b: number): number {
 	const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
 	return x - Math.floor(x);
@@ -106,9 +153,18 @@ export function isLoopStyle(style: LetterStyle): boolean {
 	return LETTER_STYLES.find((s) => s.id === style)?.loop ?? false;
 }
 
-/** How long one letter's entrance lasts, and the gap between letters. */
-export function letterTiming(count: number, duration: number, speed: number): { length: number; stagger: number } {
+/**
+ * How long one letter's entrance lasts, and the gap between letters. Words
+ * get longer, softer entrances spread over more of the clip, like lyrics.
+ */
+export function letterTiming(count: number, duration: number, speed: number, byWord = false): { length: number; stagger: number } {
 	const s = Math.max(0.25, Math.min(3, speed || 1));
+	if (byWord) {
+		const length = Math.min(0.7 / s, Math.max(0.15, duration * 0.35));
+		const budget = Math.max(0, Math.min(duration * 0.7, 6 / s) - length);
+		const stagger = count > 1 ? Math.min(0.45 / s, budget / (count - 1)) : 0;
+		return { length, stagger };
+	}
 	const length = Math.min(0.5 / s, Math.max(0.1, duration * 0.4));
 	const budget = Math.max(0, Math.min(duration * 0.5, 2.5 / s) - length);
 	const stagger = count > 1 ? Math.min(0.08 / s, budget / (count - 1)) : 0;
@@ -135,8 +191,22 @@ export function letterPose(frame: LetterFrame, index: number, count: number): Le
 				dy: (hash(index + 13, tick) - 0.5) * 0.06,
 			};
 		}
+		case "glowpulse":
+			return { ...REST, glow: 0.5 + 0.5 * Math.sin(2 * Math.PI * time * 0.8 * speed - index * 0.5) };
+		case "float":
+			return {
+				...REST,
+				dy: Math.sin(2 * Math.PI * time * 0.45 * speed + index * 0.9) * 0.08,
+				rotate: Math.sin(2 * Math.PI * time * 0.3 * speed + index * 1.7) * 0.04,
+			};
+		case "shimmer":
+			return { ...REST, alpha: 0.6 + 0.4 * (0.5 + 0.5 * Math.sin(2 * Math.PI * time * 1.1 * speed - index * 0.6)) };
+		case "neon": {
+			const tick = Math.floor(time * 16 * speed);
+			return { ...REST, alpha: hash(index + 3, tick) > 0.94 ? 0.25 : 1, glow: 0.35 };
+		}
 	}
-	const { length, stagger } = letterTiming(count, duration, speed);
+	const { length, stagger } = letterTiming(count, duration, speed, anim.by === "word");
 	const enter = clamp01((time - index * stagger) / length);
 	const leave = anim.out ? clamp01((duration - time - (count - 1 - index) * stagger) / length) : 1;
 	const p = Math.min(enter, leave);
@@ -152,6 +222,39 @@ export function letterPose(frame: LetterFrame, index: number, count: number): Le
 			return { ...REST, rotate: -(1 - easeOutCubic(p)) * Math.PI, scale: easeOutCubic(p), alpha: clamp01(p * 2) };
 		case "slide":
 			return { ...REST, dx: -(1 - easeOutCubic(p)) * 1.2, alpha: easeOutCubic(p) };
+		case "blur": {
+			const e = easeOutCubic(p);
+			return { ...REST, alpha: e, blur: (1 - e) * 0.35, scale: 1 + (1 - e) * 0.08 };
+		}
+		case "glow": {
+			const e = easeOutCubic(p);
+			return { ...REST, alpha: clamp01(p * 2.5), scale: 0.92 + 0.08 * e, glow: Math.sin(Math.PI * p) };
+		}
+		case "dream": {
+			// Out of a soft blur, drifting into place and lighting up (lyric videos).
+			const e = easeOutCubic(p);
+			return { ...REST, alpha: e, blur: (1 - e) * 0.45, dx: -(1 - e) * 0.25, dy: (1 - e) * 0.12, glow: 0.25 + 0.75 * Math.sin(Math.PI * p) * (1 - e * 0.5) };
+		}
+		case "fade":
+			return { ...REST, alpha: easeOutCubic(p) };
+		case "zoom": {
+			const e = easeOutCubic(p);
+			return { ...REST, scale: 1 + (1 - e) * 1.5, alpha: e, blur: (1 - e) * 0.2 };
+		}
+		case "fall": {
+			const e = easeOutCubic(p);
+			return { ...REST, dy: -(1 - e) * 1.2, rotate: (1 - e) * 0.5, alpha: e };
+		}
+		case "stretch": {
+			const e = easeOutCubic(p);
+			return { ...REST, sx: 1 + (1 - e) * 2, alpha: e };
+		}
+		case "elastic":
+			return { ...REST, scale: Math.max(0, easeOutElastic(p)), alpha: clamp01(p * 4) };
+		case "flicker": {
+			const tick = Math.floor(time * 22);
+			return { ...REST, alpha: hash(index, tick) < p ? 1 : 0.08, glow: p > 0.6 ? 0.6 : 0 };
+		}
 	}
 	return REST;
 }

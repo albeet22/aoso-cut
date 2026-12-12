@@ -57,6 +57,14 @@
   "arabic": false
  },
  {
+  "family": "Allison",
+  "slug": "allison",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
   "family": "Allura",
   "slug": "allura",
   "weights": [
@@ -142,6 +150,23 @@
   "arabic": true
  },
  {
+  "family": "Aref Ruqaa Ink",
+  "slug": "aref-ruqaa-ink",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": true
+ },
+ {
+  "family": "Arizonia",
+  "slug": "arizonia",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
   "family": "Arvo",
   "slug": "arvo",
   "weights": [
@@ -169,6 +194,14 @@
  {
   "family": "Bagel Fat One",
   "slug": "bagel-fat-one",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Ballet",
+  "slug": "ballet",
   "weights": [
    400
   ],
@@ -244,6 +277,14 @@
   "arabic": false
  },
  {
+  "family": "Birthstone",
+  "slug": "birthstone",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
   "family": "Bitter",
   "slug": "bitter",
   "weights": [
@@ -277,11 +318,27 @@
   "arabic": true
  },
  {
+  "family": "Blaka Ink",
+  "slug": "blaka-ink",
+  "weights": [
+   400
+  ],
+  "arabic": true
+ },
+ {
   "family": "Bodoni Moda",
   "slug": "bodoni-moda",
   "weights": [
    400,
    700
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Bonheur Royale",
+  "slug": "bonheur-royale",
+  "weights": [
+   400
   ],
   "arabic": false
  },
@@ -445,6 +502,14 @@
   "arabic": false
  },
  {
+  "family": "Clicker Script",
+  "slug": "clicker-script",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
   "family": "Climate Crisis",
   "slug": "climate-crisis",
   "weights": [
@@ -470,6 +535,14 @@
   "arabic": false
  },
  {
+  "family": "Comforter Brush",
+  "slug": "comforter-brush",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
   "family": "Coming Soon",
   "slug": "coming-soon",
   "weights": [
@@ -490,6 +563,15 @@
   "slug": "cookie",
   "weights": [
    400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Corinthia",
+  "slug": "corinthia",
+  "weights": [
+   400,
+   700
   ],
   "arabic": false
  },
@@ -622,6 +704,38 @@
   "arabic": true
  },
  {
+  "family": "Engagement",
+  "slug": "engagement",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Ephesis",
+  "slug": "ephesis",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Estonia",
+  "slug": "estonia",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Euphoria Script",
+  "slug": "euphoria-script",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
   "family": "Exo 2",
   "slug": "exo-2",
   "weights": [
@@ -658,6 +772,14 @@
  {
   "family": "Fjalla One",
   "slug": "fjalla-one",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Fleur De Leah",
+  "slug": "fleur-de-leah",
   "weights": [
    400
   ],
@@ -739,12 +861,29 @@
   "arabic": false
  },
  {
+  "family": "Grey Qo",
+  "slug": "grey-qo",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
   "family": "Gulzar",
   "slug": "gulzar",
   "weights": [
    400
   ],
   "arabic": true
+ },
+ {
+  "family": "Gwendolyn",
+  "slug": "gwendolyn",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": false
  },
  {
   "family": "Handjet",
@@ -765,6 +904,14 @@
   "arabic": true
  },
  {
+  "family": "Herr Von Muellerhoff",
+  "slug": "herr-von-muellerhoff",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
   "family": "Holtwood One SC",
   "slug": "holtwood-one-sc",
   "weights": [
@@ -775,6 +922,14 @@
  {
   "family": "Homemade Apple",
   "slug": "homemade-apple",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Hurricane",
+  "slug": "hurricane",
   "weights": [
    400
   ],
@@ -798,8 +953,24 @@
   "arabic": false
  },
  {
+  "family": "Imperial Script",
+  "slug": "imperial-script",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
   "family": "Indie Flower",
   "slug": "indie-flower",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Inspiration",
+  "slug": "inspiration",
   "weights": [
    400
   ],
@@ -815,8 +986,24 @@
   "arabic": false
  },
  {
+  "family": "Island Moments",
+  "slug": "island-moments",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
   "family": "Italiana",
   "slug": "italiana",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Italianno",
+  "slug": "italianno",
   "weights": [
    400
   ],
@@ -891,6 +1078,14 @@
   "arabic": false
  },
  {
+  "family": "Kristi",
+  "slug": "kristi",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
   "family": "Kufam",
   "slug": "kufam",
   "weights": [
@@ -898,6 +1093,14 @@
    700
   ],
   "arabic": true
+ },
+ {
+  "family": "La Belle Aurore",
+  "slug": "la-belle-aurore",
+  "weights": [
+   400
+  ],
+  "arabic": false
  },
  {
   "family": "Lalezar",
@@ -922,6 +1125,14 @@
   "weights": [
    400,
    700
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Lavishly Yours",
+  "slug": "lavishly-yours",
+  "weights": [
+   400
   ],
   "arabic": false
  },
@@ -970,6 +1181,14 @@
   "arabic": false
  },
  {
+  "family": "Licorice",
+  "slug": "licorice",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
   "family": "Lilita One",
   "slug": "lilita-one",
   "weights": [
@@ -1000,6 +1219,22 @@
   "weights": [
    400,
    700
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Love Light",
+  "slug": "love-light",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Lovers Quarrel",
+  "slug": "lovers-quarrel",
+  "weights": [
+   400
   ],
   "arabic": false
  },
@@ -1046,6 +1281,14 @@
   "arabic": false
  },
  {
+  "family": "Marck Script",
+  "slug": "marck-script",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
   "family": "Marhey",
   "slug": "marhey",
   "weights": [
@@ -1062,6 +1305,22 @@
    700
   ],
   "arabic": true
+ },
+ {
+  "family": "Mea Culpa",
+  "slug": "mea-culpa",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Meddon",
+  "slug": "meddon",
+  "weights": [
+   400
+  ],
+  "arabic": false
  },
  {
   "family": "Merriweather",
@@ -1098,6 +1357,14 @@
   "arabic": false
  },
  {
+  "family": "Monsieur La Doulaise",
+  "slug": "monsieur-la-doulaise",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
   "family": "Montserrat",
   "slug": "montserrat",
   "weights": [
@@ -1107,8 +1374,56 @@
   "arabic": false
  },
  {
+  "family": "Moon Dance",
+  "slug": "moon-dance",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
   "family": "Mr Dafoe",
   "slug": "mr-dafoe",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Mr De Haviland",
+  "slug": "mr-de-haviland",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Mrs Saint Delafield",
+  "slug": "mrs-saint-delafield",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Ms Madi",
+  "slug": "ms-madi",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Niconne",
+  "slug": "niconne",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Norican",
+  "slug": "norican",
   "weights": [
    400
   ],
@@ -1149,6 +1464,15 @@
   "arabic": true
  },
  {
+  "family": "Noto Nastaliq Urdu",
+  "slug": "noto-nastaliq-urdu",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": true
+ },
+ {
   "family": "Noto Sans Arabic",
   "slug": "noto-sans-arabic",
   "weights": [
@@ -1180,6 +1504,14 @@
   "weights": [
    400,
    700
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Ole",
+  "slug": "ole",
+  "weights": [
+   400
   ],
   "arabic": false
  },
@@ -1280,6 +1612,14 @@
  {
   "family": "Permanent Marker",
   "slug": "permanent-marker",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Petit Formal Script",
+  "slug": "petit-formal-script",
   "weights": [
    400
   ],
@@ -1397,6 +1737,14 @@
   "arabic": false
  },
  {
+  "family": "Qwigley",
+  "slug": "qwigley",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
   "family": "Rajdhani",
   "slug": "rajdhani",
   "weights": [
@@ -1475,6 +1823,14 @@
   "arabic": true
  },
  {
+  "family": "Reem Kufi Ink",
+  "slug": "reem-kufi-ink",
+  "weights": [
+   400
+  ],
+  "arabic": true
+ },
+ {
   "family": "Reenie Beanie",
   "slug": "reenie-beanie",
   "weights": [
@@ -1530,6 +1886,14 @@
   "weights": [
    400,
    700
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Rouge Script",
+  "slug": "rouge-script",
+  "weights": [
+   400
   ],
   "arabic": false
  },
@@ -1681,6 +2045,22 @@
   "arabic": false
  },
  {
+  "family": "Seaweed Script",
+  "slug": "seaweed-script",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Send Flowers",
+  "slug": "send-flowers",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
   "family": "Shadows Into Light",
   "slug": "shadows-into-light",
   "weights": [
@@ -1772,6 +2152,14 @@
   "arabic": false
  },
  {
+  "family": "Splash",
+  "slug": "splash",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
   "family": "Staatliches",
   "slug": "staatliches",
   "weights": [
@@ -1805,6 +2193,23 @@
    700
   ],
   "arabic": true
+ },
+ {
+  "family": "Tangerine",
+  "slug": "tangerine",
+  "weights": [
+   400,
+   700
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Tapestry",
+  "slug": "tapestry",
+  "weights": [
+   400
+  ],
+  "arabic": false
  },
  {
   "family": "Teko",
@@ -1882,6 +2287,14 @@
   "arabic": false
  },
  {
+  "family": "Updock",
+  "slug": "updock",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
   "family": "Urbanist",
   "slug": "urbanist",
   "weights": [
@@ -1908,6 +2321,14 @@
   "arabic": true
  },
  {
+  "family": "Vibes",
+  "slug": "vibes",
+  "weights": [
+   400
+  ],
+  "arabic": true
+ },
+ {
   "family": "VT323",
   "slug": "vt323",
   "weights": [
@@ -1916,8 +2337,40 @@
   "arabic": false
  },
  {
+  "family": "Vujahday Script",
+  "slug": "vujahday-script",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
   "family": "Wallpoet",
   "slug": "wallpoet",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Water Brush",
+  "slug": "water-brush",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Whisper",
+  "slug": "whisper",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "WindSong",
+  "slug": "windsong",
   "weights": [
    400
   ],
@@ -1951,6 +2404,14 @@
  {
   "family": "Yeseva One",
   "slug": "yeseva-one",
+  "weights": [
+   400
+  ],
+  "arabic": false
+ },
+ {
+  "family": "Yesteryear",
+  "slug": "yesteryear",
   "weights": [
    400
   ],

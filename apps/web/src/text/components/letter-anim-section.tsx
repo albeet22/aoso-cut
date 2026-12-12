@@ -29,7 +29,7 @@ export function LetterAnimSection({ element, trackId }: { element: TextElement; 
 
 	const pick = (style: LetterStyle | null) => {
 		if (!style) save(undefined);
-		else save({ style, speed: anim?.speed ?? 1, out: anim?.out ?? false });
+		else save({ style, speed: anim?.speed ?? 1, out: anim?.out ?? false, by: anim?.by });
 	};
 
 	const chip = (id: LetterStyle | null, label: string) => {
@@ -83,6 +83,14 @@ export function LetterAnimSection({ element, trackId }: { element: TextElement; 
 									onValueChange={([v]) => save({ ...anim, speed: v / 10 })}
 								/>
 							</div>
+							<label htmlFor={`${element.id}-letters-words`} className="flex items-center justify-between gap-3 text-sm">
+								Word by word
+								<Switch
+									id={`${element.id}-letters-words`}
+									checked={anim.by === "word"}
+									onCheckedChange={(on) => save({ ...anim, by: on ? "word" : "letter" })}
+								/>
+							</label>
 							{!isLoopStyle(anim.style) && (
 								<label htmlFor={`${element.id}-letters-out`} className="flex items-center justify-between gap-3 text-sm">
 									Leave the same way at the end
