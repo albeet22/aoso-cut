@@ -8,7 +8,8 @@ import type { EditorCore } from "@/core";
 import { createTimelineAudioBuffer } from "@/media/audio";
 import type { SceneTracks } from "@/timeline";
 import { isInventedText, type SpokenWord } from "./group";
-import { CAPTION_MODELS, MODEL_CACHE, type CaptionLanguage, type CaptionModelId } from "./models";
+import { IS_ANDROID_APP } from "@/app-target";
+import { CAPTION_MODELS, MODEL_CACHE, type CaptionDevice, type CaptionLanguage, type CaptionModelId } from "./models";
 import { planWindows } from "./windows";
 import type { WorkerMessage, WorkerRequest } from "./worker";
 
@@ -17,8 +18,32 @@ const RATE = 16_000;
 export type CaptionProgress =
 	| { step: "preparing" }
 	| { step: "download"; loaded: number; total: number }
-	| { step: "loading" }
+	| { step: "loading"; device: CaptionDevice }
 	| { step: "listening"; done: number; total: number };
+
+let gpuCheck: Promise<boolean> | null = null;
+
+/**
+ * Whether the computer's graphics card can run the speech model. Phones use
+ * the processor (their browsers' graphics support is too uneven).
+ */
+export function canUseGpu(): Promise<boolean> {
+	gpuCheck ??= (async () => {
+		if (IS_ANDROID_APP || typeof navigator === "undefined") return false;
+		if (/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)) return false;
+		type Gpu = { requestAdapter: () => Promise<unknown> };
+		// The preview may have hidden a GPU that can't draw on a canvas; it can still compute.
+		const gpu =
+			(navigator as Navigator & { gpu?: Gpu }).gpu ?? (window as unknown as { __aosoHiddenGpu?: Gpu }).__aosoHiddenGpu;
+		if (!gpu) return false;
+		try {
+			return Boolean(await gpu.requestAdapter());
+		} catch {
+			return false;
+		}
+	})();
+	return gpuCheck;
+}
 
 /** Clips whose sound can be captioned, among the selected ones. */
 export function selectedSoundIds(editor: EditorCore): string[] {
@@ -55,10 +80,13 @@ export async function transcribeTimeline({
 	model,
 	language,
 	clipIds,
+	device = "wasm",
 	onProgress,
 }: {
 	editor: EditorCore;
 	model: CaptionModelId;
+	/** "webgpu" uses the graphics card, falling back to the processor. */
+	device?: CaptionDevice;
 	language: CaptionLanguage;
 	/** Only these clips' sound; all sound when empty. */
 	clipIds: string[];
@@ -99,7 +127,12 @@ export async function transcribeTimeline({
 						onProgress({ step: "download", loaded: message.loaded, total: message.total });
 						break;
 					case "loading":
-						onProgress({ step: "loading" });
+						onProgress({ step: "loading", device: message.device });
+						break;
+					case "fallback":
+						// Starting over on the processor: forget what the graphics card heard.
+						console.warn("Captions: graphics card failed, using the processor:", message.reason);
+						words.length = 0;
 						break;
 					case "listening":
 						onProgress({ step: "listening", done: message.done, total: message.total });
@@ -122,6 +155,7 @@ export async function transcribeTimeline({
 			const request: WorkerRequest = {
 				type: "transcribe",
 				repo,
+				device,
 				language: language === "auto" ? null : language,
 				audio,
 				rate: RATE,

@@ -13,9 +13,22 @@ export interface CaptionModel {
 	label: string;
 	hint: string;
 	repo: string;
-	/** Download size in MB. */
+	/** Download size in MB (processor version). */
 	size: number;
+	/** Download size in MB when the graphics card is used (computer). */
+	gpuSize: number;
 }
+
+export type CaptionDevice = "wasm" | "webgpu";
+
+/**
+ * Files per device: the processor uses 8-bit files; the graphics card uses a
+ * full-precision encoder and a 4-bit decoder (the pairing that stays accurate).
+ */
+export const MODEL_DTYPES: Record<CaptionDevice, Record<string, "q8" | "fp32" | "q4">> = {
+	wasm: { encoder_model: "q8", decoder_model_merged: "q8" },
+	webgpu: { encoder_model: "fp32", decoder_model_merged: "q4" },
+};
 
 export const CAPTION_MODELS: CaptionModel[] = [
 	{
@@ -24,6 +37,7 @@ export const CAPTION_MODELS: CaptionModel[] = [
 		hint: "About 3 times quicker, but misses more words. Fine for clear English.",
 		repo: "onnx-community/whisper-base_timestamped",
 		size: 76,
+		gpuSize: 199,
 	},
 	{
 		id: "accurate",
@@ -31,6 +45,7 @@ export const CAPTION_MODELS: CaptionModel[] = [
 		hint: "Recommended for Arabic and noisy sound. Takes longer on phones.",
 		repo: "onnx-community/whisper-small_timestamped",
 		size: 240,
+		gpuSize: 561,
 	},
 ];
 

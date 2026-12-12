@@ -30,6 +30,8 @@ async function ensureUsableWebGpu(): Promise<void> {
 		gpuState.why = why;
 		console.warn(`WebGPU is not usable here (${why}); using WebGL.`);
 		try {
+			// Kept for work that doesn't draw on a canvas (automatic captions).
+			(window as unknown as { __aosoHiddenGpu?: unknown }).__aosoHiddenGpu = nav.gpu;
 			Object.defineProperty(navigator, "gpu", { value: undefined, configurable: true });
 		} catch {
 			// Nothing else to do: the renderer will try WebGPU.

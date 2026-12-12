@@ -15,6 +15,7 @@ import { type CaptionLength, groupWords } from "./group";
 import { CAPTION_LANGUAGES, CAPTION_MODELS, type CaptionLanguage, type CaptionModelId } from "./models";
 import {
 	type CaptionProgress,
+	canUseGpu,
 	cancelCaptions,
 	deleteDownloadedModels,
 	downloadedModelsSize,
@@ -40,6 +41,8 @@ const LENGTHS: Array<{ id: CaptionLength; label: string }> = [
 const KEY = "aoso-auto-captions";
 
 interface Choices {
+	/** Use the computer's graphics card when it has one. */
+	gpu: boolean;
 	language: CaptionLanguage;
 	model: CaptionModelId;
 	length: CaptionLength;
@@ -47,7 +50,7 @@ interface Choices {
 }
 
 function defaults(): Choices {
-	const fallback: Choices = { language: "arabic", model: "accurate", length: 3, look: "bold" };
+	const fallback: Choices = { gpu: true, language: "arabic", model: "accurate", length: 3, look: "bold" };
 	try {
 		return { ...fallback, ...(JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<Choices>) };
 	} catch {
@@ -67,7 +70,10 @@ function progressText(progress: CaptionProgress): { text: string; value: number 
 			};
 		}
 		case "loading":
-			return { text: "Starting the speech model…", value: null };
+			return {
+				text: progress.device === "webgpu" ? "Starting the speech model on the graphics card…" : "Starting the speech model…",
+				value: null,
+			};
 		case "listening":
 			return {
 				text: `Listening… part ${progress.done + 1} of ${progress.total}`,
@@ -85,6 +91,11 @@ export function AutoCaptionsSection() {
 	const selected = useEditor((e) => selectedSoundIds(e).length);
 	const [onlySelected, setOnlySelected] = useState(false);
 	const cancelled = useRef(false);
+	const [hasGpu, setHasGpu] = useState(false);
+	useEffect(() => {
+		void canUseGpu().then(setHasGpu);
+	}, []);
+	const useGpu = hasGpu && choices.gpu;
 
 	useEffect(() => {
 		void downloadedModelsSize().then(setStored);
@@ -109,6 +120,7 @@ export function AutoCaptionsSection() {
 				model: choices.model,
 				language: choices.language,
 				clipIds: onlySelected ? selectedSoundIds(editor) : [],
+				device: useGpu ? "webgpu" : "wasm",
 				onProgress: setProgress,
 			});
 			const look = LOOKS.find((l) => l.id === choices.look) ?? LOOKS[0];
@@ -159,11 +171,20 @@ export function AutoCaptionsSection() {
 			<Chips
 				label="Speech model"
 				value={choices.model}
-				options={CAPTION_MODELS.map((m) => ({ id: m.id, label: `${m.label} · ${m.size} MB` }))}
+				options={CAPTION_MODELS.map((m) => ({ id: m.id, label: `${m.label} · ${useGpu ? m.gpuSize : m.size} MB` }))}
 				onChange={(id) => choose({ model: id })}
 				disabled={busy}
 			/>
 			<span className="text-muted-foreground -mt-2 text-xs">{model.hint}</span>
+			{hasGpu && (
+				<label className="flex items-start gap-2 text-xs" data-auto-captions-gpu>
+					<input type="checkbox" className="mt-0.5" checked={choices.gpu} onChange={(e) => choose({ gpu: e.target.checked })} disabled={busy} />
+					<span className="flex flex-col gap-0.5">
+						<span>Use the graphics card (much faster)</span>
+						<span className="text-muted-foreground">Needs a bigger download. If the card can't run it, the processor is used instead.</span>
+					</span>
+				</label>
+			)}
 			<Chips label="Words per caption" value={choices.length} options={LENGTHS} onChange={(length) => choose({ length })} disabled={busy} />
 			<Chips label="Look" value={choices.look} options={LOOKS} onChange={(look) => choose({ look })} disabled={busy} />
 

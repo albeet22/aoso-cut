@@ -4373,6 +4373,10 @@ export const AR: Record<string, string> = {
 	"No speech was heard (the sound is silent)": "لم يُسمع أي كلام (الصوت صامت)",
 	"The speech model couldn't be downloaded. Check the internet connection and try again.": "تعذّر تنزيل نموذج الكلام. تحقق من الاتصال بالإنترنت وحاول مجدداً.",
 	"Not enough memory. Try the Fast model, or caption a shorter part.": "الذاكرة غير كافية. جرّب النموذج السريع أو ترجم جزءاً أقصر.",
+	// 1.14.0: captions on the computer's graphics card
+	"Use the graphics card (much faster)": "استخدم كرت الشاشة (أسرع بكثير)",
+	"Needs a bigger download. If the card can't run it, the processor is used instead.": "يحتاج تنزيلاً أكبر. وإذا لم يستطع الكرت تشغيله يُستخدم المعالج بدلاً منه.",
+	"Starting the speech model on the graphics card…": "جارٍ تشغيل نموذج الكلام على كرت الشاشة…",
 };
 
 /** Dynamic text: patterns with numbers or names. */
