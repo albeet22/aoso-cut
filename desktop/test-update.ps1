@@ -45,7 +45,8 @@ $helperProc = Start-Process -FilePath $shell -PassThru -WindowStyle Hidden -Argu
   '-WaitPids', $pids, '-LogFile', "`"$log`"")
 Start-Sleep -Seconds 2
 $running | ForEach-Object { Stop-Process -Id $_.ProcessId -ErrorAction SilentlyContinue }
-if (-not $helperProc.WaitForExit(240000)) { Fail "helper did not finish in 4 minutes" }
+# The silent install alone can take 3+ minutes on a busy CI machine.
+if (-not $helperProc.WaitForExit(480000)) { Fail "helper did not finish in 8 minutes" }
 Get-Content -LiteralPath $log | ForEach-Object { Write-Host "log: $_" }
 
 # 4. Same folder, files replaced, app open again, shortcut kept.
