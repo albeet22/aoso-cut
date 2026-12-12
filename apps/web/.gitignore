@@ -12,3 +12,5 @@
 next-env.d.ts
 
 *.tsbuildinfo
+# Built by "bun run build:workers"
+public/workers/

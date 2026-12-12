@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/button";
+import { AutoCaptionsSection } from "@/auto-captions/auto-captions-section";
 import { downloadBuffer } from "@/export";
 import { getAndroid } from "@/android/bridge";
 import { PanelView } from "@/components/editor/panels/assets/views/base-panel";
@@ -163,6 +164,7 @@ export function Captions() {
 				className="flex-1"
 			>
 				<SectionContent className="flex flex-col gap-4 h-full pt-1">
+					<AutoCaptionsSection />
 					<p className="text-muted-foreground text-sm">
 						Import a subtitle file (.srt or .ass) to add captions as editable
 						text on the timeline.

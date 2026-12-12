@@ -6,6 +6,7 @@ import {
 	Add01Icon,
 	Cancel01Icon,
 	ColorsIcon,
+	ClosedCaptionIcon,
 	Copy01Icon,
 	DashboardSpeed01Icon,
 	Delete02Icon,
@@ -116,6 +117,7 @@ export function MobileEditorLayout({ preview }: { preview: React.ComponentProps<
 			{hasSelection && sheet?.kind !== "tool" ? (
 				<ClipActions
 					onEdit={(tab) => setSheet({ kind: "edit", tab })}
+					onTool={(tab) => setSheet({ kind: "tool", tab })}
 					onDone={() => {
 						setSheet(null);
 						invokeAction("deselect-all");
@@ -200,7 +202,7 @@ type ClipAction = { id: string; label: string; icon: typeof Add01Icon; run: () =
  * editors: split at the playhead, speed, volume, colour, effects, text,
  * duplicate, delete, all properties, and Done.
  */
-function ClipActions({ onEdit, onDone }: { onEdit: (tab?: string) => void; onDone: () => void }) {
+function ClipActions({ onEdit, onTool, onDone }: { onEdit: (tab?: string) => void; onTool: (tab: Tab) => void; onDone: () => void }) {
 	const { selectedElements } = useElementSelection();
 	const type = useEditor((e) => e.timeline.getElementsWithTracks({ elements: selectedElements })[0]?.element.type ?? null);
 	const setTab = usePropertiesStore((s) => s.setActiveTab);
@@ -218,6 +220,7 @@ function ClipActions({ onEdit, onDone }: { onEdit: (tab?: string) => void; onDon
 		...(isVisual ? [{ id: "color", label: "Color", icon: ColorsIcon, run: () => openTab("color") }] : []),
 		...(type === "text" ? [{ id: "text", label: "Text", icon: TextFontIcon, run: () => openTab("text") }] : []),
 		...(type !== "audio" ? [{ id: "effects", label: "Effects", icon: MagicWand01Icon, run: () => openTab("effects") }] : []),
+		...(type === "video" || type === "audio" ? [{ id: "captions", label: "Captions", icon: ClosedCaptionIcon, run: () => onTool("captions") }] : []),
 		...(type === "audio" ? [{ id: "beats", label: "Beat sync", icon: MusicNote03Icon, run: () => void fitClipsToBeatsWithToast(editor) }] : []),
 		{ id: "duplicate", label: "Duplicate", icon: Copy01Icon, run: () => invokeAction("duplicate-selected") },
 		{ id: "edit", label: "Edit", icon: Edit02Icon, run: () => onEdit() },

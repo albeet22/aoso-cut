@@ -22,11 +22,11 @@ export const TAB_KEYS = [
 	"templates",
 	"sounds",
 	"text",
+	"captions",
 	"stickers",
 	"effects",
 	"transitions",
 	"animation",
-	"captions",
 	"adjustment",
 	"settings",
 ] as const;

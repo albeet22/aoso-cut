@@ -42,6 +42,8 @@ export default function Start() {
 EOF
 
 rm -rf out
+# The speech worker is compiled separately (the page bundler leaves workers as raw files).
+bun run build:workers
 NEXT_PUBLIC_AOSO_TARGET=android NEXT_TELEMETRY_DISABLED=1 "${NEXT_BIN:-./node_modules/.bin/next}" build
 rm -f src/app/page.tsx
 echo "Static app in $(pwd)/out ($(du -sh out | cut -f1))"

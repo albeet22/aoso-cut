@@ -345,6 +345,63 @@ log("projects listed", projectCount);
 if (projectCount < 1) fail("the project is not in the list");
 await shot("projects-after");
 
+// 6. Auto captions: open the project again, add a short spoken clip and let
+//    the speech model (downloaded on first use) caption it on the device.
+if (process.env.SKIP_CAPTIONS !== "1") {
+	await page.evaluate(() => document.querySelector("a[href*='/editor/local']")?.click());
+	await waitFor(() => document.querySelector("[data-mobile-layout]") !== null, 90, "the editor again");
+	await sleep(3000);
+	await openTool("Media");
+	const speech = fs.readFileSync(new URL("./speech-en.mp4", import.meta.url)).toString("base64");
+	await page.evaluate(async (b64) => {
+		const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+		const input = [...document.querySelectorAll("input[type=file]")].pop();
+		const dt = new DataTransfer();
+		dt.items.add(new File([bytes], "speech-en.mp4", { type: "video/mp4" }));
+		input.files = dt.files;
+		input.dispatchEvent(new Event("change", { bubbles: true }));
+	}, speech);
+	await waitFor(() => document.body.innerText.includes("speech-en"), 60, "the spoken clip");
+	await sleep(1500);
+	const added = await page.evaluate(() => {
+		// The "Add to timeline" button on the spoken clip's card.
+		let node = [...document.querySelectorAll("[data-mobile-sheet] *")].find((el) => el.children.length === 0 && el.textContent?.includes("speech-en"));
+		while (node && !node.querySelector?.('button[aria-label="Add to timeline"]')) node = node.parentElement;
+		const add = node?.querySelector('button[aria-label="Add to timeline"]');
+		add?.click();
+		return Boolean(add);
+	});
+	if (!added) fail("no add button for the spoken clip");
+	await sleep(2500);
+	await tap("Close");
+	await sleep(800);
+	await openTool("Captions");
+	await sleep(1500);
+	await tap("English", "[data-auto-captions]");
+	await tap("Fast · 76 MB", "[data-auto-captions]");
+	await shot("captions-panel");
+	const started = Date.now();
+	await tap("Generate captions", "[data-auto-captions]");
+	let lastStatus = "";
+	let result = "";
+	while (Date.now() - started < 10 * 60_000) {
+		const status = await page.evaluate(() => document.querySelector("[data-auto-captions-progress] span")?.textContent ?? "").catch(() => "");
+		if (status && status !== lastStatus) log(`captions ${Math.round((Date.now() - started) / 1000)}s: ${status}`);
+		lastStatus = status;
+		result = (await page.evaluate(() => [...document.querySelectorAll("[data-sonner-toast]")].map((t) => t.textContent.trim()).find((t) => /captions added|Couldn't make captions|No speech was found/.test(t)) ?? "").catch(() => "")) || "";
+		if (result) break;
+		await sleep(2000);
+	}
+	log("captions result", result || "(no answer in 10 minutes)", `${Math.round((Date.now() - started) / 1000)}s`);
+	await tap("Close");
+	await sleep(1000);
+	const captionTexts = await page.evaluate(() => [...document.querySelectorAll('[data-touch="clip"]')].map((c) => c.textContent.trim()).filter((t) => t && !/\.(png|mp4)$/.test(t) && t !== "BIG TITLE"));
+	log("caption clips", JSON.stringify(captionTexts));
+	await shot("captions-added");
+	if (!/captions added/.test(result)) fail("auto captions didn't finish");
+	else if (!captionTexts.join(" ").toLowerCase().includes("video")) fail("the captions don't contain the spoken words");
+}
+
 const serious = errors.filter((e) => !/favicon|ResizeObserver|Failed to load resource/.test(e));
 log("errors", serious.length, JSON.stringify(serious.slice(0, 10)));
 if (serious.length) fail("errors in the page");
