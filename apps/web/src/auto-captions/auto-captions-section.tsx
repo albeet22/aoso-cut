@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { useEditor } from "@/editor/use-editor";
+import { applyCaptionStyle, captionsOnTrack, useCaptionStyle } from "@/subtitles/caption-style";
 import { insertCaptionChunksAsTextTrack } from "@/subtitles/insert";
 import type { SubtitleCue, SubtitleStyleOverrides } from "@/subtitles/types";
 import { DEFAULT_KARAOKE_COLOR } from "@/text/reveal";
@@ -133,7 +134,9 @@ export function AutoCaptionsSection() {
 				return;
 			}
 			const trackId = insertCaptionChunksAsTextTrack({ editor, captions });
-			if (trackId && choices.look === "karaoke") {
+			// Then the font, style and animations chosen in "Caption style".
+			if (trackId) await applyCaptionStyle(editor, captionsOnTrack(editor, trackId), useCaptionStyle.getState().style);
+			if (trackId && choices.look === "karaoke" && !useCaptionStyle.getState().style.letters && !useCaptionStyle.getState().style.reveal) {
 				const track = editor.timeline.getTrackById({ trackId });
 				editor.timeline.updateElements({
 					updates: (track?.elements ?? []).map((element) => ({
@@ -230,6 +233,7 @@ export function AutoCaptionsSection() {
 }
 
 function friendly(message: string): string {
+	if (/\b(429|503)\b/.test(message)) return "The model download server is busy right now. Wait a few minutes and try again.";
 	if (/fetch|network|Failed to load|NetworkError/i.test(message)) return "The speech model couldn't be downloaded. Check the internet connection and try again.";
 	if (/memory|allocation|OOM/i.test(message)) return "Not enough memory. Try the Fast model, or caption a shorter part.";
 	return message;

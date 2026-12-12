@@ -35,6 +35,8 @@ export function insertCaptionChunksAsTextTrack({
 	editor.command.execute({
 		command: new BatchCommand([addTrackCommand, ...insertCommands]),
 	});
+	// Nothing stays selected, so "Caption style" changes all the new captions.
+	editor.selection.clearSelection();
 
 	return trackId;
 }

@@ -1,21 +1,15 @@
 import { Button } from "@/components/ui/button";
 import { AutoCaptionsSection } from "@/auto-captions/auto-captions-section";
+import { CaptionStyleSection } from "./caption-style-section";
+import { applyCaptionStyle, captionsOnTrack, useCaptionStyle } from "@/subtitles/caption-style";
 import { downloadBuffer } from "@/export";
 import { getAndroid } from "@/android/bridge";
 import { PanelView } from "@/components/editor/panels/assets/views/base-panel";
-import { useReducer, useRef, useState } from "react";
+import { useReducer, useRef } from "react";
 import { toast } from "sonner";
 import { buildSrt } from "@/subtitles/export-srt";
-import {
-	DEFAULT_KARAOKE_COLOR,
-	TEXT_REVEAL_PRESETS,
-	type TextReveal,
-	type TextRevealType,
-} from "@/text/reveal";
-import type { EditorCore } from "@/core";
 import type { TextElement } from "@/timeline";
 import { TICKS_PER_SECOND } from "@/wasm";
-import { cn } from "@/utils/ui";
 import { useEditor } from "@/editor/use-editor";
 import { insertCaptionChunksAsTextTrack } from "@/subtitles/insert";
 import { parseSubtitleFile } from "@/subtitles/parse";
@@ -77,6 +71,7 @@ export function Captions() {
 		captions: CaptionChunk[];
 	}): boolean => {
 		const trackId = insertCaptionChunksAsTextTrack({ editor, captions });
+		if (trackId) void applyCaptionStyle(editor, captionsOnTrack(editor, trackId), useCaptionStyle.getState().style);
 		return trackId !== null;
 	};
 
@@ -165,6 +160,7 @@ export function Captions() {
 			>
 				<SectionContent className="flex flex-col gap-4 h-full pt-1">
 					<AutoCaptionsSection />
+					<CaptionStyleSection />
 					<p className="text-muted-foreground text-sm">
 						Import a subtitle file (.srt or .ass) to add captions as editable
 						text on the timeline.
@@ -203,51 +199,8 @@ export function Captions() {
 	);
 }
 
-interface TextTarget {
-	trackId: string;
-	element: TextElement;
-}
-
-/** Selected text clips, or every caption clip when no text is selected. */
-function getCaptionTargets(editor: EditorCore): TextTarget[] {
-	const tracks = editor.scenes.getActiveScene().tracks;
-	const all: TextTarget[] = [];
-	for (const track of tracks.overlay) {
-		if (track.type !== "text") continue;
-		for (const element of track.elements) all.push({ trackId: track.id, element });
-	}
-	const selected = new Set(editor.selection.getSelectedElements().map((ref) => ref.elementId));
-	const selectedText = all.filter((target) => selected.has(target.element.id));
-	if (selectedText.length > 0) return selectedText;
-	const captions = all.filter((target) => target.element.name.startsWith("Caption"));
-	return captions.length > 0 ? captions : all;
-}
-
 function CaptionTools() {
 	const editor = useEditor();
-	const [color, setColor] = useState(DEFAULT_KARAOKE_COLOR);
-
-	const applyReveal = (type: TextRevealType | null) => {
-		const targets = getCaptionTargets(editor);
-		if (targets.length === 0) {
-			toast.info("Add captions or text first");
-			return;
-		}
-		const reveal: TextReveal | undefined = type
-			? { type, ...(type === "karaoke" ? { color } : {}) }
-			: undefined;
-		editor.timeline.updateElements({
-			updates: targets.map(({ trackId, element }) => ({
-				trackId,
-				elementId: element.id,
-				patch: { textReveal: reveal },
-			})),
-		});
-		toast.success(
-			type ? `Animation applied to ${targets.length} text clip(s)` : "Animation removed",
-		);
-	};
-
 	const exportSrt = async () => {
 		const tracks = editor.scenes.getActiveScene().tracks;
 		const cues = tracks.overlay
@@ -294,50 +247,6 @@ function CaptionTools() {
 			<Button type="button" variant="outline" className="w-full" onClick={() => void exportSrt()}>
 				Export subtitles (.srt)
 			</Button>
-			<div className="flex flex-col gap-2">
-				<span className="text-sm font-medium">Caption animation</span>
-				<p className="text-muted-foreground text-xs">
-					Applies to the selected text, or to all captions when none is selected.
-				</p>
-				<div className="grid grid-cols-2 gap-1.5">
-					<RevealChip label="None" hint="Static text" onClick={() => applyReveal(null)} />
-					{TEXT_REVEAL_PRESETS.map((preset) => (
-						<RevealChip
-							key={preset.type}
-							label={preset.name}
-							hint={preset.hint}
-							onClick={() => applyReveal(preset.type)}
-						/>
-					))}
-				</div>
-				<label className="text-muted-foreground flex items-center gap-2 text-xs">
-					Karaoke colour
-					<input
-						type="color"
-						value={color}
-						onChange={(event) => setColor(event.target.value)}
-						className="h-6 w-10 cursor-pointer rounded border"
-						aria-label="Karaoke colour"
-					/>
-				</label>
-			</div>
 		</div>
-	);
-}
-
-function RevealChip({ label, hint, onClick }: { label: string; hint: string; onClick: () => void }) {
-	return (
-		<button
-			type="button"
-			onClick={onClick}
-			title={hint}
-			className={cn(
-				"flex flex-col items-start rounded-md border px-2 py-1.5 text-left transition-colors",
-				"border-border hover:bg-accent",
-			)}
-		>
-			<span className="text-xs font-medium">{label}</span>
-			<span className="text-muted-foreground text-[0.65rem]">{hint}</span>
-		</button>
 	);
 }

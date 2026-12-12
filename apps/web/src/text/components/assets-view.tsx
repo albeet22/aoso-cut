@@ -156,7 +156,7 @@ export function TextView() {
 	);
 }
 
-function PresetCard({ preset, onPick }: { preset: TextPreset; onPick: () => void }) {
+export function PresetCard({ preset, onPick }: { preset: TextPreset; onPick: () => void }) {
 	const canvasRef = useRef<HTMLCanvasElement>(null);
 	const [fontReady, setFontReady] = useState(false);
 	const family = String(preset.params.fontFamily ?? "Arial");

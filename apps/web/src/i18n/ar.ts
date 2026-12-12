@@ -4377,10 +4377,23 @@ export const AR: Record<string, string> = {
 	"Use the graphics card (much faster)": "استخدم كرت الشاشة (أسرع بكثير)",
 	"Needs a bigger download. If the card can't run it, the processor is used instead.": "يحتاج تنزيلاً أكبر. وإذا لم يستطع الكرت تشغيله يُستخدم المعالج بدلاً منه.",
 	"Starting the speech model on the graphics card…": "جارٍ تشغيل نموذج الكلام على كرت الشاشة…",
+	// 1.15.0: caption fonts, styles and animations
+	"Caption style": "شكل الترجمة",
+	"Changes all captions (or the selected ones). New captions use it too.": "يغيّر كل نصوص الترجمة (أو المحددة منها). والترجمات الجديدة تأخذه أيضاً.",
+	"Choose a look now: your next captions will use it.": "اختر الشكل الآن، وستأخذه ترجماتك القادمة.",
+	"Caption style reset for new captions": "أُعيد تعيين شكل الترجمة للترجمات الجديدة",
+	"Caption size": "حجم الترجمة",
+	"Text colour": "لون النص",
+	"Keeps each caption's words, size and place.": "يحافظ على كلمات كل نص وحجمه ومكانه.",
+	Exit: "الخروج",
+	Letters: "حرفاً حرفاً",
+	"Saved for your next captions": "حُفظ لترجماتك القادمة",
+	"The model download server is busy right now. Wait a few minutes and try again.": "خادم تنزيل النموذج مشغول الآن. انتظر بضع دقائق وحاول مجدداً.",
 };
 
 /** Dynamic text: patterns with numbers or names. */
 export const AR_PATTERNS: Array<[RegExp, string]> = [
+	[/^Applied to (\d+) captions$/, "طُبّق على $1 نصوص"],
 	[/^Fast · (\d+) MB$/, "سريع · $1 ميغابايت"],
 	[/^Accurate · (\d+) MB$/, "دقيق · $1 ميغابايت"],
 	[/^Downloading the speech model \(once\): (\d+) of (\d+) MB$/, "جارٍ تنزيل نموذج الكلام (مرة واحدة): $1 من $2 ميغابايت"],

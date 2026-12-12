@@ -44,13 +44,24 @@ async function load(repo: string, device: CaptionDevice): Promise<Transcriber> {
 	const key = `${repo}|${device}`;
 	if (loaded?.key === key) return loaded.run;
 	loaded = null;
-	const run = (await pipeline("automatic-speech-recognition", repo, {
+	const make = () => pipeline("automatic-speech-recognition", repo, {
 		device,
 		dtype: MODEL_DTYPES[device],
 		progress_callback: (info: { status: string; loaded?: number; total?: number }) => {
 			if (info.status === "progress_total" && info.total) post({ type: "download", loaded: info.loaded ?? 0, total: info.total });
 		},
-	})) as unknown as Transcriber;
+	});
+	// The model host sometimes answers "busy" (429): wait and try again.
+	let run: Transcriber | null = null;
+	for (let attempt = 0; !run; attempt++) {
+		try {
+			run = (await make()) as unknown as Transcriber;
+		} catch (error) {
+			const busy = /\b(429|503)\b/.test(error instanceof Error ? error.message : String(error));
+			if (!busy || attempt >= 3) throw error;
+			await new Promise((resolve) => setTimeout(resolve, 5000 * (attempt + 1)));
+		}
+	}
 	loaded = { key, run };
 	return run;
 }
