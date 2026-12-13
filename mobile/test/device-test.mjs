@@ -503,7 +503,15 @@ if (process.env.SKIP_CAPTIONS !== "1") {
 //    editor for the project list, and doesn't close the app.
 {
 	const back = async () => {
-		if (process.env.DEVTOOLS_URL) execSync("adb shell input keyevent 4");
+		if (process.env.DEVTOOLS_URL) {
+			// A system dialog left open (see run-on-emulator.sh) would take the key.
+			try {
+				execSync("adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS", { stdio: "ignore" });
+			} catch {
+				// Not allowed on every Android version.
+			}
+			execSync("adb shell input keyevent 4");
+		}
 		else await page.evaluate(() => window.__aosoBack?.());
 		await sleep(1500);
 	};
@@ -515,6 +523,18 @@ if (process.env.SKIP_CAPTIONS !== "1") {
 		await openTool("Sounds");
 		await sleep(800);
 		const opened = await page.evaluate(() => Boolean(document.querySelector("[data-mobile-sheet]")));
+		log(
+			"open before Back",
+			JSON.stringify(
+				await page.evaluate(() =>
+					[
+						...document.querySelectorAll(
+							'[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"], [role="menu"][data-state="open"], [data-radix-popper-content-wrapper] [data-state="open"]',
+						),
+					].map((e) => `${e.tagName}.${e.getAttribute("role") ?? ""} ${e.textContent.trim().slice(0, 60)}`),
+				),
+			),
+		);
 		await back();
 		const after = await page.evaluate(() => ({ sheet: Boolean(document.querySelector("[data-mobile-sheet]")), path: location.pathname }));
 		log("back with a panel open", JSON.stringify({ opened, ...after }));

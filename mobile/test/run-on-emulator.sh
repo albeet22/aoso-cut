@@ -6,6 +6,11 @@
 set -uo pipefail
 OUT="$PWD/device-test-out"
 mkdir -p "$OUT"
+# A busy CI emulator can show "… isn't responding" for its own apps (the
+# launcher), and that dialog takes key presses such as Back. Hide those, and
+# keep the screen on through the long test.
+adb shell settings put global hide_error_dialogs 1 || true
+adb shell svc power stayon true || true
 adb install -r mobile/test.apk
 adb shell am start -n com.aoso.cut/.MainActivity
 sleep 25
