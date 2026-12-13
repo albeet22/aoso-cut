@@ -10,6 +10,8 @@ import { ExportQueueIndicator } from "@/export/components/queue-indicator";
 import { ImagesSection } from "@/export/components/images-section";
 import { pickDesktopTarget } from "@/export/desktop-file";
 import { ShareDialog, useShare } from "@/export/components/share-dialog";
+import { useExportScreen } from "@/export/export-screen-store";
+import { getAndroid } from "@/android/bridge";
 import { InterchangeSection } from "@/export/components/interchange-section";
 import { ChaptersDialog } from "@/chapters/components/chapters-dialog";
 import { toast } from "sonner";
@@ -345,6 +347,9 @@ function ExportPopover({
 			}
 		}
 
+		// On a phone, a full-screen page shows how far it is (export-screen.tsx).
+		const screen = document.querySelector("[data-mobile-layout]") ? useExportScreen.getState() : null;
+		screen?.begin();
 		const result = await editor.project.export({
 			options: {
 				format,
@@ -358,14 +363,21 @@ function ExportPopover({
 
 		if (result.cancelled) {
 			editor.project.clearExportState();
+			screen?.close();
+			return;
+		}
+
+		if (!result.success) {
+			screen?.fail(result.error ?? "The video couldn't be made.");
 			return;
 		}
 
 		if (result.success && result.savedToFile) {
+			screen?.finish({ name: desktopTarget?.name ?? filename });
 			toast.success("Export finished", { description: `Saved ${desktopTarget?.name ?? filename}` });
 			editor.project.clearExportState();
 			onOpenChange(false);
-			useShare.getState().open({ name: desktopTarget?.name ?? filename, path: desktopTarget?.path });
+			if (!screen) useShare.getState().open({ name: desktopTarget?.name ?? filename, path: desktopTarget?.path });
 			return;
 		}
 
@@ -375,10 +387,12 @@ function ExportPopover({
 				filename,
 				mimeType,
 			});
+			// In a phone's browser the file is downloaded; the Android app reports its own saving.
+			if (screen && !getAndroid()) screen.finish({ name: filename, where: "Downloads" });
 
 			editor.project.clearExportState();
 			onOpenChange(false);
-			useShare.getState().open({ name: filename });
+			if (!screen) useShare.getState().open({ name: filename });
 		}
 	};
 

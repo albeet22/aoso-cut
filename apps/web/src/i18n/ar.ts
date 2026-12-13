@@ -4535,10 +4535,46 @@ export const AR: Record<string, string> = {
 	Estonian: "الإستونية",
 	// Text to speech tab
 	"Speak text": "نطق النص",
+	// Apply to all (1.18.1)
+	"Add a transition": "أضف انتقالًا",
+	"Change the transition": "غيّر الانتقال",
+	"More tools": "المزيد من الأدوات",
+	"Applied to 1 cut": "طُبّق على فاصل واحد",
+	"Applied to 1 clip": "طُبّق على مقطع واحد",
+	"Applied to 1 text": "طُبّق على نص واحد",
+	"Applied to 1 sticker": "طُبّق على ملصق واحد",
+	"No cuts yet": "لا توجد فواصل بين المقاطع بعد",
+	"Put two clips one after the other first.": "ضع مقطعين متتاليين أولًا.",
+	// Phone export screen (1.18.1)
+	"Making your video…": "جارٍ صنع الفيديو…",
+	"Working out the time left…": "جارٍ حساب الوقت المتبقي…",
+	"Saving to your gallery…": "جارٍ الحفظ في المعرض…",
+	"Saved to your phone": "تم الحفظ في هاتفك",
+	"The video wasn't saved": "لم يُحفظ الفيديو",
+	"Keep AOSO CUT open and the screen on until it finishes.": "أبقِ AOSO CUT مفتوحًا والشاشة مضاءة حتى ينتهي.",
+	"Cancel export": "إلغاء التصدير",
+	"The video couldn't be made.": "تعذّر صنع الفيديو.",
+	Downloads: "التنزيلات",
+	// Phone layout (1.18.1)
+	"More preview tools": "المزيد من أدوات المعاينة",
+	"Show timeline tools": "إظهار أدوات الخط الزمني",
+	"Light theme": "الوضع الفاتح",
+	"Dark theme": "الوضع الداكن",
 };
 
 /** Dynamic text: patterns with numbers or names. */
 export const AR_PATTERNS: Array<[RegExp, string]> = [
+	[/^Couldn't save on the phone: (.+)$/, "تعذّر الحفظ على الهاتف: $1"],
+	// Apply to all (1.18.1)
+	[/^Apply to all \((\d+) cuts\)$/, "تطبيق على الكل ($1)"],
+	[/^Apply to all clips \((\d+)\)$/, "تطبيق على كل المقاطع ($1)"],
+	[/^Apply to all texts \((\d+)\)$/, "تطبيق على كل النصوص ($1)"],
+	[/^Apply to all stickers \((\d+)\)$/, "تطبيق على كل الملصقات ($1)"],
+	[/^Applied to (\d+) cuts$/, "طُبّق على $1 فواصل"],
+	[/^Applied to (\d+) clips$/, "طُبّق على $1 مقاطع"],
+	[/^Applied to (\d+) texts$/, "طُبّق على $1 نصوص"],
+	[/^Applied to (\d+) stickers$/, "طُبّق على $1 ملصقات"],
+	[/^(.+) now plays between every two clips\.$/, "$1 يعمل الآن بين كل مقطعين."],
 	// Text to speech (1.18.0)
 	[/^Detect \((.+)\)$/, "تلقائي ($1)"],
 	[/^Downloading the voice model \(once\): (\d+) of (\d+) MB$/, "جارٍ تنزيل نموذج الصوت (مرة واحدة): $1 من $2 ميغابايت"],

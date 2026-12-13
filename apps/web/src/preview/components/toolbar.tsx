@@ -7,10 +7,17 @@ import { invokeAction } from "@/actions";
 import { EditableTimecode } from "@/components/editable-timecode";
 import { Button } from "@/components/ui/button";
 import {
+	ArrowTurnBackwardIcon,
+	ArrowTurnForwardIcon,
 	FullScreenIcon,
+	MoreHorizontalIcon,
 	PauseIcon,
 	PlayIcon,
 } from "@hugeicons/core-free-icons";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Switch } from "@/components/ui/switch";
+import { usePhoneUi } from "@/components/editor/phone-ui-store";
+import { mediaTimeToSeconds } from "@/wasm";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Separator } from "@/components/ui/separator";
 import {
@@ -36,7 +43,9 @@ export function PreviewToolbar({
 	onToggleFullscreen: () => void;
 }) {
 	return (
-		<div className="grid grid-cols-[1fr_auto_1fr] items-center pb-3 pt-5 px-5 max-[820px]:flex max-[820px]:gap-3 max-[820px]:overflow-x-auto max-[820px]:px-2 max-[820px]:pt-2 max-[820px]:pb-1 max-[820px]:[scrollbar-width:none] [&>*]:max-[820px]:shrink-0">
+		<>
+		<PhonePreviewBar onToggleFullscreen={onToggleFullscreen} />
+		<div className="grid grid-cols-[1fr_auto_1fr] items-center pb-3 pt-5 px-5 max-[820px]:hidden">
 			<TimecodeDisplay />
 			<PlayPauseButton />
 			<div className="justify-self-end flex items-center gap-2.5">
@@ -64,6 +73,106 @@ export function PreviewToolbar({
 				</GridPopover> */}
 				<Button variant="text" onClick={onToggleFullscreen} aria-label="Full screen" title="Full screen">
 					<HugeiconsIcon icon={FullScreenIcon} />
+				</Button>
+			</div>
+		</div>
+		</>
+	);
+}
+
+/** m:ss (or h:mm:ss) for the phone bar. */
+function shortTime(seconds: number): string {
+	const s = Math.max(0, Math.floor(seconds));
+	const h = Math.floor(s / 3600);
+	const m = Math.floor((s % 3600) / 60);
+	const ss = String(s % 60).padStart(2, "0");
+	return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
+}
+
+function PhoneTime() {
+	const editor = useEditor();
+	const total = useEditor((e) => e.timeline.getTotalDuration());
+	const [now, setNow] = useState<MediaTime>(() => editor.playback.getCurrentTime());
+	useEffect(() => {
+		const a = editor.playback.onUpdate(setNow);
+		const b = editor.playback.onSeek(setNow);
+		return () => {
+			a();
+			b();
+		};
+	}, [editor.playback]);
+	return (
+		<span className="text-muted-foreground font-mono text-xs tabular-nums whitespace-nowrap" dir="ltr" data-phone-time>
+			<span className="text-foreground">{shortTime(mediaTimeToSeconds({ time: now }))}</span>
+			{` / ${shortTime(mediaTimeToSeconds({ time: total }))}`}
+		</span>
+	);
+}
+
+/**
+ * The phone's bar under the preview, like CapCut's: undo and redo, the time,
+ * a big play button, then "More" (the less used preview tools) and full screen.
+ */
+function PhonePreviewBar({ onToggleFullscreen }: { onToggleFullscreen: () => void }) {
+	const isPlaying = useEditor((e) => e.playback.getIsPlaying());
+	const canUndo = useEditor((e) => e.command.canUndo());
+	const canRedo = useEditor((e) => e.command.canRedo());
+	const timelineTools = usePhoneUi((s) => s.timelineTools);
+	const setTimelineTools = usePhoneUi((s) => s.setTimelineTools);
+	return (
+		<div className="grid grid-cols-[1fr_auto_1fr] items-center px-2 py-1.5 min-[821px]:hidden" dir="ltr" data-phone-preview-bar>
+			<div className="flex items-center gap-0.5">
+				<Button variant="text" size="icon" className="size-10" aria-label="Undo" title="Undo" disabled={!canUndo} onClick={() => invokeAction("undo")}>
+					<HugeiconsIcon icon={ArrowTurnBackwardIcon} className="!size-6" />
+				</Button>
+				<Button variant="text" size="icon" className="size-10" aria-label="Redo" title="Redo" disabled={!canRedo} onClick={() => invokeAction("redo")}>
+					<HugeiconsIcon icon={ArrowTurnForwardIcon} className="!size-6" />
+				</Button>
+				<PhoneTime />
+			</div>
+			<Button
+				variant="text"
+				size="icon"
+				className="size-12"
+				aria-label={isPlaying ? "Pause" : "Play"}
+				title={isPlaying ? "Pause" : "Play"}
+				onClick={() => invokeAction("toggle-play")}
+			>
+				<HugeiconsIcon icon={isPlaying ? PauseIcon : PlayIcon} className="!size-8" />
+			</Button>
+			<div className="flex items-center justify-end gap-0.5">
+				<Popover>
+					<PopoverTrigger asChild>
+						<Button variant="text" size="icon" className="size-10" aria-label="More preview tools" title="More">
+							<HugeiconsIcon icon={MoreHorizontalIcon} className="!size-6" />
+						</Button>
+					</PopoverTrigger>
+					<PopoverContent align="end" className="flex w-72 flex-col gap-3 p-3" data-rtl-region>
+						<div className="flex flex-wrap items-center gap-2">
+							<PreviewQualityButton />
+							<SaveFrameButton />
+							<ScopesButton />
+							<DrawButton />
+						</div>
+						<div className="flex flex-wrap items-center gap-2">
+							<RatioSelect />
+							<ZoomSelect />
+						</div>
+						<label className="flex items-center justify-between gap-3 text-sm">
+							<span>Show timeline tools</span>
+							<span dir="ltr" className="flex">
+								<Switch
+									checked={timelineTools}
+									onCheckedChange={setTimelineTools}
+									aria-label="Show timeline tools"
+									className="data-[state=unchecked]:bg-muted-foreground/40"
+								/>
+							</span>
+						</label>
+					</PopoverContent>
+				</Popover>
+				<Button variant="text" size="icon" className="size-10" onClick={onToggleFullscreen} aria-label="Full screen" title="Full screen">
+					<HugeiconsIcon icon={FullScreenIcon} className="!size-6" />
 				</Button>
 			</div>
 		</div>

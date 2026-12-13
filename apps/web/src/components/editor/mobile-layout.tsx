@@ -21,6 +21,8 @@ import {
 	Tick02Icon,
 	VolumeHighIcon,
 	VoiceIcon,
+	Motion02Icon,
+	ArrowRightDoubleIcon,
 } from "@hugeicons/core-free-icons";
 import { invokeAction } from "@/actions";
 import { fitClipsToBeatsWithToast } from "@/beat-sync";
@@ -38,6 +40,9 @@ import { cn } from "@/utils/ui";
 import { useEditor } from "@/editor/use-editor";
 import { importFilesToTimeline } from "@/media/quick-import";
 import { useTtsDraft } from "@/tts/draft";
+import { ScrollRow } from "./scroll-row";
+import { ExportScreen } from "@/export/components/export-screen";
+import { OPEN_TOOL_EVENT } from "@/timeline/components/transition-junctions";
 
 type Sheet = { kind: "tool"; tab: Tab } | { kind: "edit"; tab?: string } | null;
 
@@ -66,6 +71,17 @@ export function MobileEditorLayout({ preview }: { preview: React.ComponentProps<
 		setSheet((current) => (current?.kind === "tool" && current.tab === tab ? null : { kind: "tool", tab }));
 	};
 
+	// A tool asked for from the timeline (the transition button on a cut).
+	useEffect(() => {
+		const open = (event: Event) => {
+			const tab = (event as CustomEvent<Tab>).detail;
+			setActiveTab(tab);
+			setSheet({ kind: "tool", tab });
+		};
+		window.addEventListener(OPEN_TOOL_EVENT, open);
+		return () => window.removeEventListener(OPEN_TOOL_EVENT, open);
+	}, [setActiveTab]);
+
 	const title = sheet?.kind === "tool" ? tabs[sheet.tab].label : sheet?.kind === "edit" ? "Edit" : "";
 	const quickAdd = useQuickAdd(() => {
 		quietUntil.current = Date.now() + 2000;
@@ -73,11 +89,12 @@ export function MobileEditorLayout({ preview }: { preview: React.ComponentProps<
 	const empty = useEditor((e) => (e.timeline.getTotalDuration() as number) <= 0);
 
 	return (
-		<div className="relative flex size-full flex-col gap-1" data-mobile-layout>
-			<div className="h-[36%] min-h-[180px] shrink-0 px-1">
+		<div className="relative flex size-full flex-col" data-mobile-layout>
+			<ExportScreen />
+			<div className="h-[40%] min-h-[220px] shrink-0">
 				<PreviewPanel {...preview} />
 			</div>
-			<div className="relative min-h-0 flex-1 px-1">
+			<div className="relative min-h-0 flex-1">
 				<Timeline />
 				{empty ? (
 					// A new project: one clear way to start.
@@ -127,9 +144,10 @@ export function MobileEditorLayout({ preview }: { preview: React.ComponentProps<
 					}}
 				/>
 			) : (
-			<nav
-				className="bg-background flex h-[76px] shrink-0 items-stretch gap-1 overflow-x-auto border-t px-1 py-1 [scrollbar-width:none]"
-				aria-label="Tools"
+			<ScrollRow
+				className="bg-background flex h-[76px] shrink-0 items-stretch gap-0.5 overflow-x-auto border-t px-1 py-1 [scrollbar-width:none]"
+				label="Tools"
+				nudgeKey="aoso-tools-nudged"
 				data-phone-tools
 				data-rtl-region
 			>
@@ -140,13 +158,13 @@ export function MobileEditorLayout({ preview }: { preview: React.ComponentProps<
 						<ToolButton
 							key={key}
 							label={tabs[key].label}
-							icon={<Icon className="size-6" />}
+							icon={<Icon className="size-7" />}
 							active={sheet?.kind === "tool" && sheet.tab === key}
 							onClick={() => openTool(key)}
 						/>
 					);
 				})}
-			</nav>
+			</ScrollRow>
 			)}
 			{sheet && (
 				<div
@@ -183,7 +201,7 @@ function VoiceButton() {
 			disabled={voice.state === "starting" || voice.state === "saving"}
 			onClick={() => void (recording ? voice.stop() : voice.start())}
 			className={cn(
-				"flex min-w-[72px] shrink-0 flex-col items-center justify-center gap-1 rounded-xl px-1 text-xs font-medium",
+				"flex min-w-[62px] shrink-0 flex-col items-center justify-center gap-1 rounded-xl px-1 text-xs font-medium",
 				recording ? "bg-destructive text-white" : "text-foreground",
 			)}
 		>
@@ -230,6 +248,10 @@ function ClipActions({ onEdit, onTool, onDone }: { onEdit: (tab?: string) => voi
 	};
 	const actions: ClipAction[] = [
 		{ id: "split", label: "Split", icon: Scissor01Icon, run: () => invokeAction("split") },
+		...(type !== "audio" && type !== null ? [{ id: "animation", label: "Animation", icon: Motion02Icon, run: () => onTool("animation") }] : []),
+		...(type === "video" || type === "image" || type === "sticker" || type === "graphic"
+			? [{ id: "transitions", label: "Transitions", icon: ArrowRightDoubleIcon, run: () => onTool("transitions") }]
+			: []),
 		...(hasMedia ? [{ id: "speed", label: "Speed", icon: DashboardSpeed01Icon, run: () => openTab("speed") }] : []),
 		...(hasMedia ? [{ id: "volume", label: "Volume", icon: VolumeHighIcon, run: () => openTab("audio") }] : []),
 		...(isVisual ? [{ id: "color", label: "Color", icon: ColorsIcon, run: () => openTab("color") }] : []),
@@ -244,9 +266,9 @@ function ClipActions({ onEdit, onTool, onDone }: { onEdit: (tab?: string) => voi
 		{ id: "delete", label: "Delete", icon: Delete02Icon, run: () => invokeAction("delete-selected"), danger: true },
 	];
 	return (
-		<nav
-			className="bg-background flex h-[76px] shrink-0 items-stretch gap-1 overflow-x-auto border-t px-1 py-1 [scrollbar-width:none]"
-			aria-label="Clip actions"
+		<ScrollRow
+			className="bg-background flex h-[76px] shrink-0 items-stretch gap-0.5 overflow-x-auto border-t px-1 py-1 [scrollbar-width:none]"
+			label="Clip actions"
 			data-clip-actions
 			data-rtl-region
 		>
@@ -260,7 +282,7 @@ function ClipActions({ onEdit, onTool, onDone }: { onEdit: (tab?: string) => voi
 					onClick={action.run}
 				/>
 			))}
-		</nav>
+		</ScrollRow>
 	);
 }
 
@@ -282,7 +304,7 @@ function ToolButton({
 			type="button"
 			onClick={onClick}
 			className={cn(
-				"flex min-w-[72px] shrink-0 flex-col items-center justify-center gap-1 rounded-xl px-1 text-xs font-medium",
+				"flex min-w-[62px] shrink-0 flex-col items-center justify-center gap-1 rounded-xl px-1 text-xs font-medium",
 				active ? "text-primary bg-primary/10" : "text-foreground",
 				highlight && !active && "text-primary",
 			)}

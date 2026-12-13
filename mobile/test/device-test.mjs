@@ -164,6 +164,48 @@ const waitFor = async (fn, seconds, what) => {
 	return false;
 };
 
+/**
+ * Waits for an export on the full-screen export page (or the older "Saved"
+ * message), logging the percentage as it climbs, then taps Done.
+ */
+const waitForExport = async (what, name) => {
+	const seen = [];
+	for (let i = 0; i < 600; i++) {
+		const state = await page
+			.evaluate(() => {
+				const screen = document.querySelector("[data-export-screen]");
+				return {
+					phase: screen?.getAttribute("data-phase") ?? null,
+					percent: document.querySelector("[data-export-percent]")?.textContent ?? null,
+					text: screen?.textContent.replace(/\s+/g, " ").slice(0, 200) ?? "",
+					toast: [...document.querySelectorAll("[data-sonner-toast]")].some((t) => /^Saved /.test(t.textContent.trim())),
+				};
+			})
+			.catch(() => null);
+		if (state?.percent && seen.at(-1) !== state.percent) seen.push(state.percent);
+		if (state?.phase === "done" || (!state?.phase && state?.toast)) {
+			log(`${what}: percentages shown`, JSON.stringify(seen));
+			if (state.phase === "done") {
+				log(`${what}: export page says`, JSON.stringify(state.text));
+				await shot(name);
+				if (seen.length < 2) fail("the export page didn't show the percentage climbing");
+				await page.evaluate(() => document.querySelector("[data-export-done]")?.click());
+				await sleep(800);
+				if (await page.evaluate(() => Boolean(document.querySelector("[data-export-screen]")))) fail("Done didn't close the export page");
+			}
+			return true;
+		}
+		if (state?.phase === "failed") {
+			await shot(`${name}-failed`);
+			fail(`${what} failed: ${state.text}`);
+			return false;
+		}
+		await sleep(500);
+	}
+	fail(`timed out waiting for ${what}`);
+	return false;
+};
+
 // 0. What this WebView can do.
 const caps = await page.evaluate(async () => ({
 	userAgent: navigator.userAgent,
@@ -326,8 +368,7 @@ await shot("export-menu");
 }
 // The last "Export" button is the one inside the export panel.
 await tap("Export");
-const saved = await waitFor(() => [...document.querySelectorAll("[data-sonner-toast]")].some((t) => /^Saved /.test(t.textContent.trim())), 300, "the export to be saved");
-await shot("exported");
+const saved = await waitForExport("the export", "exported");
 const toasts = await page.evaluate(() => [...document.querySelectorAll("[data-sonner-toast]")].map((t) => t.textContent.trim()));
 log("toasts", JSON.stringify(toasts));
 if (saved) log("export saved");
@@ -450,7 +491,7 @@ if (process.env.SKIP_CAPTIONS !== "1") {
 	await tap("Export");
 	await sleep(2000);
 	await tap("Export");
-	const savedAgain = await waitFor(() => [...document.querySelectorAll("[data-sonner-toast]")].filter((t) => /^Saved /.test(t.textContent.trim())).length > 0, 300, "the export with sound");
+	const savedAgain = await waitForExport("the export with sound", "exported-with-sound");
 	log("export with sound", savedAgain ? "saved" : "not saved");
 	if (!savedAgain) {
 		await shot("export-with-sound");

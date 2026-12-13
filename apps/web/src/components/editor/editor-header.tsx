@@ -21,7 +21,9 @@ import { DEFAULT_LOGO_URL } from "@/site/brand";
 import { SOCIAL_LINKS } from "@/site/social";
 import { toast } from "sonner";
 import { useEditor } from "@/editor/use-editor";
-import { CommandIcon, Logout05Icon } from "@hugeicons/core-free-icons";
+import { CommandIcon, LanguageSkillIcon, Logout05Icon, Sun03Icon } from "@hugeicons/core-free-icons";
+import { useTheme } from "next-themes";
+import { getLanguage, setLanguage } from "@/i18n/language";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ShortcutsDialog } from "@/actions/components/shortcuts-dialog";
 import Image from "next/image";
@@ -36,15 +38,21 @@ export function EditorHeader() {
 				<EditableProjectName />
 			</div>
 			<nav className="flex items-center gap-2">
-				<LanguageSwitch />
+				{/* On phones these two live in the logo menu, to give the top bar room. */}
+				<span className="contents max-[820px]:hidden">
+					<LanguageSwitch />
+				</span>
 				<ExportButton />
-				<ThemeToggle />
+				<span className="contents max-[820px]:hidden">
+					<ThemeToggle />
+				</span>
 			</nav>
 		</header>
 	);
 }
 
 function ProjectDropdown() {
+	const { resolvedTheme, setTheme } = useTheme();
 	const [openDialog, setOpenDialog] = useState<
 		"delete" | "rename" | "shortcuts" | null
 	>(null);
@@ -136,6 +144,22 @@ function ProjectDropdown() {
 						icon={<HugeiconsIcon icon={CommandIcon} />}
 					>
 						Shortcuts
+					</DropdownMenuItem>
+
+					{/* Phones: the language and theme buttons are here instead of the top bar. */}
+					<DropdownMenuItem
+						className="min-[821px]:hidden"
+						onClick={() => setLanguage(getLanguage() === "ar" ? "en" : "ar")}
+						icon={<HugeiconsIcon icon={LanguageSkillIcon} />}
+					>
+						<span translate="no" data-no-translate>{getLanguage() === "ar" ? "English" : "العربية"}</span>
+					</DropdownMenuItem>
+					<DropdownMenuItem
+						className="min-[821px]:hidden"
+						onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
+						icon={<HugeiconsIcon icon={Sun03Icon} />}
+					>
+						{resolvedTheme === "dark" ? "Light theme" : "Dark theme"}
 					</DropdownMenuItem>
 
 					<DropdownMenuSeparator />

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 // Copyright (C) 2026 AWS ALRAMMAHI
 import { toast } from "sonner";
+import { useExportScreen } from "@/export/export-screen-store";
 import { getAndroid } from "./bridge";
 
 /** Bytes per piece sent to the app (as base64, about 4/3 of this). */
@@ -20,24 +21,32 @@ function toBase64(bytes: Uint8Array): string {
 export async function saveOnAndroid({ buffer, filename, mimeType }: { buffer: ArrayBuffer; filename: string; mimeType: string }): Promise<boolean> {
 	const media = getAndroid();
 	if (!media) return false;
-	const id = toast.loading(`Saving ${filename}…`);
+	// An export shows its own full-screen page; anything else gets messages.
+	const screen = useExportScreen.getState();
+	const onScreen = screen.watching;
+	const id = onScreen ? undefined : toast.loading(`Saving ${filename}…`);
 	try {
+		if (onScreen) screen.saving(filename, 0);
 		const { name } = await media.begin({ name: filename });
 		const bytes = new Uint8Array(buffer);
 		for (let at = 0; at < bytes.length; at += PIECE) {
 			await media.append({ name, data: toBase64(bytes.subarray(at, Math.min(bytes.length, at + PIECE))) });
-			if (bytes.length > PIECE * 2) toast.loading(`Saving ${filename}… ${Math.round(((at + PIECE) / bytes.length) * 100)}%`, { id });
+			const share = Math.min(1, (at + PIECE) / bytes.length);
+			if (onScreen) useExportScreen.getState().saving(filename, share);
+			else if (bytes.length > PIECE * 2) toast.loading(`Saving ${filename}… ${Math.round(share * 100)}%`, { id });
 		}
 		const { where } = await media.saveToGallery({ name, mime: mimeType });
-		toast.success(`Saved ${filename}`, {
-			id,
-			description: where,
-			duration: 10000,
-			action: { label: "Share", onClick: () => void media.share({ name, mime: mimeType }).catch(() => {}) },
-		});
+		const share = () => void media.share({ name, mime: mimeType }).catch(() => {});
+		if (onScreen) {
+			useExportScreen.getState().finish({ name: filename, where, share });
+		} else {
+			toast.success(`Saved ${filename}`, { id, description: where, duration: 10000, action: { label: "Share", onClick: share } });
+		}
 		return true;
 	} catch (error) {
-		toast.error("Couldn't save on the phone", { id, description: error instanceof Error ? error.message : String(error) });
+		const message = error instanceof Error ? error.message : String(error);
+		if (onScreen) useExportScreen.getState().fail(`Couldn't save on the phone: ${message}`);
+		else toast.error("Couldn't save on the phone", { id, description: message });
 		return true;
 	}
 }

@@ -51,6 +51,33 @@ function getTargets(editor: EditorCore): Target[] {
 	return under ? [{ track: main, element: under }] : [];
 }
 
+/** Items that "Apply to all" treats as alike: clips, texts, or stickers. */
+export type MotionFamily = "clips" | "texts" | "stickers";
+export function motionFamily(type: string): MotionFamily {
+	if (type === "text") return "texts";
+	if (type === "sticker" || type === "graphic") return "stickers";
+	return "clips";
+}
+
+/** Every item in the scene of one family. */
+export function getFamily(editor: EditorCore, family: MotionFamily): Target[] {
+	const scene = editor.scenes.getActiveSceneOrNull();
+	if (!scene) return [];
+	const out: Target[] = [];
+	for (const track of [scene.tracks.main, ...scene.tracks.overlay] as TimelineTrack[]) {
+		for (const element of track.elements as TimelineElement[]) {
+			if (MOTION_TARGET_TYPES.has(element.type) && motionFamily(element.type) === family) out.push({ track, element });
+		}
+	}
+	return out;
+}
+
+const FAMILY_WORDS: Record<MotionFamily, [string, string]> = {
+	clips: ["clip", "clips"],
+	texts: ["text", "texts"],
+	stickers: ["sticker", "stickers"],
+};
+
 function updateMotion({
 	editor,
 	targets,
@@ -123,6 +150,23 @@ export function AnimationView() {
 		});
 	};
 
+	const family = targets[0] ? motionFamily(targets[0].element.type) : null;
+	const familyCount = useEditor((e) => {
+		const first = getTargets(e)[0];
+		return first ? getFamily(e, motionFamily(first.element.type)).length : 0;
+	});
+
+	/** Gives every clip (or text, or sticker) this animation, like CapCut's "Apply to all". One undo step. */
+	const applyToAll = () => {
+		if (!slot || !family) return;
+		const all = getFamily(editor, family);
+		updateMotion({ editor, targets: all, kind, slot });
+		const [one, many] = FAMILY_WORDS[family];
+		toast.success(all.length === 1 ? `Applied to 1 ${one}` : `Applied to ${all.length} ${many}`, {
+			description: `${KIND_LABELS[kind]}: ${currentPreset?.name ?? ""}`,
+		});
+	};
+
 	const setValue = (next: number, pushHistory: boolean) => {
 		if (!slot) return;
 		updateMotion({
@@ -166,6 +210,11 @@ export function AnimationView() {
 									: `No ${KIND_LABELS[kind].toLowerCase()} animation`}
 							</p>
 						</div>
+						{slot && family && familyCount > 1 && (
+							<Button className="h-10 w-full" onClick={applyToAll} data-apply-all="animation">
+								{`Apply to all ${FAMILY_WORDS[family][1]} (${familyCount})`}
+							</Button>
+						)}
 						{slot && (
 							<div className="flex flex-col gap-1.5">
 								<div className="flex items-center justify-between text-xs">

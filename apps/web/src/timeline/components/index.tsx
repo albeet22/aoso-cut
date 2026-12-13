@@ -96,6 +96,7 @@ import { DragLine } from "./drag-line";
 import { invokeAction } from "@/actions";
 import { resolveTimelineElementIntersections } from "./selection-hit-testing";
 import { cn } from "@/utils/ui";
+import { usePhoneUi } from "@/components/editor/phone-ui-store";
 
 const TRACKS_CONTAINER_MAX_HEIGHT = 800;
 const FALLBACK_CONTAINER_WIDTH = 1000;
@@ -125,6 +126,7 @@ const TRACK_ICONS: Record<TimelineTrack["type"], ReactNode> = {
 
 export function Timeline() {
 	const snappingEnabled = useTimelineStore((s) => s.snappingEnabled);
+	const phoneTimelineTools = usePhoneUi((s) => s.timelineTools);
 	const {
 		selectedElements,
 		clearElementSelection,
@@ -462,19 +464,22 @@ export function Timeline() {
 	return (
 		<section
 			className={
-				"panel bg-background relative flex h-full flex-col overflow-hidden rounded-sm border"
+				"panel bg-background relative flex h-full flex-col overflow-hidden rounded-sm border max-[820px]:rounded-none max-[820px]:border-x-0 max-[820px]:border-b-0"
 			}
 			{...dragProps}
 			aria-label="Timeline"
 		>
+			{/* On phones this row is off until "Show timeline tools" (in the preview's More menu). */}
+			<div className={cn(!phoneTimelineTools && "max-[820px]:hidden")}>
 			<TimelineToolbar
-				zoomLevel={zoomLevel}
-				minZoom={minZoomLevel}
-				setZoomLevel={({ zoom }) => {
-					autoFitRef.current = false;
-					setZoomLevel(zoom);
-				}}
-			/>
+					zoomLevel={zoomLevel}
+					minZoom={minZoomLevel}
+					setZoomLevel={({ zoom }) => {
+						autoFitRef.current = false;
+						setZoomLevel(zoom);
+					}}
+				/>
+			</div>
 
 			<div className="relative flex flex-1 overflow-hidden" ref={timelineRef}>
 				<TrackLabelsPanel

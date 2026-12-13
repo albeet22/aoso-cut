@@ -60,6 +60,21 @@ function getTargets(editor: EditorCore): Target[] {
 	return [{ track: main, element: under }];
 }
 
+/** Every cut in the scene: each visual clip that starts right where another ends. */
+export function getAllCuts(editor: EditorCore): Target[] {
+	const scene = editor.scenes.getActiveSceneOrNull();
+	if (!scene) return [];
+	const out: Target[] = [];
+	for (const track of [scene.tracks.main, ...scene.tracks.overlay] as TimelineTrack[]) {
+		for (const element of track.elements as TimelineElement[]) {
+			if (TRANSITION_TARGET_TYPES.has(element.type) && findPreviousAdjacent({ track, element })) {
+				out.push({ track, element });
+			}
+		}
+	}
+	return out;
+}
+
 function applyTransition({
 	editor,
 	targets,
@@ -108,6 +123,21 @@ export function TransitionsView() {
 	);
 	const targets = useMemo(() => getTargets(editor), [editor, targetKey]);
 	const current = targets[0]?.element.transitionIn ?? null;
+	const cutCount = useEditor((e) => getAllCuts(e).length);
+
+	/** Puts this transition, at this length, on every cut (one undo step), like CapCut's "Apply to all". */
+	const applyToAll = () => {
+		if (!current) return;
+		const cuts = getAllCuts(editor);
+		if (cuts.length === 0) {
+			toast.error("No cuts yet", { description: "Put two clips one after the other first." });
+			return;
+		}
+		applyTransition({ editor, targets: cuts, type: current.type, duration: current.duration });
+		toast.success(cuts.length === 1 ? "Applied to 1 cut" : `Applied to ${cuts.length} cuts`, {
+			description: `${currentDefinition?.name ?? "The transition"} now plays between every two clips.`,
+		});
+	};
 	const currentDefinition = current ? getTransitionDefinition(current.type) : null;
 
 	const filtered = useMemo(() => {
@@ -178,6 +208,11 @@ export function TransitionsView() {
 								</Button>
 							)}
 						</div>
+						{current && cutCount > 1 && (
+							<Button className="h-10 w-full" onClick={applyToAll} data-apply-all="transition">
+								{`Apply to all (${cutCount} cuts)`}
+							</Button>
+						)}
 						{current && (
 							<div className="flex flex-col gap-1.5">
 								<div className="flex items-center justify-between text-xs">
