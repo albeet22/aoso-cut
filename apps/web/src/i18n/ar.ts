@@ -4567,6 +4567,7 @@ export const AR: Record<string, string> = {
 
 /** Dynamic text: patterns with numbers or names. */
 export const AR_PATTERNS: Array<[RegExp, string]> = [
+	[/^(\d+) videos saved to your phone$/, "تم حفظ $1 فيديوهات في هاتفك"],
 	[/^Couldn't save on the phone: (.+)$/, "تعذّر الحفظ على الهاتف: $1"],
 	// Apply to all (1.18.1)
 	[/^Apply to all \((\d+) cuts\)$/, "تطبيق على الكل ($1)"],

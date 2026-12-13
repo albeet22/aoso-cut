@@ -19,7 +19,10 @@ interface ExportScreenState {
 	where: string;
 	error: string;
 	share: (() => void) | null;
+	/** Several sizes at once: which video is being made. */
+	batch: { index: number; total: number } | null;
 	begin: () => void;
+	setBatch: (batch: { index: number; total: number } | null) => void;
 	saving: (name: string, saved: number) => void;
 	finish: (result: { name: string; where?: string; share?: (() => void) | null }) => void;
 	fail: (error: string) => void;
@@ -34,9 +37,11 @@ export const useExportScreen = create<ExportScreenState>((set) => ({
 	where: "",
 	error: "",
 	share: null,
-	begin: () => set({ watching: true, phase: "idle", saved: 0, name: "", where: "", error: "", share: null }),
+	batch: null,
+	begin: () => set({ watching: true, phase: "idle", saved: 0, name: "", where: "", error: "", share: null, batch: null }),
+	setBatch: (batch) => set({ batch }),
 	saving: (name, saved) => set({ phase: "saving", name, saved }),
 	finish: ({ name, where = "", share = null }) => set({ phase: "done", name, where, share, saved: 1 }),
 	fail: (error) => set({ phase: "failed", error }),
-	close: () => set({ watching: false, phase: "idle", saved: 0, error: "", share: null }),
+	close: () => set({ watching: false, phase: "idle", saved: 0, error: "", share: null, batch: null }),
 }));

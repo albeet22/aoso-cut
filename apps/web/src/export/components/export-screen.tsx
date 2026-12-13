@@ -172,6 +172,9 @@ export function ExportScreen() {
 				<div className="flex flex-col items-center gap-1.5 text-center">
 					{phase === "making" && (
 						<>
+							{screen.batch && screen.batch.total > 1 && (
+								<span className="text-primary text-sm font-semibold">{`Video ${screen.batch.index + 1} of ${screen.batch.total}`}</span>
+							)}
 							<span className="text-base font-medium">Making your video…</span>
 							<span className="text-muted-foreground text-sm">
 								{left === null ? "Working out the time left…" : `About ${formatTime(left)} left`}
@@ -186,7 +189,9 @@ export function ExportScreen() {
 					)}
 					{phase === "done" && (
 						<>
-							<span className="text-base font-medium">Saved to your phone</span>
+							<span className="text-base font-medium">
+								{screen.batch && screen.batch.total > 1 ? `${screen.batch.total} videos saved to your phone` : "Saved to your phone"}
+							</span>
 							<span className="text-muted-foreground text-sm break-all" dir="auto">
 								{screen.where ? `${screen.where}` : screen.name}
 							</span>

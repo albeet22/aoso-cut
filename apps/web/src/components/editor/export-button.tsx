@@ -429,11 +429,15 @@ function ExportPopover({
 		}
 		batchCancelled.current = false;
 		const saved: string[] = [];
+		// On a phone the full-screen export page follows each video too.
+		const screen = document.querySelector("[data-mobile-layout]") ? useExportScreen.getState() : null;
+		screen?.begin();
 		for (const [index, shape] of shapes.entries()) {
 			if (batchCancelled.current) break;
 			const size = batchCanvasSize(activeProject.settings.canvasSize, shape);
 			const filename = `${activeProject.metadata.name} ${shape.id.replace(":", "x")}${extension}`;
 			setBatch({ index, total: shapes.length, label: shape.id });
+			screen?.setBatch({ index, total: shapes.length });
 			let writable: WritableStream | undefined;
 			if (folder) {
 				const handle = await folder.getFileHandle(filename, { create: true });
@@ -454,6 +458,7 @@ function ExportPopover({
 			if (result.cancelled) break;
 			if (!result.success) {
 				setBatch(null);
+				screen?.fail(result.error ?? "The video couldn't be made.");
 				return;
 			}
 			if (result.buffer) downloadBuffer({ buffer: result.buffer, filename, mimeType });
@@ -461,6 +466,14 @@ function ExportPopover({
 		}
 		setBatch(null);
 		editor.project.clearExportState();
+		if (screen) {
+			const state = useExportScreen.getState();
+			// Stopped part way: the page counts the videos that were saved.
+			if (saved.length > 0) state.setBatch({ index: saved.length - 1, total: saved.length });
+			if (saved.length === 0) state.close();
+			// The Android app reports each video's saving itself; a phone's browser downloads them.
+			else if (!getAndroid()) state.finish({ name: saved.join(" · "), where: "Downloads" });
+		}
 		if (saved.length > 0) {
 			toast.success(`${saved.length} videos exported`, { description: saved.join(" · ") });
 			onOpenChange(false);
@@ -810,7 +823,8 @@ function ExportPopover({
 										<Download className="size-4" />
 										Export
 									</Button>
-									<Button variant="outline" onClick={() => void handleBackgroundExport()} className="w-full">
+									{/* A computer feature: on a phone it would run with nothing to show how far it is. */}
+									<Button variant="outline" onClick={() => void handleBackgroundExport()} className="w-full max-[820px]:hidden">
 										Export in background
 									</Button>
 								</div>
