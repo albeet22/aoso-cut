@@ -23,7 +23,9 @@ const Toaster = ({ ...props }: ToasterProps) => {
 			theme={theme as ToasterProps["theme"]}
 			className="toaster group"
 			position={phone ? "top-center" : "bottom-right"}
-			offset={phone ? 12 : 20}
+			// Below the top bar, so a message never covers Export or Back.
+			offset={phone ? { top: 64 } : 20}
+			mobileOffset={{ top: 64, left: 12, right: 12 }}
 			toastOptions={{
 				classNames: {
 					toast:

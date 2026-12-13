@@ -414,6 +414,10 @@ if (process.env.SKIP_CAPTIONS !== "1") {
 	await tap("Export");
 	const savedAgain = await waitFor(() => [...document.querySelectorAll("[data-sonner-toast]")].filter((t) => /^Saved /.test(t.textContent.trim())).length > 0, 300, "the export with sound");
 	log("export with sound", savedAgain ? "saved" : "not saved");
+	if (!savedAgain) {
+		await shot("export-with-sound");
+		log("screen", (await page.evaluate(() => document.body.innerText)).replace(/\s+/g, " ").slice(0, 600));
+	}
 }
 
 const serious = errors.filter((e) => !/favicon|ResizeObserver|Failed to load resource/.test(e));
