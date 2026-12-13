@@ -4465,6 +4465,17 @@ export const AR: Record<string, string> = {
 	Resize: "تغيير الحجم",
 	"Drag handle": "مقبض السحب",
 	"Pick a colour": "اختر لوناً",
+	// 1.17.1: remaining Arabic text
+	Dark: "داكن",
+	"Tap an effect to add it at the playhead. It appears as a bar on the timeline: drag it to move it and drag its edges to change its length.": "اضغط على تأثير لإضافته عند مؤشر التشغيل. يظهر كشريط على الخط الزمني: اسحبه لتحريكه واسحب طرفيه لتغيير مدته.",
+	"Select a clip on the timeline. The transition plays on the cut between it and the clip before it.": "حدد مقطعاً على الخط الزمني. يعمل الانتقال عند القطع بينه وبين المقطع الذي قبله.",
+	"Select a clip, sticker or text on the timeline, then pick an animation below.": "حدد مقطعاً أو ملصقاً أو نصاً على الخط الزمني، ثم اختر حركة من الأسفل.",
+	"Zoom & spin": "تكبير ودوران",
+	Wipes: "مسح",
+	"Slide from right": "انزلاق من اليمين",
+	"Slide from left": "انزلاق من اليسار",
+	"Drop & bounce": "سقوط وارتداد",
+	Wipe: "مسح",
 };
 
 /** Dynamic text: patterns with numbers or names. */

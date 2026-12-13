@@ -21,6 +21,13 @@ DEVTOOLS_URL=http://127.0.0.1:9222 node mobile/test/device-test.mjs "$OUT" || ST
 echo "--- files saved on the phone:"
 adb shell ls -la "'/sdcard/Movies/AOSO CUT/'" || STATUS=1
 adb exec-out screencap -p > "$OUT/99-final.png"
+# Every saved video: its streams (the export with sound should have AAC audio).
+mkdir -p "$OUT/movies"
+adb pull "/sdcard/Movies/AOSO CUT/." "$OUT/movies" >/dev/null 2>&1 || true
+for f in "$OUT"/movies/*; do
+  [ -f "$f" ] || continue
+  echo "saved video: $(basename "$f"): $(ffprobe -v error -show_entries stream=codec_type,codec_name -of csv=p=0 "$f" | tr '\n' ' ')"
+done
 # The exported video must show the picture (not black): look at a frame.
 adb pull "/sdcard/Movies/AOSO CUT/New project.mp4" "$OUT/export.mp4" || STATUS=1
 if [ -f "$OUT/export.mp4" ]; then

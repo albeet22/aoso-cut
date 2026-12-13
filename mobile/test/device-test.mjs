@@ -400,6 +400,20 @@ if (process.env.SKIP_CAPTIONS !== "1") {
 	await shot("captions-added");
 	if (!/captions added/.test(result)) fail("auto captions didn't finish");
 	else if (!captionTexts.join(" ").toLowerCase().includes("video")) fail("the captions don't contain the spoken words");
+
+	// 7. Export again, now with sound, so the audio codec can be checked
+	//    (MP4 should carry AAC: Opus in MP4 doesn't play everywhere).
+	if (await page.evaluate(() => Boolean(document.querySelector("[data-clip-actions]")))) {
+		await tap("Done", "[data-clip-actions]");
+		await sleep(600);
+	}
+	await page.evaluate(() => document.querySelectorAll("[data-sonner-toast] button").forEach((b) => b.click()));
+	await sleep(1000);
+	await tap("Export");
+	await sleep(2000);
+	await tap("Export");
+	const savedAgain = await waitFor(() => [...document.querySelectorAll("[data-sonner-toast]")].filter((t) => /^Saved /.test(t.textContent.trim())).length > 0, 300, "the export with sound");
+	log("export with sound", savedAgain ? "saved" : "not saved");
 }
 
 const serious = errors.filter((e) => !/favicon|ResizeObserver|Failed to load resource/.test(e));

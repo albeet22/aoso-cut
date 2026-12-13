@@ -1,5 +1,6 @@
 "use client";
 
+import { getLanguage } from "@/i18n/language";
 import { IS_ANDROID_APP, editorHref } from "@/app-target";
 import { getAndroid } from "@/android/bridge";
 import { getDesktop } from "@/desktop/bridge";
@@ -649,7 +650,7 @@ function NewProjectButton() {
 
 	const handleCreateProject = async () => {
 		const projectId = await editor.project.createNewProject({
-			name: "New project",
+			name: defaultProjectName(),
 		});
 		router.push(editorHref(projectId));
 	};
@@ -1155,7 +1156,7 @@ function EmptyState() {
 	const handleCreateProject = async () => {
 		try {
 			const projectId = await editor.project.createNewProject({
-				name: "New project",
+				name: defaultProjectName(),
 			});
 			router.push(editorHref(projectId));
 		} catch (error) {
@@ -1213,4 +1214,9 @@ function EmptyState() {
 			</Button>
 		</div>
 	);
+}
+
+/** New projects are named in the interface's language (the name is data, not translated later). */
+function defaultProjectName(): string {
+	return getLanguage() === "ar" ? "مشروع جديد" : "New project";
 }
