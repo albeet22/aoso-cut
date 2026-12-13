@@ -37,7 +37,8 @@ import {
 	type ReactNode,
 } from "react";
 import { useContainerSize } from "@/hooks/use-container-size";
-import type { MediaTime } from "@/wasm";
+import { type MediaTime, TICKS_PER_SECOND } from "@/wasm";
+import { BASE_TIMELINE_PIXELS_PER_SECOND, TIMELINE_ZOOM_MAX } from "@/timeline/scale";
 import type { ElementDragView, DropTarget } from "@/timeline";
 import { TimelineTrackContent } from "./timeline-track";
 import { TimelinePlayhead } from "./timeline-playhead";
@@ -51,6 +52,7 @@ import {
 	TIMELINE_CONTENT_TOP_PADDING_PX,
 	TIMELINE_TRACK_GAP_PX,
 	TIMELINE_TRACK_LABELS_COLUMN_WIDTH_PX,
+	trackLabelsColumnWidth,
 	KEYFRAME_LANE_HEIGHT_PX,
 } from "./layout";
 import { useElementInteraction } from "@/timeline/hooks/element/use-element-interaction";
@@ -206,6 +208,24 @@ export function Timeline() {
 		[tracks, expandedElementIds],
 	);
 
+	// A new project's timeline fits its clips each time clips are added (like
+	// phone editors) until the person zooms themselves. Moving or trimming never
+	// re-zooms (that would throw off a drag); opened projects keep their zoom.
+	const clipCount = tracks.reduce((n, track) => n + track.elements.length, 0);
+	const autoFitRef = useRef(!(timelineDuration > 0) && (savedViewState?.zoomLevel ?? 1) === 1);
+	const fittedCountRef = useRef(0);
+	useEffect(() => {
+		if (!autoFitRef.current || timelineDuration <= 0 || !tracksContainerWidth) return;
+		if (clipCount <= fittedCountRef.current) {
+			fittedCountRef.current = clipCount;
+			return;
+		}
+		fittedCountRef.current = clipCount;
+		const seconds = timelineDuration / TICKS_PER_SECOND;
+		const fit = (tracksContainerWidth * 0.85) / (seconds * BASE_TIMELINE_PIXELS_PER_SECOND);
+		setZoomLevel(Math.min(TIMELINE_ZOOM_MAX, Math.max(minZoomLevel, fit)));
+	}, [clipCount, timelineDuration, tracksContainerWidth, minZoomLevel, setZoomLevel]);
+
 	// Stable refs so the wheel listener never goes stale
 	const setZoomLevelRef = useRef(setZoomLevel);
 	useEffect(() => {
@@ -250,6 +270,7 @@ export function Timeline() {
 
 			if (isZoom) {
 				e.preventDefault();
+				autoFitRef.current = false;
 				const normalizedDelta = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
 				pendingZoomDelta += normalizedDelta;
 
@@ -449,7 +470,10 @@ export function Timeline() {
 			<TimelineToolbar
 				zoomLevel={zoomLevel}
 				minZoom={minZoomLevel}
-				setZoomLevel={({ zoom }) => setZoomLevel(zoom)}
+				setZoomLevel={({ zoom }) => {
+					autoFitRef.current = false;
+					setZoomLevel(zoom);
+				}}
 			/>
 
 			<div className="relative flex flex-1 overflow-hidden" ref={timelineRef}>
@@ -644,10 +668,14 @@ function TrackLabelsPanel({
 		[tracks, expandedElementIds],
 	);
 
+	// Measured after the first paint, so the server and the browser agree.
+	const [labelsWidth, setLabelsWidth] = useState(TIMELINE_TRACK_LABELS_COLUMN_WIDTH_PX);
+	useEffect(() => setLabelsWidth(trackLabelsColumnWidth()), []);
+
 	return (
 		<div
 			className="flex shrink-0 flex-col border-r"
-			style={{ width: `${TIMELINE_TRACK_LABELS_COLUMN_WIDTH_PX}px` }}
+			style={{ width: `${labelsWidth}px` }}
 		>
 			<div
 				className="shrink-0"
@@ -677,7 +705,7 @@ function TrackLabelsPanel({
 										}}
 									>
 										<div
-											className="flex shrink-0 items-center justify-end gap-2 px-3"
+											className="flex shrink-0 items-center justify-end gap-2 px-3 [@media(max-width:820px)]:gap-1 [@media(max-width:820px)]:px-1.5"
 											style={{ height: `${baseHeight}px` }}
 										>
 											{canTrackHaveAudio(track) && (

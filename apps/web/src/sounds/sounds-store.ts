@@ -223,7 +223,9 @@ export const useSoundsStore = create<SoundsStore>((set, get) => ({
 
 			const arrayBuffer = await response.arrayBuffer();
 			const audioContext = new AudioContext();
-			const buffer = await audioContext.decodeAudioData(arrayBuffer);
+			const buffer = await audioContext.decodeAudioData(arrayBuffer).finally(() => {
+				void audioContext.close().catch(() => {});
+			});
 
 			const element = buildLibraryAudioElement({
 				sourceUrl: audioUrl,

@@ -72,7 +72,13 @@ export async function decodeAudioToFloat32({
 }): Promise<DecodedAudio> {
 	const audioContext = createAudioContext({ sampleRate });
 	const arrayBuffer = await audioBlob.arrayBuffer();
-	const audioBuffer = await audioContext.decodeAudioData(arrayBuffer);
+	let audioBuffer: AudioBuffer;
+	try {
+		audioBuffer = await audioContext.decodeAudioData(arrayBuffer);
+	} finally {
+		// Browsers allow only a few open audio contexts; decoded data outlives it.
+		void audioContext.close().catch(() => {});
+	}
 
 	// mix down to mono
 	const numChannels = audioBuffer.numberOfChannels;
@@ -656,8 +662,30 @@ export async function createTimelineAudioBuffer({
 	sampleRate?: number;
 	audioContext?: AudioContext;
 }): Promise<AudioBuffer | null> {
-	const context = audioContext ?? createAudioContext({ sampleRate });
+	// A context made here is closed when done: phones allow only a few open ones,
+	// and the sound analysis calls this on every timeline change.
+	const ownContext = audioContext ? null : createAudioContext({ sampleRate });
+	const context = audioContext ?? (ownContext as AudioContext);
+	try {
+		return await mixTimelineAudio({ tracks, mediaAssets, duration, sampleRate, context });
+	} finally {
+		if (ownContext) void ownContext.close().catch(() => {});
+	}
+}
 
+async function mixTimelineAudio({
+	tracks,
+	mediaAssets,
+	duration,
+	sampleRate,
+	context,
+}: {
+	tracks: SceneTracks;
+	mediaAssets: MediaAsset[];
+	duration: number;
+	sampleRate: number;
+	context: AudioContext;
+}): Promise<AudioBuffer | null> {
 	const audioElements = await collectAudioElements({
 		tracks,
 		mediaAssets,

@@ -2,7 +2,7 @@
 // Copyright (C) 2026 AWS ALRAMMAHI
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { FontPicker } from "@/components/ui/font-picker";
 import { Slider } from "@/components/ui/slider";
@@ -36,6 +36,15 @@ export function CaptionStyleSection() {
 			if (applied > 0) toast.success(`Applied to ${applied} captions`, { duration: 1500 });
 			else toast.info("Saved for your next captions");
 		}
+	};
+
+	// Colour pickers apply as you pick (phones may never "blur" them), but only
+	// once the colour settles, so one pick is one step to undo.
+	const colourTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+	const pickLater = (patch: Partial<CaptionStyle>) => {
+		set(patch);
+		if (colourTimer.current) clearTimeout(colourTimer.current);
+		colourTimer.current = setTimeout(() => void change(patch, true), 300);
 	};
 
 	const fontFamily = style.fontFamily ?? String(first?.params.fontFamily ?? "Arial");
@@ -114,8 +123,7 @@ export function CaptionStyleSection() {
 						<input
 							type="color"
 							value={/^#[0-9a-f]{6}$/i.test(color) ? color : "#ffffff"}
-							onChange={(e) => set({ color: e.target.value })}
-							onBlur={(e) => void change({ color: e.target.value }, true)}
+							onChange={(e) => pickLater({ color: e.target.value })}
 							className="h-7 w-12 cursor-pointer rounded border"
 							aria-label="Text colour"
 						/>
@@ -186,8 +194,7 @@ export function CaptionStyleSection() {
 							<input
 								type="color"
 								value={style.reveal.color ?? DEFAULT_KARAOKE_COLOR}
-								onChange={(e) => set({ reveal: { type: "karaoke", color: e.target.value } })}
-								onBlur={(e) => void change({ reveal: { type: "karaoke", color: e.target.value } }, true)}
+								onChange={(e) => pickLater({ reveal: { type: "karaoke", color: e.target.value } })}
 								className="h-7 w-12 cursor-pointer rounded border"
 								aria-label="Karaoke colour"
 							/>

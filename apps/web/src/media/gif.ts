@@ -32,44 +32,52 @@ export async function gifToVideo(file: File): Promise<File | null> {
 		const count = Math.min(MAX_FRAMES, decoder.tracks.selectedTrack?.frameCount ?? 1);
 		if (count < 2) return null;
 
-		const frames: Array<{ bitmap: ImageBitmap; seconds: number }> = [];
+		// First pass: only the frame lengths (pictures are closed at once).
+		const lengths: number[] = [];
+		let width = 0;
+		let height = 0;
 		for (let i = 0; i < count; i++) {
 			const { image } = await decoder.decode({ frameIndex: i });
 			// GIFs say 0 or 10 ms when they mean "as fast as allowed": browsers use 100 ms.
 			const ms = (image.duration ?? 100_000) / 1000;
-			frames.push({ bitmap: await createImageBitmap(image), seconds: ms <= 10 ? 0.1 : ms / 1000 });
+			lengths.push(ms <= 10 ? 0.1 : ms / 1000);
+			width = Math.max(width, image.displayWidth);
+			height = Math.max(height, image.displayHeight);
 			image.close();
 		}
-		const width = frames[0].bitmap.width + (frames[0].bitmap.width % 2);
-		const height = frames[0].bitmap.height + (frames[0].bitmap.height % 2);
-		const loopSeconds = frames.reduce((sum, f) => sum + f.seconds, 0);
+		width += width % 2;
+		height += height % 2;
+		const loopSeconds = lengths.reduce((sum, s) => sum + s, 0);
 		const loops = Math.max(1, Math.ceil(MIN_SECONDS / Math.max(0.05, loopSeconds)));
 
 		const codec = (await canEncodeVideo("vp9", { width, height })) ? "vp9" : (await canEncodeVideo("vp8", { width, height })) ? "vp8" : null;
 		if (!codec) return null;
 		const output = new Output({ format: new WebMOutputFormat(), target: new BufferTarget() });
 		const source = new VideoSampleSource({ codec, bitrate: 2_000_000, alpha: "keep", keyFrameInterval: 1 });
-		output.addVideoTrack(source, { frameRate: Math.min(60, Math.round(frames.length / loopSeconds) || 10) });
+		output.addVideoTrack(source, { frameRate: Math.min(60, Math.round(count / loopSeconds) || 10) });
 		await output.start();
 
+		// Second pass: each frame is decoded, encoded and let go, so even a big
+		// GIF needs memory for one picture at a time.
 		const canvas = new OffscreenCanvas(width, height);
 		const context = canvas.getContext("2d");
 		if (!context) return null;
 		let time = 0;
 		for (let loop = 0; loop < loops; loop++) {
-			for (const frame of frames) {
+			for (let i = 0; i < count; i++) {
+				const { image } = await decoder.decode({ frameIndex: i });
 				context.clearRect(0, 0, width, height);
-				context.drawImage(frame.bitmap, 0, 0);
-				const sample = new VideoSample(canvas, { timestamp: time, duration: frame.seconds });
+				context.drawImage(image, 0, 0);
+				image.close();
+				const sample = new VideoSample(canvas, { timestamp: time, duration: lengths[i] });
 				try {
 					await source.add(sample);
 				} finally {
 					sample.close();
 				}
-				time += frame.seconds;
+				time += lengths[i];
 			}
 		}
-		for (const frame of frames) frame.bitmap.close();
 		source.close();
 		await output.finalize();
 		const buffer = (output.target as BufferTarget).buffer;

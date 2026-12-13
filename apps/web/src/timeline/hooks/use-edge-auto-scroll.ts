@@ -43,6 +43,9 @@ export function useEdgeAutoScroll({
 			const mouseXRelative = mouseX - viewportRect.left;
 
 			const viewportWidth = rulerViewport.clientWidth;
+			// On a phone the timeline is narrow: a 100 px zone at each side would
+			// cover most of it, so the zone shrinks with the timeline.
+			const zone = Math.max(24, Math.min(edgeThreshold, viewportWidth * 0.12));
 			const intrinsicContentWidth = rulerViewport.scrollWidth;
 			const effectiveContentWidth = Math.max(
 				contentWidth,
@@ -52,16 +55,16 @@ export function useEdgeAutoScroll({
 
 			let scrollSpeed = 0;
 
-			if (mouseXRelative < edgeThreshold && rulerViewport.scrollLeft > 0) {
+			if (mouseXRelative < zone && rulerViewport.scrollLeft > 0) {
 				const edgeDistance = Math.max(0, mouseXRelative);
-				const intensity = 1 - edgeDistance / edgeThreshold;
+				const intensity = 1 - edgeDistance / zone;
 				scrollSpeed = -maxScrollSpeed * intensity;
 			} else if (
-				mouseXRelative > viewportWidth - edgeThreshold &&
+				mouseXRelative > viewportWidth - zone &&
 				rulerViewport.scrollLeft < scrollMax
 			) {
 				const edgeDistance = Math.max(0, viewportWidth - mouseXRelative);
-				const intensity = 1 - edgeDistance / edgeThreshold;
+				const intensity = 1 - edgeDistance / zone;
 				scrollSpeed = maxScrollSpeed * intensity;
 			}
 
