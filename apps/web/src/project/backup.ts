@@ -12,6 +12,7 @@
  * Media is streamed in and out, and the manifest sits at the end, so a backup
  * of a 4GB video never has to fit in memory.
  */
+import { savePicker } from "@/utils/file-pickers";
 import { storageService } from "@/services/storage/service";
 import type { TProject } from "@/project/types";
 import type { MediaType } from "@/media/types";
@@ -303,7 +304,7 @@ export async function saveProjectBackup({
 			};
 			result.path = desktop.path;
 		} else {
-			const picker = (window as unknown as { showSaveFilePicker?: SavePicker }).showSaveFilePicker;
+			const picker = savePicker<SavePicker>();
 			if (typeof picker !== "function") {
 				throw new Error("Saving files isn't supported here");
 			}

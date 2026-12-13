@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 // Copyright (C) 2026 AWS ALRAMMAHI
 /** Still pictures out of the project: the frame under the playhead, or every Nth frame. */
+import { folderPicker, savePicker } from "@/utils/file-pickers";
 import { toast } from "sonner";
 import type { EditorCore } from "@/core";
 import { downloadBuffer } from "@/export";
@@ -58,7 +59,7 @@ export async function saveCurrentFrame(editor: EditorCore, format: ImageFormat):
 	}
 	const blob = await canvasBlob(canvas, format);
 	const filename = `${safeName(editor.project.getActive().metadata.name)} ${stamp(time)}${EXT[format]}`;
-	const picker = (window as unknown as { showSaveFilePicker?: Picker }).showSaveFilePicker;
+	const picker = savePicker<Picker>();
 	try {
 		if (typeof picker === "function") {
 			const handle = await picker({
@@ -96,7 +97,7 @@ export async function exportImageSequence(
 	}
 	const name = safeName(editor.project.getActive().metadata.name);
 	const times = sequenceTimes(duration, perSecond);
-	const dirPicker = (window as unknown as { showDirectoryPicker?: DirPicker }).showDirectoryPicker;
+	const dirPicker = folderPicker<DirPicker>();
 	let folder: Awaited<ReturnType<DirPicker>> | null = null;
 	if (typeof dirPicker === "function") {
 		try {

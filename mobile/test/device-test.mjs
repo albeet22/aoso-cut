@@ -44,8 +44,15 @@ if (process.env.DEVTOOLS_URL) {
 	await page.evaluateOnNewDocument(() => {
 		const files = {};
 		window.__saved = files;
-		// Android's WebView has no save dialog.
-		Object.defineProperty(window, "showSaveFilePicker", { value: undefined, configurable: true });
+		// Like newer Android WebViews: the save and folder dialogs are listed but
+		// can't open (cancelled at once). The app must not depend on them.
+		window.__pickerCalls = 0;
+		const broken = async () => {
+			window.__pickerCalls++;
+			throw new DOMException("The user aborted a request.", "AbortError");
+		};
+		Object.defineProperty(window, "showSaveFilePicker", { value: broken, configurable: true });
+		Object.defineProperty(window, "showDirectoryPicker", { value: broken, configurable: true });
 		window.Capacitor = {
 			isNativePlatform: () => true,
 			Plugins: {
@@ -548,6 +555,10 @@ if (process.env.SKIP_CAPTIONS !== "1") {
 		fail(`Back button: ${error instanceof Error ? error.message : error} (did the app close?)`);
 	}
 }
+
+const pickerCalls = await page.evaluate(() => window.__pickerCalls ?? 0).catch(() => 0);
+log("save dialogs asked for", pickerCalls);
+if (pickerCalls > 0) fail("the Android app asked for the browser's save dialog (it can't open on newer WebViews)");
 
 const serious = errors.filter((e) => !/favicon|ResizeObserver|Failed to load resource/.test(e));
 log("errors", serious.length, JSON.stringify(serious.slice(0, 10)));

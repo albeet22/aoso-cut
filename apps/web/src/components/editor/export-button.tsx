@@ -1,5 +1,6 @@
 "use client";
 
+import { folderPicker, savePicker } from "@/utils/file-pickers";
 import { TICKS_PER_SECOND } from "@/wasm";
 import { bitrateFor } from "@/services/renderer/scene-exporter";
 import { useEffect, useRef, useState } from "react";
@@ -226,11 +227,7 @@ function ExportPopover({
 		const desktopTarget = await pickDesktopTarget(filename, ".mp4");
 		if (desktopTarget === null) return;
 		if (desktopTarget) writable = desktopTarget.writable;
-		const picker = desktopTarget ? undefined : (
-			window as unknown as {
-				showSaveFilePicker?: (options: unknown) => Promise<{ createWritable: () => Promise<WritableStream> }>;
-			}
-		).showSaveFilePicker;
+		const picker = desktopTarget ? undefined : savePicker<(options: unknown) => Promise<{ createWritable: () => Promise<WritableStream> }>>();
 		if (typeof picker === "function") {
 			try {
 				const handle = await picker({ suggestedName: filename, types: [{ description: "MP4 file", accept: { "video/mp4": [".mp4"] } }] });
@@ -270,11 +267,7 @@ function ExportPopover({
 		const desktopTarget = await pickDesktopTarget(filename, extension);
 		if (desktopTarget === null) return;
 		if (desktopTarget) writable = desktopTarget.writable;
-		const picker = desktopTarget ? undefined : (
-			window as unknown as {
-				showSaveFilePicker?: (options: unknown) => Promise<{ createWritable: () => Promise<WritableStream> }>;
-			}
-		).showSaveFilePicker;
+		const picker = desktopTarget ? undefined : savePicker<(options: unknown) => Promise<{ createWritable: () => Promise<WritableStream> }>>();
 		if (typeof picker === "function") {
 			try {
 				const handle = await picker({
@@ -319,14 +312,11 @@ function ExportPopover({
 		const desktopTarget = await pickDesktopTarget(filename, extension);
 		if (desktopTarget === null) return;
 		if (desktopTarget) writable = desktopTarget.writable;
-		const picker = desktopTarget ? undefined : (
-			window as unknown as {
-				showSaveFilePicker?: (options: unknown) => Promise<{
+		const picker = desktopTarget ? undefined : savePicker<(options: unknown) => Promise<{
 					createWritable: () => Promise<WritableStream>;
-				}>;
-			}
-		).showSaveFilePicker;
+				}>>();
 		if (typeof picker === "function") {
+			const askedAt = performance.now();
 			try {
 				const handle = await picker({
 					suggestedName: filename,
@@ -339,7 +329,9 @@ function ExportPopover({
 				});
 				writable = await handle.createWritable();
 			} catch (error) {
-				if (error instanceof DOMException && error.name === "AbortError") {
+				// Cancelled by the person. A "cancel" within half a second means the
+				// dialog never showed (some phones): download instead of doing nothing.
+				if (error instanceof DOMException && error.name === "AbortError" && performance.now() - askedAt > 500) {
 					return;
 				}
 				console.warn("Save picker unavailable, falling back to download:", error);
@@ -408,16 +400,12 @@ function ExportPopover({
 		if (shapes.length === 0) return;
 		const extension = getExportFileExtension({ format });
 		const mimeType = getExportMimeType({ format });
-		const dirPicker = (
-			window as unknown as {
-				showDirectoryPicker?: (options?: unknown) => Promise<{
+		const dirPicker = folderPicker<(options?: unknown) => Promise<{
 					getFileHandle: (
 						name: string,
 						options: { create: boolean },
 					) => Promise<{ createWritable: () => Promise<WritableStream> }>;
-				}>;
-			}
-		).showDirectoryPicker;
+				}>>();
 		let folder: Awaited<ReturnType<NonNullable<typeof dirPicker>>> | null = null;
 		if (typeof dirPicker === "function") {
 			try {

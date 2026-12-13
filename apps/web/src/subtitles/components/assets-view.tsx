@@ -1,3 +1,4 @@
+import { savePicker } from "@/utils/file-pickers";
 import { Button } from "@/components/ui/button";
 import { AutoCaptionsSection } from "@/auto-captions/auto-captions-section";
 import { CaptionStyleSection } from "./caption-style-section";
@@ -220,9 +221,7 @@ function CaptionTools() {
 		}
 		const name = `${editor.project.getActive().metadata.name || "captions"}.srt`;
 		const blob = new Blob(["\uFEFF", srt], { type: "application/x-subrip" });
-		const picker = (window as unknown as {
-			showSaveFilePicker?: (options: unknown) => Promise<{ createWritable: () => Promise<FileSystemWritableFileStream> }>;
-		}).showSaveFilePicker;
+		const picker = savePicker<(options: unknown) => Promise<{ createWritable: () => Promise<FileSystemWritableFileStream> }>>();
 		try {
 			if (picker) {
 				const handle = await picker({
