@@ -15,6 +15,7 @@ import { SlideshowMaker } from "@/slideshow/components/slideshow-maker";
 import { CollageMaker } from "@/collage/components/collage-maker";
 import { MyTemplates } from "@/user-presets/components/my-templates";
 import { BeatVideoCard } from "@/beat-sync/beat-video-card";
+import { LyricVideoCard } from "@/lyrics/lyric-video-card";
 
 /** Ready-made videos: pick photos/videos and the template does the rest. */
 export function TemplatesView() {
@@ -89,6 +90,7 @@ export function TemplatesView() {
 				}}
 			/>
 			<BeatVideoCard />
+			<LyricVideoCard />
 			<SlideshowMaker />
 			<CollageMaker />
 			<MyTemplates />

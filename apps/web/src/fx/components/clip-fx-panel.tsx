@@ -4,6 +4,7 @@
 
 
 import { useNearViewport } from "@/hooks/use-near-viewport";
+import { useQueuedPreview } from "@/hooks/preview-queue";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -296,37 +297,38 @@ export function FxCard({ def, isActive, onPick }: { def: FxDefinition; isActive:
 	const [isHovered, setIsHovered] = useState(false);
 	const near = useNearViewport(canvasRef);
 
+	const draw = (canvas: HTMLCanvasElement, time: number) => {
+		const ctx = canvas.getContext("2d");
+		if (!ctx) return;
+		// Drawn at the card's own size: a quarter of the work of 320 × 180.
+		const out = applyClipFx({
+			owner: owner.current,
+			source: getSample(),
+			width: canvas.width,
+			height: canvas.height,
+			fx: [{ id: "preview", type: def.id, amount: def.defaultAmount, enabled: true }],
+			time,
+			frameKey: "sample",
+		});
+		ctx.clearRect(0, 0, canvas.width, canvas.height);
+		ctx.drawImage(out, 0, 0, canvas.width, canvas.height);
+	};
+	const animating = isHovered && def.animated;
+	useQueuedPreview({ canvasRef, key: `fx:${def.id}`, enabled: near && !animating, draw: (canvas) => draw(canvas, 0.6) });
+
 	useEffect(() => {
 		const canvas = canvasRef.current;
-		if (!canvas || !near) return;
-		const draw = (time: number) => {
-			const ctx = canvas.getContext("2d");
-			if (!ctx) return;
-			const out = applyClipFx({
-				owner: owner.current,
-				source: getSample(),
-				width: 320,
-				height: 180,
-				fx: [{ id: "preview", type: def.id, amount: def.defaultAmount, enabled: true }],
-				time,
-				frameKey: "sample",
-			});
-			ctx.clearRect(0, 0, canvas.width, canvas.height);
-			ctx.drawImage(out, 0, 0, canvas.width, canvas.height);
-		};
-		if (!isHovered || !def.animated) {
-			draw(0.6);
-			return;
-		}
+		if (!canvas || !near || !animating) return;
 		let raf = 0;
 		const started = performance.now();
 		const loop = (now: number) => {
-			draw((now - started) / 1000);
+			draw(canvas, (now - started) / 1000);
 			raf = requestAnimationFrame(loop);
 		};
 		raf = requestAnimationFrame(loop);
 		return () => cancelAnimationFrame(raf);
-	}, [def, isHovered, near]);
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [def, animating, near]);
 
 	return (
 		<button

@@ -28,9 +28,12 @@ export function HandleButton({
 	onPointerMove,
 	onPointerUp,
 	children,
+	label,
 }: {
 	screen: { x: number; y: number };
 	cursor?: string;
+	/** What the handle does, for screen readers. */
+	label?: string;
 	hitAreaSize: number;
 	className?: string;
 	onPointerDown: (event: React.PointerEvent) => void;
@@ -41,6 +44,7 @@ export function HandleButton({
 	return (
 		<button
 			type="button"
+			aria-label={label ?? (cursor?.includes("resize") ? "Resize" : "Drag handle")}
 			className={cn(
 				"absolute flex items-center justify-center outline-none",
 				className,
@@ -178,8 +182,10 @@ export function IconHandle({
 	onPointerDown,
 	onPointerMove,
 	onPointerUp,
+	label,
 }: {
 	icon: IconSvgElement;
+	label?: string;
 	screen: { x: number; y: number };
 	onPointerDown: (event: React.PointerEvent) => void;
 	onPointerMove: (event: React.PointerEvent) => void;
@@ -189,6 +195,7 @@ export function IconHandle({
 		<HandleButton
 			screen={screen}
 			hitAreaSize={ICON_HANDLE_RADIUS * 2}
+			label={label}
 			className="rounded-full bg-white text-black shadow-sm"
 			onPointerDown={onPointerDown}
 			onPointerMove={onPointerMove}

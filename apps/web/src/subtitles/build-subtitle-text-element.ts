@@ -42,7 +42,7 @@ function measureLineWidth({
 	return ctx.measureText(text).width;
 }
 
-function wrapSubtitleText({
+export function wrapSubtitleText({
 	ctx,
 	text,
 	maxWidth,

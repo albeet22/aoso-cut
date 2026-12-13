@@ -653,6 +653,8 @@ export class ProjectManager {
 		const tracks = this.editor.scenes.getActiveScene().tracks;
 		const mediaAssets = this.editor.media.getAssets();
 		const duration = this.editor.timeline.getTotalDuration();
+		// An empty timeline has nothing worth showing.
+		if (!duration) return false;
 		const { canvasSize, background } = this.active.settings;
 
 		const scene = buildScene({
@@ -679,7 +681,17 @@ export class ProjectManager {
 			targetCanvas: tempCanvas,
 		});
 
-		const thumbnailDataUrl = tempCanvas.toDataURL("image/png");
+		// A small JPEG (~30 KB): a full-size PNG made every project several MB
+		// heavier to save and the project list slower to open.
+		const scale = Math.min(1, 480 / Math.max(canvasSize.width, canvasSize.height));
+		const small = document.createElement("canvas");
+		small.width = Math.max(1, Math.round(canvasSize.width * scale));
+		small.height = Math.max(1, Math.round(canvasSize.height * scale));
+		const smallCtx = small.getContext("2d");
+		if (!smallCtx) return false;
+		smallCtx.imageSmoothingQuality = "high";
+		smallCtx.drawImage(tempCanvas, 0, 0, small.width, small.height);
+		const thumbnailDataUrl = small.toDataURL("image/jpeg", 0.8);
 
 		await this.updateThumbnail({ thumbnail: thumbnailDataUrl });
 		return true;

@@ -1,6 +1,7 @@
 "use client";
 
 import { useNearViewport } from "@/hooks/use-near-viewport";
+import { useQueuedPreview } from "@/hooks/preview-queue";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -182,11 +183,14 @@ export function PresetCard({ preset, onPick }: { preset: TextPreset; onPick: () 
 
 	const style = useMemo(() => presetStyleParams(preset), [preset]);
 
-	useEffect(() => {
-		const canvas = canvasRef.current;
-		if (!canvas || !near) return;
-		drawPresetPreview({ canvas, preset, style });
-	}, [preset, style, fontReady, near]);
+	// Drawn through the shared queue; kept once its font has arrived.
+	useQueuedPreview({
+		canvasRef,
+		key: `text:${preset.id}:${fontReady ? 1 : 0}`,
+		enabled: near,
+		cacheable: fontReady,
+		draw: (canvas) => drawPresetPreview({ canvas, preset, style }),
+	});
 
 	return (
 		<button

@@ -3,6 +3,7 @@
 "use client";
 
 import { useNearViewport } from "@/hooks/use-near-viewport";
+import { useQueuedPreview } from "@/hooks/preview-queue";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useEditor } from "@/editor/use-editor";
@@ -82,13 +83,23 @@ function drawTitle(canvas: HTMLCanvasElement, title: TitleDefinition) {
 function TitleCard({ title, onPick, busy }: { title: TitleDefinition; onPick: () => void; busy: boolean }) {
 	const canvas = useRef<HTMLCanvasElement>(null);
 	const near = useNearViewport(canvas);
+	// Drawn through the shared queue; drawn again once web fonts arrive.
+	const [fontsReady, setFontsReady] = useState(false);
 	useEffect(() => {
-		if (!canvas.current || !near) return;
-		drawTitle(canvas.current, title);
-		// Redraw once web fonts arrive.
-		const el = canvas.current;
-		void document.fonts?.ready.then(() => drawTitle(el, title));
-	}, [title, near]);
+		if (!near) return;
+		let live = true;
+		void document.fonts?.ready.then(() => live && setFontsReady(true));
+		return () => {
+			live = false;
+		};
+	}, [near]);
+	useQueuedPreview({
+		canvasRef: canvas,
+		key: `title:${title.id}:${fontsReady ? 1 : 0}`,
+		enabled: near,
+		cacheable: fontsReady,
+		draw: (el) => drawTitle(el, title),
+	});
 	return (
 		<button
 			type="button"

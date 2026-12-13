@@ -4,6 +4,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useNearViewport } from "@/hooks/use-near-viewport";
+import { useQueuedPreview } from "@/hooks/preview-queue";
 import { useEditor } from "@/editor/use-editor";
 import { cn } from "@/utils/ui";
 import { ANIMATED_BACKGROUNDS, type AnimatedBackground } from "./presets";
@@ -37,14 +38,19 @@ function Thumb({ preset, selected, onSelect }: { preset: AnimatedBackground; sel
 	const [hovered, setHovered] = useState(false);
 	// A still frame for every thumbnail; it moves while hovered or chosen.
 	const moving = hovered || selected;
+	useQueuedPreview({
+		canvasRef: ref,
+		key: `bg:${preset.id}`,
+		enabled: near && !moving,
+		draw: (canvas) => {
+			const ctx = canvas.getContext("2d");
+			if (ctx) preset.draw(ctx, canvas.width, canvas.height, 3);
+		},
+	});
 	useEffect(() => {
 		const canvas = ref.current;
 		const ctx = canvas?.getContext("2d");
-		if (!canvas || !ctx || !near) return;
-		if (!moving) {
-			preset.draw(ctx, canvas.width, canvas.height, 3);
-			return;
-		}
+		if (!canvas || !ctx || !near || !moving) return;
 		let frame = 0;
 		const start = performance.now();
 		const tick = () => {

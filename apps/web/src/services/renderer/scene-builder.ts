@@ -1,4 +1,5 @@
 import type { ClipMotion } from "@/motion/definitions";
+import { useBatterySaver } from "@/power/battery-saver";
 import type { SceneTracks, TimelineTrack } from "@/timeline";
 import type { MediaAsset } from "@/media/types";
 import { RootNode } from "./nodes/root-node";
@@ -29,6 +30,17 @@ const PREVIEW_MAX_IMAGE_SIZE = 2048;
  * 1280 keeps decoding and GPU uploads light while still sharp in the panel.
  */
 const PREVIEW_MAX_VIDEO_SIZE = 1280;
+/** Phones show a small preview: smaller frames are faster to copy to the GPU. */
+const PHONE_PREVIEW_MAX_VIDEO_SIZE = 960;
+/** While the battery saver is on. */
+const SAVER_PREVIEW_MAX_VIDEO_SIZE = 640;
+
+/** Largest side, in pixels, of video frames decoded for the preview (export is unaffected). */
+function previewMaxVideoSize(): number {
+	if (typeof window === "undefined") return PREVIEW_MAX_VIDEO_SIZE;
+	if (useBatterySaver.getState().active) return SAVER_PREVIEW_MAX_VIDEO_SIZE;
+	return window.matchMedia?.("(max-width: 820px)").matches ? PHONE_PREVIEW_MAX_VIDEO_SIZE : PREVIEW_MAX_VIDEO_SIZE;
+}
 /** The blurred background is soft anyway, so it can decode much smaller. */
 const PREVIEW_MAX_BACKDROP_SIZE = 480;
 
@@ -102,7 +114,7 @@ function buildTrackNodes({
 							...previewSource({ mediaAsset, isPreview }),
 							url: mediaAsset.url,
 							streamKey: element.id,
-							...(isPreview && { maxDecodeSize: PREVIEW_MAX_VIDEO_SIZE }),
+							...(isPreview && { maxDecodeSize: previewMaxVideoSize() }),
 							duration: element.duration,
 							timeOffset: element.startTime,
 							trimStart: element.trimStart,

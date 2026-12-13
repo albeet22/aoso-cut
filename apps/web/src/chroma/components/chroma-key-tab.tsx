@@ -3,6 +3,7 @@
 "use client";
 
 import { useEditor } from "@/editor/use-editor";
+import { CutoutSection } from "@/cutout/cutout-section";
 import type { ClipFx } from "@/fx/definitions";
 import type { ImageElement, VideoElement } from "@/timeline";
 import { Slider } from "@/components/ui/slider";
@@ -105,6 +106,8 @@ export function ChromaKeyTab({
 	const color = key?.color ?? DEFAULT_KEY.color ?? "#00b140";
 
 	return (
+		<>
+		<CutoutSection element={element} trackId={trackId} />
 		<Section collapsible sectionKey={`${element.id}:chroma`}>
 			<SectionHeader>
 				<SectionTitle>Chroma key</SectionTitle>
@@ -186,6 +189,7 @@ export function ChromaKeyTab({
 				</div>
 			</SectionContent>
 		</Section>
+		</>
 	);
 }
 

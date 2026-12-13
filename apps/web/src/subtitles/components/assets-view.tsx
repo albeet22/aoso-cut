@@ -1,6 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { AutoCaptionsSection } from "@/auto-captions/auto-captions-section";
 import { CaptionStyleSection } from "./caption-style-section";
+import { TranslateSection } from "@/translate/translate-section";
 import { applyCaptionStyle, captionsOnTrack, useCaptionStyle } from "@/subtitles/caption-style";
 import { downloadBuffer } from "@/export";
 import { getAndroid } from "@/android/bridge";
@@ -161,6 +162,7 @@ export function Captions() {
 				<SectionContent className="flex flex-col gap-4 h-full pt-1">
 					<AutoCaptionsSection />
 					<CaptionStyleSection />
+					<TranslateSection />
 					<p className="text-muted-foreground text-sm">
 						Import a subtitle file (.srt or .ass) to add captions as editable
 						text on the timeline.

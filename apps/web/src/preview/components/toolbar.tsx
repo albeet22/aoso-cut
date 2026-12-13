@@ -62,7 +62,7 @@ export function PreviewToolbar({
 						)}
 					</Button>
 				</GridPopover> */}
-				<Button variant="text" onClick={onToggleFullscreen}>
+				<Button variant="text" onClick={onToggleFullscreen} aria-label="Full screen" title="Full screen">
 					<HugeiconsIcon icon={FullScreenIcon} />
 				</Button>
 			</div>
@@ -210,6 +210,8 @@ function PlayPauseButton() {
 		<Button
 			variant="text"
 			size="icon"
+			aria-label={isPlaying ? "Pause" : "Play"}
+			title={isPlaying ? "Pause" : "Play"}
 			onClick={() => invokeAction("toggle-play")}
 		>
 			<HugeiconsIcon icon={isPlaying ? PauseIcon : PlayIcon} />

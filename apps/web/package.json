@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "bun run build:workers && next dev --turbopack",
     "build": "bun run build:workers && next build",
-    "build:workers": "bun build src/auto-captions/worker.ts --outfile public/workers/auto-captions.js --target browser --format esm --minify",
+    "build:workers": "bun build src/auto-captions/worker.ts --outfile public/workers/auto-captions.js --target browser --format esm --minify && bun build src/cutout/worker.ts --outfile public/workers/cutout.js --target browser --format esm --minify && bun build src/translate/worker.ts --outfile public/workers/translate.js --target browser --format esm --minify",
     "start": "next start",
     "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
     "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",

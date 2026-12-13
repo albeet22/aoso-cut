@@ -4,6 +4,7 @@
 
 
 import { useNearViewport } from "@/hooks/use-near-viewport";
+import { useQueuedPreview } from "@/hooks/preview-queue";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { PanelView } from "@/components/editor/panels/assets/views/base-panel";
@@ -277,13 +278,16 @@ function TransitionCard({
 	const [isHovered, setIsHovered] = useState(false);
 	const near = useNearViewport(canvasRef);
 
+	useQueuedPreview({
+		canvasRef,
+		key: `transition:${definition.id}`,
+		enabled: near && !isHovered,
+		draw: (canvas) => drawTransitionPreview({ canvas, definition, p: 0.5 }),
+	});
+
 	useEffect(() => {
 		const canvas = canvasRef.current;
-		if (!canvas || !near) return;
-		if (!isHovered) {
-			drawTransitionPreview({ canvas, definition, p: 0.5 });
-			return;
-		}
+		if (!canvas || !near || !isHovered) return;
 		let frame = 0;
 		const started = performance.now();
 		const loop = (now: number) => {

@@ -497,6 +497,8 @@ const ColorPicker = forwardRef<HTMLDivElement, ColorPickerProps>(
 						<button
 							className="size-4.5 relative cursor-pointer overflow-hidden rounded-sm border hover:ring-1 hover:ring-foreground/20"
 							type="button"
+							aria-label="Pick a colour"
+							title="Pick a colour"
 						>
 							<span
 								className="absolute inset-0 dark:invert"

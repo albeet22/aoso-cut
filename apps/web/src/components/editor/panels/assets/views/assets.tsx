@@ -576,6 +576,7 @@ function MediaActions({
 						<Button
 							size="icon"
 							variant="ghost"
+							aria-label={mediaViewMode === "grid" ? "Switch to list view" : "Switch to grid view"}
 							onClick={() =>
 								setMediaViewMode(mediaViewMode === "grid" ? "list" : "grid")
 							}
@@ -604,6 +605,7 @@ function MediaActions({
 								<Button
 									size="icon"
 									variant="ghost"
+									aria-label="Sort media"
 									disabled={isProcessing}
 									className="items-center justify-center"
 								>

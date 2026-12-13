@@ -135,6 +135,7 @@ export function TransformHandles({
 			})}
 			<IconHandle
 				icon={Rotate01Icon}
+				label="Rotate"
 				screen={rotationHandleScreen}
 				onPointerDown={(event) => handleRotationPointerDown({ event })}
 				onPointerMove={onPointerMove}
