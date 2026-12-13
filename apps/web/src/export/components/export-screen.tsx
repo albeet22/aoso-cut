@@ -9,6 +9,8 @@ import { Button } from "@/components/ui/button";
 import { useEditor } from "@/editor/use-editor";
 import { useExportQueue } from "@/export/queue";
 import { useExportScreen } from "@/export/export-screen-store";
+import { useBackButton } from "@/android/back";
+import { toast } from "sonner";
 
 /** Share of the ring for making the video; the rest is saving it. */
 const MAKING_SHARE = 0.92;
@@ -80,6 +82,24 @@ export function ExportScreen() {
 	}, [isMaking]);
 
 	useWakeLock(visible && (phase === "making" || phase === "saving"));
+
+	// Back doesn't leave while the video is made (Cancel does that); once
+	// it's finished, Back closes this page.
+	useBackButton(() => {
+		const state = useExportScreen.getState();
+		if (!state.watching) return false;
+		if (state.phase === "done" || state.phase === "failed") {
+			state.close();
+			editor.project.clearExportState();
+		} else {
+			toast.info("The export goes on", { description: "To stop it, tap Cancel export." });
+		}
+		return true;
+	}, 10);
+
+	// Leaving the editor anyway: the page isn't shown again in the next
+	// project, and saving reports with messages instead.
+	useEffect(() => () => useExportScreen.getState().close(), []);
 
 	if (!visible) return null;
 

@@ -7,10 +7,9 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { useAssetsPanelStore } from "@/components/editor/panels/assets/assets-panel-store";
 import { useEditor } from "@/editor/use-editor";
 import { type TimelineTrack, timelineTimeToSnappedPixels } from "@/timeline";
-import { findPreviousAdjacent } from "@/transitions/runtime";
+import { findTrackCuts } from "@/transitions/runtime";
+import { useElementSelection } from "@/timeline/hooks/element/use-element-selection";
 import { cn } from "@/utils/ui";
-
-const TRANSITION_TYPES = new Set(["video", "image", "sticker", "graphic"]);
 
 /** Asks the editor layout (phone: the bottom sheet) to show a tool. */
 export const OPEN_TOOL_EVENT = "aoso:open-tool";
@@ -22,14 +21,17 @@ export const OPEN_TOOL_EVENT = "aoso:open-tool";
  */
 export function TransitionJunctions({ track, zoomLevel }: { track: TimelineTrack; zoomLevel: number }) {
 	const editor = useEditor();
-	const cuts = track.elements.filter(
-		(element) => TRANSITION_TYPES.has(element.type) && findPreviousAdjacent({ track, element }) !== null,
-	);
+	const { isElementSelected } = useElementSelection();
+	const cuts = findTrackCuts(track);
 	if (cuts.length === 0) return null;
 	return (
 		<>
-			{cuts.map((element) => {
+			{cuts.map(({ element, previous }) => {
 				const has = "transitionIn" in element && Boolean(element.transitionIn);
+				// With a mouse, a selected clip's edge is for trimming: the button steps aside.
+				const nextToSelection =
+					isElementSelected({ trackId: track.id, elementId: element.id }) ||
+					isElementSelected({ trackId: track.id, elementId: previous.id });
 				const left = timelineTimeToSnappedPixels({ time: element.startTime, zoomLevel });
 				return (
 					<button
@@ -41,6 +43,7 @@ export function TransitionJunctions({ track, zoomLevel }: { track: TimelineTrack
 						className={cn(
 							"absolute top-1/2 z-[6] flex size-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-md border shadow-md",
 							has ? "border-primary bg-primary text-primary-foreground" : "border-white/70 bg-white text-neutral-900",
+							nextToSelection && "[@media(hover:hover)]:pointer-events-none [@media(hover:hover)]:opacity-40",
 						)}
 						style={{ left }}
 						onMouseDown={(event) => event.stopPropagation()}

@@ -19,4 +19,4 @@ export const TTS_CACHE = "aoso-tts";
 export type TtsDevice = "wasm" | "webgpu";
 
 /** About how much is downloaded the first time, in MB. */
-export const TTS_DOWNLOAD_MB = 133;
+export const TTS_DOWNLOAD_MB = 160;

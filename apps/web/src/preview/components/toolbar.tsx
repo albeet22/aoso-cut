@@ -16,7 +16,7 @@ import {
 } from "@hugeicons/core-free-icons";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Switch } from "@/components/ui/switch";
-import { usePhoneUi } from "@/components/editor/phone-ui-store";
+import { useIsPhone, usePhoneUi } from "@/components/editor/phone-ui-store";
 import { mediaTimeToSeconds } from "@/wasm";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Separator } from "@/components/ui/separator";
@@ -42,10 +42,12 @@ export function PreviewToolbar({
 }: {
 	onToggleFullscreen: () => void;
 }) {
+	// Only one bar is mounted: both keep a running clock.
+	const phone = useIsPhone();
+	if (phone) return <PhonePreviewBar onToggleFullscreen={onToggleFullscreen} />;
 	return (
 		<>
-		<PhonePreviewBar onToggleFullscreen={onToggleFullscreen} />
-		<div className="grid grid-cols-[1fr_auto_1fr] items-center pb-3 pt-5 px-5 max-[820px]:hidden">
+		<div className="grid grid-cols-[1fr_auto_1fr] items-center pb-3 pt-5 px-5">
 			<TimecodeDisplay />
 			<PlayPauseButton />
 			<div className="justify-self-end flex items-center gap-2.5">
@@ -120,7 +122,7 @@ function PhonePreviewBar({ onToggleFullscreen }: { onToggleFullscreen: () => voi
 	const timelineTools = usePhoneUi((s) => s.timelineTools);
 	const setTimelineTools = usePhoneUi((s) => s.setTimelineTools);
 	return (
-		<div className="grid grid-cols-[1fr_auto_1fr] items-center px-2 py-1.5 min-[821px]:hidden" dir="ltr" data-phone-preview-bar>
+		<div className="grid grid-cols-[1fr_auto_1fr] items-center px-2 py-1.5" dir="ltr" data-phone-preview-bar>
 			<div className="flex items-center gap-0.5">
 				<Button variant="text" size="icon" className="size-10" aria-label="Undo" title="Undo" disabled={!canUndo} onClick={() => invokeAction("undo")}>
 					<HugeiconsIcon icon={ArrowTurnBackwardIcon} className="!size-6" />

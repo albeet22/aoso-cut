@@ -1,6 +1,8 @@
 "use client";
 
 import { getLanguage } from "@/i18n/language";
+// Defines the phone's Back button handling (closes open dialogs here).
+import "@/android/back";
 import { IS_ANDROID_APP, editorHref } from "@/app-target";
 import { getAndroid } from "@/android/bridge";
 import { getDesktop } from "@/desktop/bridge";

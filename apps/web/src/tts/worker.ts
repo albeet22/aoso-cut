@@ -35,7 +35,21 @@ export type TtsMessage =
 const post = (message: TtsMessage, transfer: Transferable[] = []) =>
 	(self as unknown as Worker).postMessage(message, transfer);
 
-ort.env.wasm.wasmPaths = `https://cdn.jsdelivr.net/npm/onnxruntime-web@${ort.env.versions.web}/dist/`;
+// The runtime's code is bundled in this worker; its .wasm file is downloaded
+// once and kept with the model, so speech works offline afterwards.
+const RUNTIME_WASM = `https://cdn.jsdelivr.net/npm/onnxruntime-web@${ort.env.versions.web}/dist/ort-wasm-simd-threaded.asyncify.wasm`;
+const RUNTIME_BYTES = 26_861_777;
+let runtimeReady = false;
+async function prepareRuntime(count: (n: number) => void): Promise<void> {
+	if (runtimeReady) return;
+	const bytes = await fetchCached(RUNTIME_WASM, count);
+	ort.env.wasm.wasmBinary = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+	runtimeReady = true;
+}
+
+/** The packed model's host (or the runtime's) couldn't be reached. */
+class Unreachable extends Error {}
+
 ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 1) : 1;
 
 interface Config {
@@ -113,10 +127,18 @@ function sessionOptions(device: TtsDevice): ort.InferenceSession.SessionOptions 
 /** The packed model (about 130 MB) from the AOSO CUT models branch. */
 async function loadPacked(device: TtsDevice): Promise<Engine> {
 	const text = (bytes: Uint8Array) => new TextDecoder().decode(bytes);
-	const manifest = JSON.parse(text(await fetchCached(`${TTS_PACK_BASE}/manifest.json`, () => {}))) as PackManifest;
+	let manifest: PackManifest;
+	try {
+		manifest = JSON.parse(text(await fetchCached(`${TTS_PACK_BASE}/manifest.json`, () => {}))) as PackManifest;
+	} catch (error) {
+		throw new Unreachable(error instanceof Error ? error.message : String(error));
+	}
 	const parts = Object.values(manifest.models);
 	const total =
-		parts.reduce((sum, m) => sum + m.graphBytes + m.chunks.reduce((s, c) => s + c.bytes, 0), 0) + manifest.voices.bytes + 290_000;
+		parts.reduce((sum, m) => sum + m.graphBytes + m.chunks.reduce((s, c) => s + c.bytes, 0), 0) +
+		manifest.voices.bytes +
+		290_000 +
+		(runtimeReady ? 0 : RUNTIME_BYTES);
 	let loaded = 0;
 	const count = (n: number) => {
 		loaded += n;
@@ -150,6 +172,7 @@ async function loadPacked(device: TtsDevice): Promise<Engine> {
 		}
 		downloaded.set(name, { graph, chunks });
 	}
+	await prepareRuntime(count);
 	post({ type: "loading", device });
 	const sessions: Record<string, ort.InferenceSession> = {};
 	for (const [name, model] of Object.entries(manifest.models)) {
@@ -201,6 +224,7 @@ async function loadUpstream(device: TtsDevice): Promise<Engine> {
 	const names = ["duration_predictor", "text_encoder", "vector_estimator", "vocoder"] as const;
 	const graphs: Uint8Array[] = [];
 	for (const name of names) graphs.push(await fetchCached(`${TTS_UPSTREAM_BASE}/onnx/${name}.onnx`, count));
+	await prepareRuntime(count);
 	post({ type: "loading", device });
 	const sessions: ort.InferenceSession[] = [];
 	for (let i = 0; i < names.length; i++) {
@@ -219,10 +243,10 @@ async function load(device: TtsDevice): Promise<Engine> {
 	try {
 		engine = await loadPacked(device);
 	} catch (error) {
-		const message = error instanceof Error ? error.message : String(error);
-		// Only a host that can't be reached sends us to the bigger original files.
-		if (!/fetch|network|HTTP 5\d\d|HTTP 404|Load failed/i.test(message)) throw error;
-		post({ type: "fallback", reason: message });
+		// Only when the packed model's own host can't be reached (blocked in
+		// some places) do we try the bigger original files.
+		if (!(error instanceof Unreachable)) throw error;
+		post({ type: "fallback", reason: error.message });
 		engine = await loadUpstream(device);
 	}
 	return engine;

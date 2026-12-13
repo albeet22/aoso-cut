@@ -52,6 +52,38 @@ export function findPreviousAdjacent({
  * Work out the transition windows for every clip on a track.
  * Returns element id -> sides (a clip can have an "in" and an "out").
  */
+/**
+ * Every cut on a track at once: each visual clip with the clip that ends
+ * where it starts (the same answer as findPreviousAdjacent, in n log n).
+ */
+export function findTrackCuts(track: TimelineTrack): Array<{ element: TimelineElement; previous: TimelineElement }> {
+	const tolerance = ADJACENT_TOLERANCE_SECONDS * TICKS_PER_SECOND;
+	const visual = (track.elements as TimelineElement[]).filter((e) => VISUAL_TYPES.has(e.type));
+	const enders = visual
+		.filter((e) => !("hidden" in e && e.hidden))
+		.map((e) => ({ end: e.startTime + e.duration, element: e }))
+		.sort((a, b) => a.end - b.end);
+	const cuts: Array<{ element: TimelineElement; previous: TimelineElement }> = [];
+	for (const element of visual) {
+		// First clip ending at or after start - tolerance.
+		let lo = 0;
+		let hi = enders.length;
+		while (lo < hi) {
+			const mid = (lo + hi) >> 1;
+			if (enders[mid].end < element.startTime - tolerance) lo = mid + 1;
+			else hi = mid;
+		}
+		let best: TimelineElement | null = null;
+		for (let i = lo; i < enders.length && enders[i].end <= element.startTime + tolerance; i++) {
+			const other = enders[i].element;
+			if (other.id === element.id) continue;
+			if (!best || other.startTime > best.startTime) best = other;
+		}
+		if (best) cuts.push({ element, previous: best });
+	}
+	return cuts;
+}
+
 export function buildTrackTransitions({
 	track,
 }: {

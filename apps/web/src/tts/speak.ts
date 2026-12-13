@@ -30,6 +30,8 @@ export const SENTENCE_GAP = 0.3;
 let worker: Worker | null = null;
 let idle: ReturnType<typeof setTimeout> | null = null;
 let busy = false;
+/** Ends the speech being made (set while one is). */
+let stopCurrent: (() => void) | null = null;
 
 /** The worker keeps the model in memory for a minute after use, then lets it go. */
 function getWorker(): Worker {
@@ -47,9 +49,12 @@ function releaseLater() {
 	}, 60_000);
 }
 
-/** Stops the speech being made. */
+/**
+ * Stops the speech being made, at once, even in the middle of the first
+ * download (the parts already downloaded are kept).
+ */
 export function cancelSpeech() {
-	worker?.postMessage({ type: "cancel" } satisfies TtsRequest);
+	stopCurrent?.();
 }
 
 /** Joins sentence audio with short gaps, and notes when each sentence is heard. */
@@ -93,6 +98,7 @@ export async function synthesize({
 	const w = getWorker();
 	try {
 		return await new Promise<Speech>((resolve, reject) => {
+			stopCurrent = () => reject(new Error("cancelled"));
 			const audio: Float32Array[] = [];
 			w.onerror = (event) => reject(new Error(event.message || "The speech worker stopped."));
 			w.onmessage = (event: MessageEvent<TtsMessage>) => {
@@ -130,6 +136,7 @@ export async function synthesize({
 		throw error;
 	} finally {
 		busy = false;
+		stopCurrent = null;
 		if (worker) releaseLater();
 	}
 }

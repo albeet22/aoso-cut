@@ -41,6 +41,7 @@ import { useEditor } from "@/editor/use-editor";
 import { importFilesToTimeline } from "@/media/quick-import";
 import { useTtsDraft } from "@/tts/draft";
 import { ScrollRow } from "./scroll-row";
+import { useBackButton } from "@/android/back";
 import { ExportScreen } from "@/export/components/export-screen";
 import { OPEN_TOOL_EVENT } from "@/timeline/components/transition-junctions";
 
@@ -70,6 +71,19 @@ export function MobileEditorLayout({ preview }: { preview: React.ComponentProps<
 		setActiveTab(tab);
 		setSheet((current) => (current?.kind === "tool" && current.tab === tab ? null : { kind: "tool", tab }));
 	};
+
+	// The phone's Back button closes what's open before it leaves the editor.
+	useBackButton(() => {
+		if (sheet) {
+			setSheet(null);
+			return true;
+		}
+		if (hasSelection) {
+			invokeAction("deselect-all");
+			return true;
+		}
+		return false;
+	});
 
 	// A tool asked for from the timeline (the transition button on a cut).
 	useEffect(() => {

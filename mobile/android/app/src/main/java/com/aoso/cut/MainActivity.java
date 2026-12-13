@@ -3,6 +3,8 @@
 package com.aoso.cut;
 
 import android.os.Bundle;
+
+import androidx.activity.OnBackPressedCallback;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 
@@ -22,5 +24,23 @@ public class MainActivity extends BridgeActivity {
         settings.setDatabaseEnabled(true);
         // Test builds can be inspected from a computer (chrome://inspect).
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG || BuildConfig.WEBVIEW_DEBUG);
+
+        // Back first asks the page (android/back.ts): it closes an open panel,
+        // menu or the export page, or leaves the editor for the project list.
+        // Only when the page doesn't use it does Android close the app.
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                webView.evaluateJavascript(
+                    "(function(){try{return window.__aosoBack?window.__aosoBack():''}catch(e){return ''}})()",
+                    value -> {
+                        if (value != null && value.contains("handled")) return;
+                        setEnabled(false);
+                        getOnBackPressedDispatcher().onBackPressed();
+                        setEnabled(true);
+                    }
+                );
+            }
+        });
     }
 }

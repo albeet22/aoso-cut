@@ -499,6 +499,36 @@ if (process.env.SKIP_CAPTIONS !== "1") {
 	}
 }
 
+// 8. The phone's Back button: it closes an open panel first, then leaves the
+//    editor for the project list, and doesn't close the app.
+{
+	const back = async () => {
+		if (process.env.DEVTOOLS_URL) execSync("adb shell input keyevent 4");
+		else await page.evaluate(() => window.__aosoBack?.());
+		await sleep(1500);
+	};
+	try {
+		if (await page.evaluate(() => Boolean(document.querySelector("[data-clip-actions]")))) {
+			await tap("Done", "[data-clip-actions]");
+			await sleep(600);
+		}
+		await openTool("Sounds");
+		await sleep(800);
+		const opened = await page.evaluate(() => Boolean(document.querySelector("[data-mobile-sheet]")));
+		await back();
+		const after = await page.evaluate(() => ({ sheet: Boolean(document.querySelector("[data-mobile-sheet]")), path: location.pathname }));
+		log("back with a panel open", JSON.stringify({ opened, ...after }));
+		if (!opened || after.sheet || !after.path.includes("/editor")) fail("Back didn't just close the open panel");
+		await back();
+		const page2 = await page.evaluate(() => location.pathname);
+		log("back in the editor", page2);
+		if (!page2.includes("/projects")) fail("Back in the editor didn't go to the project list");
+		await shot("after-back");
+	} catch (error) {
+		fail(`Back button: ${error instanceof Error ? error.message : error} (did the app close?)`);
+	}
+}
+
 const serious = errors.filter((e) => !/favicon|ResizeObserver|Failed to load resource/.test(e));
 log("errors", serious.length, JSON.stringify(serious.slice(0, 10)));
 if (serious.length) fail("errors in the page");

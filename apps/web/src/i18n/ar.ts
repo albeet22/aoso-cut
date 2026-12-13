@@ -4560,6 +4560,9 @@ export const AR: Record<string, string> = {
 	"Show timeline tools": "إظهار أدوات الخط الزمني",
 	"Light theme": "الوضع الفاتح",
 	"Dark theme": "الوضع الداكن",
+	// Back button (1.18.2)
+	"The export goes on": "التصدير مستمر",
+	"To stop it, tap Cancel export.": "لإيقافه اضغط «إلغاء التصدير».",
 };
 
 /** Dynamic text: patterns with numbers or names. */
