@@ -47,3 +47,24 @@ folder under `node_modules` or in its crate.
 
 Used for MP3 export. Source: https://github.com/Vanilagy/mediabunny (packages/mp3-encoder).
 It bundles the LAME MP3 encoder (GNU LGPL); see https://lame.sourceforge.io.
+
+## Models downloaded on first use
+
+These models are not part of the app. Each is downloaded when you first use
+its feature, kept in the app's cache, and keeps its own license.
+
+- Auto captions: Whisper by OpenAI (MIT License), ONNX conversions from
+  Hugging Face (Xenova, onnx-community).
+- Cutout: MODNet (Apache License 2.0) and ORMBG (Apache License 2.0).
+- Caption translation: OPUS-MT by Helsinki-NLP (CC-BY 4.0), ONNX by Xenova.
+- Text to speech: Supertonic 3, Copyright (c) 2026 Supertone Inc., under the
+  BigScience OpenRAIL-M License. AOSO CUT downloads a changed copy (weights
+  stored at lower precision so phones download less, turned back into full
+  precision on the device) from the `models` branch of this repository, where
+  `tts/supertonic-3/v1` holds the license, a note of the changes, and
+  `apps/web/scripts/tts/pack_supertonic.py` made the files. The license's
+  use-based restrictions apply to everyone who uses the voices; the app asks
+  each user to agree to them before the first download. Among other things,
+  the voices may not be used to impersonate anyone without their consent, to
+  deceive, harass or harm people, or without saying that published speech is
+  computer-generated.

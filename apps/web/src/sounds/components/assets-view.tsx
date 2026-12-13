@@ -39,6 +39,8 @@ import {
 import { HugeiconsIcon } from "@hugeicons/react";
 import { BuiltInSoundsView } from "@/sfx/components/built-in-sounds";
 import { MusicView } from "@/music/components/music-view";
+import { TextToSpeechSection } from "@/tts/tts-section";
+import { useTtsDraft } from "@/tts/draft";
 
 /** Picks sounds or music from the device and puts them on the timeline at the playhead. */
 function ImportAudioButton() {
@@ -76,14 +78,21 @@ function ImportAudioButton() {
 }
 
 export function SoundsView() {
+	// Text sent from a text clip ("Read aloud") opens "Text to speech".
+	const hasDraft = useTtsDraft((s) => s.text !== "");
+	const [tab, setTab] = useState(hasDraft ? "speech" : "built-in");
+	useEffect(() => {
+		if (hasDraft) setTab("speech");
+	}, [hasDraft]);
 	return (
 		<div className="flex h-full flex-col">
 			<div className="px-3 pt-4">
 				<ImportAudioButton />
 			</div>
-			<Tabs defaultValue="built-in" className="flex h-full min-h-0 flex-col">
+			<Tabs value={tab} onValueChange={setTab} className="flex h-full min-h-0 flex-col">
 				<div className="px-3 pt-4 pb-0">
-					<TabsList>
+					<TabsList className="max-w-full overflow-x-auto">
+						<TabsTrigger value="speech" data-tts-tab>Speak text</TabsTrigger>
 						<TabsTrigger value="built-in">Built-in</TabsTrigger>
 						<TabsTrigger value="music">Music</TabsTrigger>
 						<TabsTrigger value="sound-effects">Online</TabsTrigger>
@@ -91,6 +100,9 @@ export function SoundsView() {
 					</TabsList>
 				</div>
 				<Separator className="my-4" />
+				<TabsContent value="speech" className="mt-0 min-h-0 flex-1 overflow-y-auto p-3 pt-0">
+					<TextToSpeechSection />
+				</TabsContent>
 				<TabsContent
 					value="built-in"
 					className="mt-0 flex min-h-0 flex-1 flex-col p-5 pt-0"

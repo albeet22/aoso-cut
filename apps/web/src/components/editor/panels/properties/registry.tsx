@@ -35,6 +35,7 @@ import { ClipStyleSection } from "@/clip-style/components/clip-style-section";
 import { FollowMotionSection, VideoMotionTab } from "@/tracking/components/motion-tab";
 import { VoiceEffectsSection } from "@/audio-effects/components/voice-effects-section";
 import { LetterAnimSection } from "@/text/components/letter-anim-section";
+import { ReadAloudButton } from "@/tts/read-aloud-button";
 import { ClipPanSection } from "@/mixer/components/pan-section";
 import { BeatsSection } from "@/audio-effects/components/beats-section";
 import { ClipToolsSection, SilenceSection } from "@/smart-cut/components/smart-cut-sections";
@@ -268,6 +269,7 @@ function buildTextTab({ element }: { element: TextElement }): PropertiesTabDef {
 					sectionKey="text"
 				/>
 				<LetterAnimSection element={element} trackId={trackId} />
+				<ReadAloudButton element={element} />
 			</>
 		),
 	};

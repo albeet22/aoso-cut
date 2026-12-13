@@ -401,6 +401,44 @@ if (process.env.SKIP_CAPTIONS !== "1") {
 	if (!/captions added/.test(result)) fail("auto captions didn't finish");
 	else if (!captionTexts.join(" ").toLowerCase().includes("video")) fail("the captions don't contain the spoken words");
 
+	// 6b. Text to speech: the voice model (downloaded on first use) speaks a
+	//     sentence on the device and it lands on the timeline with captions.
+	if (process.env.SKIP_TTS !== "1") {
+		if (await page.evaluate(() => Boolean(document.querySelector("[data-clip-actions]")))) {
+			await tap("Done", "[data-clip-actions]");
+			await sleep(600);
+		}
+		await openTool("Sounds");
+		await tap("Speak text");
+		await sleep(1200);
+		if (!(await tap("I agree", "[data-tts]"))) fail("no licence agreement before the first voice");
+		await sleep(600);
+		await page.focus("[data-tts-text]");
+		await page.keyboard.type("Welcome to AOSO CUT. Make a beautiful video on your phone.");
+		await page.evaluate(() => [...document.querySelectorAll("[data-tts] label")].find((l) => /captions/.test(l.textContent))?.querySelector("input")?.click());
+		await shot("tts-panel");
+		const spokeAt = Date.now();
+		await tap("Add to timeline", "[data-tts]");
+		let ttsStatus = "";
+		let ttsResult = "";
+		while (Date.now() - spokeAt < 10 * 60_000) {
+			const status = await page.evaluate(() => document.querySelector("[data-tts-progress] span")?.textContent ?? "").catch(() => "");
+			if (status && status !== ttsStatus) log(`voice ${Math.round((Date.now() - spokeAt) / 1000)}s: ${status}`);
+			ttsStatus = status;
+			ttsResult = (await page.evaluate(() => [...document.querySelectorAll("[data-sonner-toast]")].map((t) => t.textContent.trim()).find((t) => /^Voice - .* added|Couldn't make the voice|Couldn't add the voice/.test(t)) ?? "").catch(() => "")) || "";
+			if (ttsResult) break;
+			await sleep(2000);
+		}
+		log("voice result", ttsResult || "(no answer in 10 minutes)", `${Math.round((Date.now() - spokeAt) / 1000)}s`);
+		await tap("Close");
+		await sleep(1000);
+		const ttsClips = await page.evaluate(() => [...document.querySelectorAll('[data-touch="clip"]')].map((c) => c.textContent.trim()));
+		log("clips after the voice", JSON.stringify(ttsClips));
+		await shot("tts-added");
+		if (!/added/.test(ttsResult)) fail("text to speech didn't finish");
+		else if (!ttsClips.some((t) => t.startsWith("Voice - Welcome")) || !ttsClips.includes("Make a beautiful video on your phone.")) fail("the voice or its captions aren't on the timeline");
+	}
+
 	// 7. Export again, now with sound, so the audio codec can be checked
 	//    (MP4 should carry AAC: Opus in MP4 doesn't play everywhere).
 	if (await page.evaluate(() => Boolean(document.querySelector("[data-clip-actions]")))) {

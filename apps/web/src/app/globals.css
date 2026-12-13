@@ -301,6 +301,11 @@ html.lang-ar [role="dialog"],
 html.lang-ar [data-sonner-toast] {
 	direction: rtl;
 }
+/* Tabs mark themselves dir="ltr" (Radix's default), which would turn their
+   panels left to right again. */
+html.lang-ar [data-rtl-region] [dir="ltr"]:has([role="tablist"]) {
+	direction: rtl;
+}
 html.lang-ar [data-rtl-region] input[type="number"],
 html.lang-ar [data-rtl-region] svg {
 	direction: ltr;

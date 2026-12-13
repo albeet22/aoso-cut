@@ -20,6 +20,7 @@ import {
 	TextFontIcon,
 	Tick02Icon,
 	VolumeHighIcon,
+	VoiceIcon,
 } from "@hugeicons/core-free-icons";
 import { invokeAction } from "@/actions";
 import { fitClipsToBeatsWithToast } from "@/beat-sync";
@@ -36,6 +37,7 @@ import { useElementSelection } from "@/timeline/hooks/element/use-element-select
 import { cn } from "@/utils/ui";
 import { useEditor } from "@/editor/use-editor";
 import { importFilesToTimeline } from "@/media/quick-import";
+import { useTtsDraft } from "@/tts/draft";
 
 type Sheet = { kind: "tool"; tab: Tab } | { kind: "edit"; tab?: string } | null;
 
@@ -214,12 +216,25 @@ function ClipActions({ onEdit, onTool, onDone }: { onEdit: (tab?: string) => voi
 	};
 	const hasMedia = type === "video" || type === "audio";
 	const isVisual = type === "video" || type === "image";
+	/** Sends the selected text to "Text to speech", to be spoken where the text starts. */
+	const readAloud = () => {
+		const texts = editor.timeline
+			.getElementsWithTracks({ elements: selectedElements })
+			.map(({ element }) => element)
+			.filter((element) => element.type === "text")
+			.sort((a, b) => a.startTime - b.startTime);
+		const text = texts.map((element) => String((element.params as { content?: unknown }).content ?? "").trim()).filter(Boolean).join("\n");
+		if (!text) return;
+		useTtsDraft.getState().set(text, texts[0].startTime);
+		onTool("sounds");
+	};
 	const actions: ClipAction[] = [
 		{ id: "split", label: "Split", icon: Scissor01Icon, run: () => invokeAction("split") },
 		...(hasMedia ? [{ id: "speed", label: "Speed", icon: DashboardSpeed01Icon, run: () => openTab("speed") }] : []),
 		...(hasMedia ? [{ id: "volume", label: "Volume", icon: VolumeHighIcon, run: () => openTab("audio") }] : []),
 		...(isVisual ? [{ id: "color", label: "Color", icon: ColorsIcon, run: () => openTab("color") }] : []),
 		...(type === "text" ? [{ id: "text", label: "Text", icon: TextFontIcon, run: () => openTab("text") }] : []),
+		...(type === "text" ? [{ id: "read-aloud", label: "Read aloud", icon: VoiceIcon, run: () => readAloud() }] : []),
 		...(type !== "audio" ? [{ id: "effects", label: "Effects", icon: MagicWand01Icon, run: () => openTab("effects") }] : []),
 		...(type === "video" || type === "image" ? [{ id: "cutout", label: "Cutout", icon: UserIcon, run: () => openTab("chroma") }] : []),
 		...(type === "video" || type === "audio" ? [{ id: "captions", label: "Captions", icon: ClosedCaptionIcon, run: () => onTool("captions") }] : []),
