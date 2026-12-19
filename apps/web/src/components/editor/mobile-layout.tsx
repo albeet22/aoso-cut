@@ -21,6 +21,7 @@ import {
 	Tick02Icon,
 	VolumeHighIcon,
 	VoiceIcon,
+	TransparencyIcon,
 	Motion02Icon,
 	ArrowRightDoubleIcon,
 } from "@hugeicons/core-free-icons";
@@ -42,6 +43,7 @@ import { importFilesToTimeline } from "@/media/quick-import";
 import { useTtsDraft } from "@/tts/draft";
 import { ScrollRow } from "./scroll-row";
 import { useBackButton } from "@/android/back";
+import { useGlobalSearch } from "@/search/search-store";
 import { ExportScreen } from "@/export/components/export-screen";
 import { OPEN_TOOL_EVENT } from "@/timeline/components/transition-junctions";
 
@@ -71,6 +73,11 @@ export function MobileEditorLayout({ preview }: { preview: React.ComponentProps<
 		setActiveTab(tab);
 		setSheet((current) => (current?.kind === "tool" && current.tab === tab ? null : { kind: "tool", tab }));
 	};
+
+	// Closing the panel ends a search started from "Search everything".
+	useEffect(() => {
+		if (!sheet && useGlobalSearch.getState().query) useGlobalSearch.getState().clear();
+	}, [sheet]);
 
 	// The phone's Back button closes what's open before it leaves the editor.
 	useBackButton(() => {
@@ -270,6 +277,19 @@ function ClipActions({ onEdit, onTool, onDone }: { onEdit: (tab?: string) => voi
 		...(hasMedia ? [{ id: "volume", label: "Volume", icon: VolumeHighIcon, run: () => openTab("audio") }] : []),
 		...(isVisual ? [{ id: "color", label: "Color", icon: ColorsIcon, run: () => openTab("color") }] : []),
 		...(type === "text" ? [{ id: "text", label: "Text", icon: TextFontIcon, run: () => openTab("text") }] : []),
+		...(type === "text"
+			? [
+					{
+						id: "transparency",
+						label: "Transparency",
+						icon: TransparencyIcon,
+						run: () => {
+							openTab("text");
+							setTimeout(() => document.querySelector("[data-text-transparency]")?.scrollIntoView({ block: "center", behavior: "smooth" }), 450);
+						},
+					},
+				]
+			: []),
 		...(type === "text" ? [{ id: "read-aloud", label: "Read aloud", icon: VoiceIcon, run: () => readAloud() }] : []),
 		...(type !== "audio" ? [{ id: "effects", label: "Effects", icon: MagicWand01Icon, run: () => openTab("effects") }] : []),
 		...(type === "video" || type === "image" ? [{ id: "cutout", label: "Cutout", icon: UserIcon, run: () => openTab("chroma") }] : []),

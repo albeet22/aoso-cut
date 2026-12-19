@@ -36,6 +36,7 @@ import { FollowMotionSection, VideoMotionTab } from "@/tracking/components/motio
 import { VoiceEffectsSection } from "@/audio-effects/components/voice-effects-section";
 import { LetterAnimSection } from "@/text/components/letter-anim-section";
 import { ReadAloudButton } from "@/tts/read-aloud-button";
+import { TextTransparencySection } from "@/text/components/text-transparency-section";
 import { ClipPanSection } from "@/mixer/components/pan-section";
 import { BeatsSection } from "@/audio-effects/components/beats-section";
 import { ClipToolsSection, SilenceSection } from "@/smart-cut/components/smart-cut-sections";
@@ -268,6 +269,7 @@ function buildTextTab({ element }: { element: TextElement }): PropertiesTabDef {
 					paramKeys={TEXT_PARAM_KEYS}
 					sectionKey="text"
 				/>
+				<TextTransparencySection element={element} trackId={trackId} />
 				<LetterAnimSection element={element} trackId={trackId} />
 				<ReadAloudButton element={element} />
 			</>

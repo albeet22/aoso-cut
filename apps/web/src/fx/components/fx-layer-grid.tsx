@@ -3,7 +3,7 @@
 // Copyright (C) 2026 AWS ALRAMMAHI
 
 
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { toast } from "sonner";
 import { useEditor } from "@/editor/use-editor";
 import { buildEffectElement } from "@/timeline/element-utils";
@@ -11,6 +11,8 @@ import { mediaTimeFromSeconds } from "@/wasm";
 import { FX_DEFINITIONS, FX_GROUPS, type FxDefinition } from "@/fx/definitions";
 import { FX_LAYER_PREFIX } from "@/fx/layers";
 import { FxCard } from "./clip-fx-panel";
+import { usePanelQuery } from "@/search/panel-query";
+import { makeMatcher } from "@/search/catalog";
 
 const DEFAULT_EFFECT_SECONDS = 3;
 
@@ -21,14 +23,11 @@ const DEFAULT_EFFECT_SECONDS = 3;
  */
 export function FxLayerGrid() {
 	const editor = useEditor();
-	const [query, setQuery] = useState("");
+	const [query, setQuery] = usePanelQuery();
 
 	const filtered = useMemo(() => {
-		const q = query.trim().toLowerCase();
-		if (!q) return FX_DEFINITIONS;
-		return FX_DEFINITIONS.filter(
-			(d) => d.name.toLowerCase().includes(q) || d.keywords.some((k) => k.includes(q)),
-		);
+		const matches = makeMatcher(query);
+		return FX_DEFINITIONS.filter((d) => matches(d.name, d.keywords, d.group));
 	}, [query]);
 
 	const add = (def: FxDefinition) => {

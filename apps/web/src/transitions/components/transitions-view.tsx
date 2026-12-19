@@ -25,6 +25,8 @@ import {
 	type TransitionFrame,
 } from "@/transitions/definitions";
 import { clampTransitionSeconds, findPreviousAdjacent } from "@/transitions/runtime";
+import { usePanelQuery } from "@/search/panel-query";
+import { makeMatcher } from "@/search/catalog";
 
 const TRANSITION_TARGET_TYPES = new Set(["video", "image", "sticker", "graphic"]);
 
@@ -110,7 +112,7 @@ function removeTransition({ editor, targets }: { editor: EditorCore; targets: Ta
 
 export function TransitionsView() {
 	const editor = useEditor();
-	const [query, setQuery] = useState("");
+	const [query, setQuery] = usePanelQuery();
 	const dragStartDuration = useRef<number | null>(null);
 	// Re-render when selection, playhead or the timeline changes.
 	const targetKey = useEditor((e) =>
@@ -141,13 +143,8 @@ export function TransitionsView() {
 	const currentDefinition = current ? getTransitionDefinition(current.type) : null;
 
 	const filtered = useMemo(() => {
-		const q = query.trim().toLowerCase();
-		if (!q) return TRANSITIONS;
-		return TRANSITIONS.filter(
-			(def) =>
-				def.name.toLowerCase().includes(q) ||
-				def.keywords.some((keyword) => keyword.includes(q)),
-		);
+		const matches = makeMatcher(query);
+		return TRANSITIONS.filter((def) => matches(def.name, def.keywords, def.group));
 	}, [query]);
 
 	const handlePick = useCallback(

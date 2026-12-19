@@ -4563,10 +4563,43 @@ export const AR: Record<string, string> = {
 	// Back button (1.18.2)
 	"The export goes on": "التصدير مستمر",
 	"To stop it, tap Cancel export.": "لإيقافه اضغط «إلغاء التصدير».",
+	// See-through templates and text transparency (1.19.0)
+	Transparency: "الشفافية",
+	"Whole text": "النص كاملًا",
+	"Letters only (outline stays)": "الحروف فقط (يبقى الإطار)",
+	"Video through letters": "فيديو داخل الحروف",
+	"Your video seen only inside big letters, then a zoom into it": "فيديوك يظهر داخل حروف كبيرة فقط، ثم تكبير إليه",
+	"Letters on white": "حروف على الأبيض",
+	"Video inside bold letters on a clean white screen": "الفيديو داخل حروف عريضة على شاشة بيضاء",
+	"Your video inside big Arabic letters": "فيديوك داخل حروف عربية كبيرة",
+	"A see-through glass card over your video, with your title": "بطاقة زجاجية شفافة فوق الفيديو مع عنوانك",
+	"Glass card": "بطاقة زجاجية",
+	"A frosted card in the middle with a big title": "بطاقة مضببة في الوسط مع عنوان كبير",
+	"Frosted glass card with an Arabic title": "بطاقة زجاج مضبب مع عنوان عربي",
+	"Glass title": "عنوان زجاجي",
+	"Glass label": "ملصق زجاجي",
+	"See-through box": "صندوق شفاف",
+	"Glass (Arabic)": "زجاجي (عربي)",
+	"Hollow outline": "إطار مفرّغ",
+	Frosted: "مضبب",
+	// Search everything
+	"Search everything": "ابحث في كل شيء",
+	"Show all": "عرض الكل",
+	"Show everything": "عرض الكل",
+	Try: "جرّب",
+	"Text styles": "أنماط النص",
+	"Nothing found. Try another word.": "لا نتائج. جرّب كلمة أخرى.",
+	"1 result": "نتيجة واحدة",
+	"Templates, text, effects, transitions, sounds…": "القوالب، النصوص، التأثيرات، الانتقالات، الأصوات…",
+	Search: "بحث",
+	"Letters only": "الحروف فقط",
+	Enter: "إدخال",
 };
 
 /** Dynamic text: patterns with numbers or names. */
 export const AR_PATTERNS: Array<[RegExp, string]> = [
+	[/^\+(\d+) more$/, "+$1 أخرى"],
+	[/^Look for “(.+)” in stickers$/, "ابحث عن «$1» في الملصقات"],
 	[/^(\d+) videos saved to your phone$/, "تم حفظ $1 فيديوهات في هاتفك"],
 	[/^Couldn't save on the phone: (.+)$/, "تعذّر الحفظ على الهاتف: $1"],
 	// Apply to all (1.18.1)

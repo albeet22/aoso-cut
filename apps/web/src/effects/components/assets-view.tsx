@@ -8,6 +8,7 @@ import { PanelView } from "@/components/editor/panels/assets/views/base-panel";
 import { DraggableItem } from "@/components/editor/panels/assets/draggable-item";
 import { effectsRegistry, EFFECT_TARGET_ELEMENT_TYPES } from "@/effects";
 import { effectPreviewService } from "@/services/renderer/effect-preview";
+import { useGlobalSearch } from "@/search/search-store";
 import { useEditor } from "@/editor/use-editor";
 import { buildEffectElement } from "@/timeline/element-utils";
 import type { EffectDefinition } from "@/effects/types";
@@ -15,6 +16,10 @@ import type { EffectDefinition } from "@/effects/types";
 export function EffectsView() {
 	const effects = effectsRegistry.getAll().filter((effect) => !effect.type.startsWith("fx-"));
 	const [mode, setMode] = useState<"timeline" | "clip" | "layer">("timeline");
+	const searching = useGlobalSearch((q) => q.query.trim().length > 0);
+	useEffect(() => {
+		if (searching) setMode("timeline");
+	}, [searching]);
 
 	return (
 		<PanelView title="Effects" contentClassName="flex flex-col gap-4 pb-4">

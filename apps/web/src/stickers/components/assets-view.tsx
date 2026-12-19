@@ -28,6 +28,7 @@ import type {
 	StickerItem as StickerData,
 } from "@/stickers";
 import { useStickersStore } from "@/stickers/stickers-store";
+import { useGlobalSearch } from "@/search/search-store";
 import { cn } from "@/utils/ui";
 import {
 	HappyIcon,
@@ -51,6 +52,16 @@ export function StickersView() {
 			void browseStickers();
 		}
 	}, [browseContent, browseStickers, viewMode]);
+
+	// A word from "Search everything" is looked up here too.
+	const globalQuery = useGlobalSearch((q) => q.query);
+	useEffect(() => {
+		const query = globalQuery.trim();
+		if (!query) return;
+		setSearchQuery({ query });
+		void searchStickers({ query });
+		useGlobalSearch.getState().clear();
+	}, [globalQuery, setSearchQuery, searchStickers]);
 
 	return (
 		<div className="flex h-full flex-col py-2">

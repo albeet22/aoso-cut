@@ -10,6 +10,7 @@ import type { ClipFx } from "@/fx/definitions";
 import type { ClipMotion } from "@/motion/definitions";
 import { MORE_TEMPLATES } from "./more-definitions";
 import { EXTRA_TEMPLATES } from "./extra-definitions";
+import { SEE_THROUGH_TEMPLATES } from "./see-through-definitions";
 
 export interface TemplateClip {
 	/** Which picked media (0-based, wraps around). */
@@ -18,6 +19,40 @@ export interface TemplateClip {
 	transition?: { type: string; duration: number };
 	motion?: ClipMotion;
 	fx?: Array<Omit<ClipFx, "id">>;
+	/** The clip shows only inside these letters ("video through text"). */
+	textMask?: TemplateTextMask;
+}
+
+export interface TemplateTextMask {
+	content: string;
+	fontFamily: string;
+	fontWeight?: "normal" | "bold";
+	/** Letter height as a share of the canvas height. */
+	size: number;
+	/** A thin outline around the letters, if any. */
+	outline?: string;
+}
+
+/**
+ * A frosted-glass panel: the clip under it, blurred, seen through a
+ * see-through rounded card. Sizes are shares of the canvas; x and y are the
+ * panel's centre (0.5, 0.5 = the middle).
+ */
+export interface TemplateGlass {
+	start: number;
+	seconds: number;
+	x: number;
+	y: number;
+	width: number;
+	height: number;
+	/** Blur strength (the Blur effect's intensity, 0-100). */
+	blur: number;
+	/** The card's colour over the blur, with alpha (#rrggbbaa). */
+	tint: string;
+	/** Its edge line (#rrggbbaa), if any. */
+	border?: string;
+	/** Corner rounding, 0-50. */
+	radius: number;
 }
 
 export interface TemplateText {
@@ -42,6 +77,10 @@ export interface TemplatePlan {
 	clips: TemplateClip[];
 	texts: TemplateText[];
 	sounds: TemplateSound[];
+	/** Glass panels over the main clips (the clip under each is blurred inside it). */
+	glass?: TemplateGlass[];
+	/** The project's background colour, seen around masked clips. */
+	background?: string;
 }
 
 export interface ProjectTemplate {
@@ -51,7 +90,11 @@ export interface ProjectTemplate {
 	/** Photos/videos it uses: at least `min`, at most `max`. */
 	min: number;
 	max: number;
-	build: (mediaCount: number) => TemplatePlan;
+	build: (mediaCount: number, canvas?: { width: number; height: number }) => TemplatePlan;
+	/** Uses the project's own canvas (any shape) instead of setting one. */
+	anyShape?: boolean;
+	/** Words for search beyond the name and hint. */
+	keywords?: string[];
 }
 
 const LANDSCAPE = { width: 1920, height: 1080 };
@@ -61,6 +104,7 @@ const fx = (type: string, amount: number): Omit<ClipFx, "id"> => ({ type, amount
 const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
 
 export const PROJECT_TEMPLATES: ProjectTemplate[] = [
+	...SEE_THROUGH_TEMPLATES,
 	{
 		id: "slideshow",
 		name: "Photo slideshow",

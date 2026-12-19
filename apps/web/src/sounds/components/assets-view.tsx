@@ -41,6 +41,7 @@ import { BuiltInSoundsView } from "@/sfx/components/built-in-sounds";
 import { MusicView } from "@/music/components/music-view";
 import { TextToSpeechSection } from "@/tts/tts-section";
 import { useTtsDraft } from "@/tts/draft";
+import { useGlobalSearch } from "@/search/search-store";
 
 /** Picks sounds or music from the device and puts them on the timeline at the playhead. */
 function ImportAudioButton() {
@@ -80,10 +81,15 @@ function ImportAudioButton() {
 export function SoundsView() {
 	// Text sent from a text clip ("Read aloud") opens "Text to speech".
 	const hasDraft = useTtsDraft((s) => s.text !== "");
+	const searching = useGlobalSearch((q) => q.query.trim().length > 0);
 	const [tab, setTab] = useState(hasDraft ? "speech" : "built-in");
 	useEffect(() => {
 		if (hasDraft) setTab("speech");
 	}, [hasDraft]);
+	// A search from "Search everything" looks in the built-in sounds.
+	useEffect(() => {
+		if (searching) setTab("built-in");
+	}, [searching]);
 	return (
 		<div className="flex h-full flex-col">
 			<div className="px-3 pt-4">

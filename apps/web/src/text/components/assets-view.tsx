@@ -25,6 +25,10 @@ import {
 	TEXT_PRESETS,
 	type TextPreset,
 } from "@/text/presets";
+import { TITLES } from "@/titles/definitions";
+import { useGlobalSearch } from "@/search/search-store";
+import { makeMatcher } from "@/search/catalog";
+import { SearchFilterBanner } from "@/search/search-everything";
 
 function selectedTexts(editor: EditorCore) {
 	return editor.timeline
@@ -41,6 +45,12 @@ export function TextView() {
 	);
 	const hasSelectedText = selectionKey.length > 0;
 	const [mode, setMode] = useState<"styles" | "titles">("styles");
+	const query = useGlobalSearch((q) => q.query);
+	const searching = query.trim().length > 0;
+	const matches = makeMatcher(query);
+	const groupTitle = new Map(TEXT_PRESET_GROUPS.map((g) => [g.key as string, g.title]));
+	const presetHits = TEXT_PRESETS.filter((p) => matches(p.name, p.sample, groupTitle.get(p.group)));
+	const titleHits = TITLES.filter((t) => matches(t.name, t.group));
 
 	const handleAddToTimeline = ({ currentTime }: { currentTime: MediaTime }) => {
 		const activeScene = editor.scenes.getActiveScene();
@@ -99,6 +109,20 @@ export function TextView() {
 
 	return (
 		<PanelView title="Text" contentClassName="flex flex-col gap-4 pb-4">
+			{searching ? (
+				<>
+					<SearchFilterBanner count={presetHits.length + titleHits.length} />
+					{presetHits.length > 0 && (
+						<div className="grid gap-2" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(120px, 1fr))" }}>
+							{presetHits.map((preset) => (
+								<PresetCard key={preset.id} preset={preset} onPick={() => void applyPreset(preset)} />
+							))}
+						</div>
+					)}
+					{titleHits.length > 0 && <TitlesView only={(t) => titleHits.includes(t)} />}
+				</>
+			) : (
+			<>
 			<Tabs value={mode} onValueChange={(v) => setMode(v as "styles" | "titles")} variant="underline">
 				<TabsList aria-label="Text type">
 					<TabsTrigger value="styles">Styles</TabsTrigger>
@@ -151,6 +175,8 @@ export function TextView() {
 					</div>
 				);
 			})}
+			</>
+			)}
 			</>
 			)}
 		</PanelView>

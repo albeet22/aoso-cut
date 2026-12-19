@@ -19,6 +19,9 @@ import {
 	type ClipColorFilter,
 	type ColorAdjust,
 } from "@/filters/definitions";
+import { useGlobalSearch } from "@/search/search-store";
+import { makeMatcher } from "@/search/catalog";
+import { SearchFilterBanner } from "@/search/search-everything";
 
 type Target = { track: TimelineTrack; element: TimelineElement };
 
@@ -67,6 +70,9 @@ const SAMPLE_IMAGE =
 
 export function FiltersView() {
 	const editor = useEditor();
+	const query = useGlobalSearch((q) => q.query);
+	const matchesFilter = makeMatcher(query);
+	const filterHits = FILTER_PRESETS.filter((p) => matchesFilter(p.name)).length;
 	const targetKey = useEditor((e) =>
 		getTargets(e)
 			.map(({ element }) => `${element.id}:${JSON.stringify(element.colorFilter ?? null)}`)
@@ -182,6 +188,7 @@ export function FiltersView() {
 			</div>
 
 			<div className="flex flex-col gap-2">
+				<SearchFilterBanner count={filterHits} />
 				<p className="text-muted-foreground text-xs">Filters</p>
 				<div
 					className="grid gap-2"
@@ -194,7 +201,7 @@ export function FiltersView() {
 						active={!filter.preset}
 						onClick={() => write((c) => ({ ...c, preset: null }), true)}
 					/>
-					{FILTER_PRESETS.map((preset) => (
+					{FILTER_PRESETS.filter((preset) => matchesFilter(preset.name)).map((preset) => (
 						<FilterCard
 							key={preset.id}
 							name={preset.name}

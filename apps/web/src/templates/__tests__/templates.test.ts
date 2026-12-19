@@ -13,8 +13,11 @@ test("every template refers only to things that exist", () => {
 		for (const count of [template.min, template.max, template.max + 5]) {
 			const plan = template.build(count);
 			const total = planDuration(plan);
-			expect(plan.clips.length).toBeGreaterThanOrEqual(template.min);
-			expect(plan.clips.length).toBeLessThanOrEqual(template.max);
+			// A clip can use the same video twice (the letters intro), so count videos.
+			const media = new Set(plan.clips.map((c) => c.media));
+			expect(media.size).toBeGreaterThanOrEqual(template.min);
+			expect(media.size).toBeLessThanOrEqual(template.max);
+			expect(Math.max(...media)).toBeLessThan(Math.max(count, template.min));
 			for (const clip of plan.clips) {
 				expect(clip.seconds).toBeGreaterThan(0);
 				if (clip.transition) expect(getTransitionDefinition(clip.transition.type)).not.toBeNull();

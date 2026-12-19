@@ -210,6 +210,49 @@ const MORE_TEXT_PRESETS: TextPreset[] = [
 ];
 
 export const TEXT_PRESETS: TextPreset[] = [
+	// ------------------------------------------------- see-through and glass
+	{
+		id: "glass-title",
+		name: "Glass title",
+		group: "titles",
+		sample: "Frosted",
+		params: {
+			fontFamily: "Poppins", fontWeight: "bold", fontSize: 11, color: "#ffffff", letterSpacing: 1,
+			"stroke.width": 0, ...NO_BOX, ...shadow("#00000066", 24, 0, 3),
+		},
+		motion: { in: { type: "in-fade", duration: 0.6 } },
+	},
+	{
+		id: "glass-label",
+		name: "Glass label",
+		group: "labels",
+		sample: "See-through box",
+		params: {
+			fontFamily: "Poppins", fontWeight: "bold", fontSize: 8, color: "#ffffff",
+			"stroke.width": 0, ...NO_SHADOW, ...box("#ffffff38", 36, 34, 16),
+		},
+	},
+	{
+		id: "ar-glass",
+		name: "Glass (Arabic)",
+		group: "arabic",
+		sample: "زجاجي",
+		params: {
+			fontFamily: "Cairo", fontWeight: "bold", fontSize: 11, color: "#ffffff",
+			"stroke.width": 0, ...NO_BOX, ...shadow("#00000066", 24, 0, 3),
+		},
+		motion: { in: { type: "in-fade", duration: 0.6 } },
+	},
+	{
+		id: "hollow-white",
+		name: "Hollow outline",
+		group: "outline",
+		sample: "HOLLOW",
+		params: {
+			fontFamily: "Anton", fontSize: 16, color: "#ffffff00", letterSpacing: 2,
+			"stroke.width": 4, "stroke.color": "#ffffff", ...NO_BOX, ...NO_SHADOW,
+		},
+	},
 	// ---------------------------------------------------------------- titles
 	{
 		id: "bold-outline",

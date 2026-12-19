@@ -16,12 +16,14 @@ import { encodeWav } from "@/audio-effects/voiceover";
 import { knownSfxSeconds, renderSfx, SFX_CATEGORIES, SFX_LIBRARY, type SfxDefinition } from "@/sfx/library";
 import { SFX_RATE } from "@/sfx/synth";
 import { cn } from "@/utils/ui";
+import { usePanelQuery } from "@/search/panel-query";
+import { makeMatcher } from "@/search/catalog";
 
 
 /** Original, synthesised sound effects that work offline. */
 export function BuiltInSoundsView() {
 	const editor = useEditor();
-	const [query, setQuery] = useState("");
+	const [query, setQuery] = usePanelQuery();
 	const [playing, setPlaying] = useState<string | null>(null);
 	const [adding, setAdding] = useState<string | null>(null);
 	const context = useRef<AudioContext | null>(null);
@@ -36,11 +38,8 @@ export function BuiltInSoundsView() {
 	);
 
 	const list = useMemo(() => {
-		const q = query.trim().toLowerCase();
-		if (!q) return SFX_LIBRARY;
-		return SFX_LIBRARY.filter(
-			(s) => s.name.toLowerCase().includes(q) || s.keywords.some((k) => k.includes(q)),
-		);
+		const matches = makeMatcher(query);
+		return SFX_LIBRARY.filter((s) => matches(s.name, s.keywords, s.category));
 	}, [query]);
 
 	const stop = () => {

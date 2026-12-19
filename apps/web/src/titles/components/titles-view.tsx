@@ -115,7 +115,8 @@ function TitleCard({ title, onPick, busy }: { title: TitleDefinition; onPick: ()
 }
 
 /** Lower thirds, intros and outros: tap to add at the playhead; every part stays editable. */
-export function TitlesView() {
+/** `only`: show just these titles (a search), without the group headings that have none. */
+export function TitlesView({ only }: { only?: (title: TitleDefinition) => boolean } = {}) {
 	const editor = useEditor();
 	const [busy, setBusy] = useState(false);
 
@@ -136,16 +137,20 @@ export function TitlesView() {
 			<p className="text-muted-foreground text-xs">
 				Tap a title to add it at the playhead. It arrives as separate texts and shapes you can edit.
 			</p>
-			{TITLE_GROUPS.map((group) => (
-				<div key={group.key} className="flex flex-col gap-2">
-					<p className="text-muted-foreground text-xs">{group.title}</p>
-					<div className="grid gap-2" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(130px, 1fr))" }}>
-						{TITLES.filter((t) => t.group === group.key).map((title) => (
-							<TitleCard key={title.id} title={title} busy={busy} onPick={() => void pick(title)} />
-						))}
+			{TITLE_GROUPS.map((group) => {
+				const items = TITLES.filter((t) => t.group === group.key && (!only || only(t)));
+				if (items.length === 0) return null;
+				return (
+					<div key={group.key} className="flex flex-col gap-2">
+						<p className="text-muted-foreground text-xs">{group.title}</p>
+						<div className="grid gap-2" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(130px, 1fr))" }}>
+							{items.map((title) => (
+								<TitleCard key={title.id} title={title} busy={busy} onPick={() => void pick(title)} />
+							))}
+						</div>
 					</div>
-				</div>
-			))}
+				);
+			})}
 		</div>
 	);
 }

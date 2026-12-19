@@ -26,6 +26,9 @@ import {
 	getMotionPreset,
 } from "@/motion/definitions";
 import { clampMotionSeconds } from "@/motion/runtime";
+import { useGlobalSearch } from "@/search/search-store";
+import { makeMatcher } from "@/search/catalog";
+import { SearchFilterBanner } from "@/search/search-everything";
 
 const MOTION_TARGET_TYPES = new Set(["video", "image", "sticker", "graphic", "text"]);
 const KIND_LABELS: Record<MotionKind, string> = { in: "In", out: "Out", loop: "Loop" };
@@ -120,7 +123,22 @@ export function AnimationView() {
 	const targets = useMemo(() => getTargets(editor), [editor, targetKey]);
 	const slot = targets[0]?.element.motion?.[kind];
 	const currentPreset = getMotionPreset(slot?.type);
-	const presets = useMemo(() => presetsOfKind(kind), [kind]);
+	const query = useGlobalSearch((q) => q.query);
+	const searching = query.trim().length > 0;
+	const presets = useMemo(() => {
+		const matches = makeMatcher(query);
+		return presetsOfKind(kind).filter((p) => matches(p.name, p.keywords));
+	}, [kind, query]);
+	// Searching: show the kind (In, Out, Loop) that has matches.
+	useEffect(() => {
+		if (!searching) return;
+		const matches = makeMatcher(query);
+		const hits = (k: MotionKind) => presetsOfKind(k).filter((p) => matches(p.name, p.keywords)).length;
+		if (hits(kind) === 0) {
+			const best = (Object.keys(KIND_LABELS) as MotionKind[]).find((k) => hits(k) > 0);
+			if (best) setKind(best);
+		}
+	}, [searching, query, kind]);
 
 	const isLoop = kind === "loop";
 	const value = isLoop
@@ -245,8 +263,9 @@ export function AnimationView() {
 				)}
 			</div>
 
+			{searching && <SearchFilterBanner count={presets.length} />}
 			<div className="grid gap-2" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(92px, 1fr))" }}>
-				<NoneCard isActive={!slot} onPick={() => pick(null)} />
+				{!searching && <NoneCard isActive={!slot} onPick={() => pick(null)} />}
 				{presets.map((preset) => (
 					<MotionCard
 						key={preset.id}

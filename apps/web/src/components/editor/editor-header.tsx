@@ -24,6 +24,7 @@ import { useEditor } from "@/editor/use-editor";
 import { CommandIcon, LanguageSkillIcon, Logout05Icon, Sun03Icon } from "@hugeicons/core-free-icons";
 import { useTheme } from "next-themes";
 import { getLanguage, setLanguage } from "@/i18n/language";
+import { SearchEverythingButton } from "@/search/search-everything";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ShortcutsDialog } from "@/actions/components/shortcuts-dialog";
 import Image from "next/image";
@@ -38,6 +39,7 @@ export function EditorHeader() {
 				<EditableProjectName />
 			</div>
 			<nav className="flex items-center gap-2">
+				<SearchEverythingButton className="size-10" />
 				{/* On phones these two live in the logo menu, to give the top bar room. */}
 				<span className="contents max-[820px]:hidden">
 					<LanguageSwitch />

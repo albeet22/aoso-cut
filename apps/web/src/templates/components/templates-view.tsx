@@ -11,6 +11,9 @@ import { processMediaAssets } from "@/media/processing";
 import type { MediaAsset } from "@/media/types";
 import { applyTemplate } from "@/templates/apply";
 import { PROJECT_TEMPLATES, type ProjectTemplate } from "@/templates/definitions";
+import { useGlobalSearch } from "@/search/search-store";
+import { makeMatcher } from "@/search/catalog";
+import { SearchFilterBanner } from "@/search/search-everything";
 import { SlideshowMaker } from "@/slideshow/components/slideshow-maker";
 import { CollageMaker } from "@/collage/components/collage-maker";
 import { MyTemplates } from "@/user-presets/components/my-templates";
@@ -25,6 +28,10 @@ export function TemplatesView() {
 	const input = useRef<HTMLInputElement>(null);
 	const pending = useRef<ProjectTemplate | null>(null);
 	const [busy, setBusy] = useState<string | null>(null);
+	const query = useGlobalSearch((q) => q.query);
+	const searching = query.trim().length > 0;
+	const matches = makeMatcher(query);
+	const templates = PROJECT_TEMPLATES.filter((t) => matches(t.name, t.hint, t.keywords));
 
 	const run = async (template: ProjectTemplate, media: MediaAsset[]) => {
 		if (media.length < template.min) {
@@ -89,16 +96,22 @@ export function TemplatesView() {
 					void onFiles(files);
 				}}
 			/>
-			<BeatVideoCard />
-			<LyricVideoCard />
-			<SlideshowMaker />
-			<CollageMaker />
-			<MyTemplates />
+			{searching ? (
+				<SearchFilterBanner count={templates.length} />
+			) : (
+				<>
+					<BeatVideoCard />
+					<LyricVideoCard />
+					<SlideshowMaker />
+					<CollageMaker />
+					<MyTemplates />
+				</>
+			)}
 			<p className="text-muted-foreground text-xs">
 				Pick photos or videos and a ready-made video is built on the timeline. Everything stays editable.
 			</p>
-			{PROJECT_TEMPLATES.map((template) => (
-				<div key={template.id} className="flex flex-col gap-2 rounded-lg border p-3">
+			{templates.map((template) => (
+				<div key={template.id} className="flex flex-col gap-2 rounded-lg border p-3" data-template-id={template.id} data-search-target={`template:${template.id}`}>
 					<div className="flex items-baseline justify-between gap-2">
 						<span className="text-sm font-medium">{template.name}</span>
 						<span className="text-muted-foreground text-xs" dir="ltr">
