@@ -132,6 +132,18 @@ const openTool = async (label) => {
 		await sleep(1500);
 	}
 };
+/** Opens the export menu. A tap can get lost on a busy emulator, so it looks before it goes on. */
+const openExportMenu = async () => {
+	for (let attempt = 1; attempt <= 3; attempt++) {
+		await tap("Export", "header");
+		for (let i = 0; i < 10; i++) {
+			await sleep(500);
+			if (await page.evaluate(() => /Export project/.test(document.querySelector("[data-radix-popper-content-wrapper]")?.textContent ?? ""))) return;
+		}
+		log(`the export menu isn't open after tap ${attempt}`);
+	}
+	fail("the export menu doesn't open");
+};
 /** What the preview is doing: frames drawn, canvas size and how bright it looks on screen. */
 const previewState = async () => {
 	const info = await page.evaluate(() => {
@@ -447,16 +459,15 @@ if (typeof preview.brightness === "number" && preview.brightness < 30) {
 	if (Math.abs(after.width - before.width) >= 5) fail("the screen didn't turn back");
 }
 
-await tap("Export");
-await sleep(2000);
+await openExportMenu();
+await sleep(1000);
 await shot("export-menu");
 {
 	const sizeLine = await page.evaluate(() => document.querySelector("[data-quick-size] p")?.textContent ?? "");
 	log("export size line", sizeLine);
 	if (!/MB/.test(sizeLine)) fail("no file size estimate in Export");
 }
-// The last "Export" button is the one inside the export panel.
-await tap("Export");
+await tap("Export", "[data-radix-popper-content-wrapper]");
 const saved = await waitForExport("the export", "exported");
 const toasts = await page.evaluate(() => [...document.querySelectorAll("[data-sonner-toast]")].map((t) => t.textContent.trim()));
 log("toasts", JSON.stringify(toasts));
@@ -577,9 +588,9 @@ if (process.env.SKIP_CAPTIONS !== "1") {
 	}
 	await page.evaluate(() => document.querySelectorAll("[data-sonner-toast] button").forEach((b) => b.click()));
 	await sleep(1000);
-	await tap("Export");
-	await sleep(2000);
-	await tap("Export");
+	await openExportMenu();
+	await sleep(1000);
+	await tap("Export", "[data-radix-popper-content-wrapper]");
 	const savedAgain = await waitForExport("the export with sound", "exported-with-sound");
 	log("export with sound", savedAgain ? "saved" : "not saved");
 	if (!savedAgain) {
