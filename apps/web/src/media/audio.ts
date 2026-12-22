@@ -23,27 +23,18 @@ import { canElementHaveAudio, hasMediaId } from "@/timeline/element-utils";
 import { canTrackHaveAudio } from "@/timeline";
 import { mediaSupportsAudio } from "@/media/media-utils";
 import { getSourceTimeAtClipTime, renderRetimedBuffer } from "@/retime";
-import { Input, ALL_FORMATS, BlobSource, AudioBufferSink } from "mediabunny";
+import { decodeAudioRange } from "@/media/decode-range";
+import { clusterRanges, mixChannel, type SourceRange } from "@/media/mix";
 import { TICKS_PER_SECOND } from "@/wasm";
 import {
 	computeRmsBuckets,
 	type SampleBucket,
 } from "@/media/waveform-summary";
 
-const MAX_AUDIO_CHANNELS = 2;
-const EXPORT_SAMPLE_RATE = 44100;
-
-export interface CollectedAudioElement {
-	timelineElement: AudioCapableElement;
-	buffer: AudioBuffer;
-	startTime: number;
-	duration: number;
-	trimStart: number;
-	trimEnd: number;
-	volume: number;
-	muted: boolean;
-	retime?: RetimeConfig;
-}
+/** The rate cameras and phones record at, so most videos need no resampling. */
+const EXPORT_SAMPLE_RATE = 48000;
+/** A little more than the clip shows, for the last sample and rounding. */
+const DECODE_MARGIN_SECONDS = 0.1;
 
 export function createAudioContext({
 	sampleRate,
@@ -144,131 +135,10 @@ export function timelineHasAudio({
 	);
 }
 
-export async function collectAudioElements({
-	tracks,
-	mediaAssets,
-	audioContext,
-}: {
-	tracks: SceneTracks;
-	mediaAssets: MediaAsset[];
-	audioContext: AudioContext;
-}): Promise<CollectedAudioElement[]> {
-	const candidates = collectAudibleCandidates({ tracks, mediaAssets });
-	const mediaMap = new Map<string, MediaAsset>(
-		mediaAssets.map((media) => [media.id, media]),
-	);
-	const pendingElements: Array<Promise<CollectedAudioElement | null>> = [];
-	// A video cut into several clips shares one decode of its audio; decoding
-	// the whole file once per clip made long exports slow and memory-hungry.
-	const assetBuffers = new Map<string, Promise<AudioBuffer | null>>();
-	const decodeAsset = (asset: MediaAsset) => {
-		let pending = assetBuffers.get(asset.id);
-		if (!pending) {
-			pending = resolveAudioBufferForAsset({ asset, audioContext });
-			assetBuffers.set(asset.id, pending);
-		}
-		return pending;
-	};
-
-	for (const { element, mediaAsset } of candidates) {
-		if (element.type === "audio") {
-			pendingElements.push(
-				resolveAudioBufferForElement({
-					element,
-					mediaMap,
-					audioContext,
-					decodeAsset,
-				}).then((audioBuffer) => {
-					if (!audioBuffer) return null;
-					return {
-						timelineElement: element,
-						buffer: audioBuffer,
-						startTime: element.startTime / TICKS_PER_SECOND,
-						duration: element.duration / TICKS_PER_SECOND,
-						trimStart: element.trimStart / TICKS_PER_SECOND,
-						trimEnd: element.trimEnd / TICKS_PER_SECOND,
-						volume: resolveEffectiveAudioGain({
-							element,
-							trackMuted: false,
-							localTime: 0,
-						}),
-						muted: isElementMuted({ element }),
-						retime: element.retime,
-					};
-				}),
-			);
-			continue;
-		}
-
-		if (element.type === "video") {
-			if (!mediaAsset || !mediaSupportsAudio({ media: mediaAsset })) continue;
-
-			pendingElements.push(
-				decodeAsset(mediaAsset).then((audioBuffer) => {
-					if (!audioBuffer) return null;
-					return {
-						timelineElement: element,
-						buffer: audioBuffer,
-						startTime: element.startTime / TICKS_PER_SECOND,
-						duration: element.duration / TICKS_PER_SECOND,
-						trimStart: element.trimStart / TICKS_PER_SECOND,
-						trimEnd: element.trimEnd / TICKS_PER_SECOND,
-						volume: resolveEffectiveAudioGain({
-							element,
-							trackMuted: false,
-							localTime: 0,
-						}),
-						muted: isElementMuted({ element }),
-						retime: element.retime,
-					};
-				}),
-			);
-		}
-	}
-
-	const resolvedElements = await Promise.all(pendingElements);
-	const audioElements: CollectedAudioElement[] = [];
-	for (const element of resolvedElements) {
-		if (element) audioElements.push(element);
-	}
-	return audioElements;
-}
-
-async function resolveAudioBufferForElement({
-	element,
-	mediaMap,
-	audioContext,
-	decodeAsset,
-}: {
-	element: AudioElement;
-	mediaMap: Map<string, MediaAsset>;
-	audioContext: AudioContext;
-	decodeAsset?: (asset: MediaAsset) => Promise<AudioBuffer | null>;
-}): Promise<AudioBuffer | null> {
-	try {
-		if (element.sourceType === "upload") {
-			const asset = mediaMap.get(element.mediaId);
-			if (!asset) return null;
-			return decodeAsset
-				? await decodeAsset(asset)
-				: await resolveAudioBufferForAsset({ asset, audioContext });
-		}
-
-		if (element.buffer) return element.buffer;
-
-		const response = await fetch(element.sourceUrl);
-		if (!response.ok) {
-			throw new Error(`Library audio fetch failed: ${response.status}`);
-		}
-
-		const arrayBuffer = await response.arrayBuffer();
-		return await audioContext.decodeAudioData(arrayBuffer.slice(0));
-	} catch (error) {
-		console.warn("Failed to decode audio:", error);
-		return null;
-	}
-}
-
+/**
+ * The whole sound of a file. Files the demuxer can't read go through the
+ * browser's own decoder.
+ */
 export async function resolveAudioBufferForAsset({
 	asset,
 	audioContext,
@@ -276,103 +146,78 @@ export async function resolveAudioBufferForAsset({
 	asset: MediaAsset;
 	audioContext: AudioContext;
 }): Promise<AudioBuffer | null> {
-	if (asset.type === "audio") {
-		try {
-			const arrayBuffer = await asset.file.arrayBuffer();
-			return await audioContext.decodeAudioData(arrayBuffer.slice(0));
-		} catch (error) {
-			console.warn("Failed to decode audio asset:", error);
+	return decodeAssetRange({ asset, audioContext });
+}
+
+async function decodeAssetRange({
+	asset,
+	audioContext,
+	from,
+	to,
+	signal,
+}: {
+	asset: MediaAsset;
+	audioContext: AudioContext;
+	from?: number;
+	to?: number;
+	signal?: AbortSignal;
+}): Promise<AudioBuffer | null> {
+	try {
+		return await decodeAudioRange({
+			file: asset.file,
+			from,
+			to,
+			sampleRate: audioContext.sampleRate,
+			signal,
+		});
+	} catch (error) {
+		if (asset.type !== "audio") {
+			console.warn("Failed to decode asset audio:", error);
 			return null;
 		}
 	}
-
-	const input = new Input({
-		source: new BlobSource(asset.file),
-		formats: ALL_FORMATS,
-	});
-
 	try {
-		const audioTrack = await input.getPrimaryAudioTrack();
-		if (!audioTrack) return null;
-
-		const sink = new AudioBufferSink(audioTrack);
-		const targetSampleRate = audioContext.sampleRate;
-
-		const chunks: AudioBuffer[] = [];
-		let totalSamples = 0;
-
-		for await (const { buffer } of sink.buffers(0)) {
-			chunks.push(buffer);
-			totalSamples += buffer.length;
-		}
-
-		if (chunks.length === 0) return null;
-
-		const nativeSampleRate = chunks[0].sampleRate;
-		const numChannels = Math.min(
-			MAX_AUDIO_CHANNELS,
-			chunks[0].numberOfChannels,
-		);
-
-		// Copy the chunks straight into one buffer at the source's own rate; the
-		// old path made two extra full-length copies, which for an hour-long
-		// video meant gigabytes of memory.
-		const nativeBuffer = audioContext.createBuffer(
-			numChannels,
-			totalSamples,
-			nativeSampleRate,
-		);
-		let offset = 0;
-		for (const chunk of chunks) {
-			for (let channel = 0; channel < numChannels; channel++) {
-				nativeBuffer.copyToChannel(
-					chunk.getChannelData(Math.min(channel, chunk.numberOfChannels - 1)),
-					channel,
-					offset,
-				);
-			}
-			offset += chunk.length;
-		}
-		chunks.length = 0;
-
-		// Already at the mix rate: no resampling pass needed.
-		if (nativeSampleRate === targetSampleRate) {
-			return nativeBuffer;
-		}
-
-		// use OfflineAudioContext for high-quality resampling to target rate
-		const outputSamples = Math.ceil(
-			totalSamples * (targetSampleRate / nativeSampleRate),
-		);
-		const offlineContext = new OfflineAudioContext(
-			numChannels,
-			outputSamples,
-			targetSampleRate,
-		);
-
-		const sourceNode = offlineContext.createBufferSource();
-		sourceNode.buffer = nativeBuffer;
-		sourceNode.connect(offlineContext.destination);
-		sourceNode.start(0);
-
-		return await offlineContext.startRendering();
+		const whole = await audioContext.decodeAudioData(await asset.file.arrayBuffer());
+		return from ? cutBuffer({ buffer: whole, from }) : whole;
 	} catch (error) {
-		console.warn("Failed to decode asset audio:", error);
+		console.warn("Failed to decode audio asset:", error);
 		return null;
-	} finally {
-		input.dispose();
 	}
 }
 
-interface AudioMixSource {
-	timelineElement: AudioCapableElement;
-	file: File;
-	startTime: number;
-	duration: number;
-	trimStart: number;
-	trimEnd: number;
-	volume: number;
-	retime?: RetimeConfig;
+/** The buffer without its first `from` seconds. */
+function cutBuffer({ buffer, from }: { buffer: AudioBuffer; from: number }): AudioBuffer | null {
+	const skip = Math.round(from * buffer.sampleRate);
+	if (skip >= buffer.length) return null;
+	const cut = new AudioBuffer({
+		length: buffer.length - skip,
+		numberOfChannels: buffer.numberOfChannels,
+		sampleRate: buffer.sampleRate,
+	});
+	for (let channel = 0; channel < buffer.numberOfChannels; channel++) {
+		cut.copyToChannel(buffer.getChannelData(channel).subarray(skip), channel);
+	}
+	return cut;
+}
+
+async function decodeLibraryAudio({
+	element,
+	audioContext,
+}: {
+	element: LibraryAudioElement;
+	audioContext: AudioContext;
+}): Promise<AudioBuffer | null> {
+	try {
+		if (element.buffer) return element.buffer;
+		const response = await fetch(element.sourceUrl);
+		if (!response.ok) {
+			throw new Error(`Library audio fetch failed: ${response.status}`);
+		}
+		return await audioContext.decodeAudioData(await response.arrayBuffer());
+	} catch (error) {
+		console.warn("Failed to decode audio:", error);
+		return null;
+	}
 }
 
 export interface AudioClipSource {
@@ -387,40 +232,6 @@ export interface AudioClipSource {
 	volume: number;
 	muted: boolean;
 	retime?: RetimeConfig;
-}
-
-async function fetchLibraryAudioSource({
-	element,
-	volume,
-}: {
-	element: LibraryAudioElement;
-	volume: number;
-}): Promise<AudioMixSource | null> {
-	try {
-		const response = await fetch(element.sourceUrl);
-		if (!response.ok) {
-			throw new Error(`Library audio fetch failed: ${response.status}`);
-		}
-
-		const blob = await response.blob();
-		const file = new File([blob], `${element.name}.mp3`, {
-			type: "audio/mpeg",
-		});
-
-		return {
-			timelineElement: element,
-			file,
-			startTime: element.startTime / TICKS_PER_SECOND,
-			duration: element.duration / TICKS_PER_SECOND,
-			trimStart: element.trimStart / TICKS_PER_SECOND,
-			trimEnd: element.trimEnd / TICKS_PER_SECOND,
-			volume,
-			retime: element.retime,
-		};
-	} catch (error) {
-		console.warn("Failed to fetch library audio:", error);
-		return null;
-	}
 }
 
 async function fetchLibraryAudioClip({
@@ -448,10 +259,10 @@ async function fetchLibraryAudioClip({
 			id: element.id,
 			sourceKey: element.id,
 			file,
-			startTime: element.startTime,
-			duration: element.duration,
-			trimStart: element.trimStart,
-			trimEnd: element.trimEnd,
+			startTime: element.startTime / TICKS_PER_SECOND,
+			duration: element.duration / TICKS_PER_SECOND,
+			trimStart: element.trimStart / TICKS_PER_SECOND,
+			trimEnd: element.trimEnd / TICKS_PER_SECOND,
 			volume,
 			muted,
 			retime: element.retime,
@@ -460,27 +271,6 @@ async function fetchLibraryAudioClip({
 		console.warn("Failed to fetch library audio:", error);
 		return null;
 	}
-}
-
-function collectMediaAudioSource({
-	element,
-	mediaAsset,
-	volume,
-}: {
-	element: AudioCapableElement;
-	mediaAsset: MediaAsset;
-	volume: number;
-}): AudioMixSource {
-	return {
-		timelineElement: element,
-		file: mediaAsset.file,
-		startTime: element.startTime / TICKS_PER_SECOND,
-		duration: element.duration / TICKS_PER_SECOND,
-		trimStart: element.trimStart / TICKS_PER_SECOND,
-		trimEnd: element.trimEnd / TICKS_PER_SECOND,
-		volume,
-		retime: element.retime,
-	};
 }
 
 function collectMediaAudioClip({
@@ -507,69 +297,6 @@ function collectMediaAudioClip({
 		muted,
 		retime: element.retime,
 	};
-}
-
-export async function collectAudioMixSources({
-	tracks,
-	mediaAssets,
-}: {
-	tracks: SceneTracks;
-	mediaAssets: MediaAsset[];
-}): Promise<AudioMixSource[]> {
-	const orderedTracks = [...tracks.overlay, tracks.main, ...tracks.audio];
-	const audioMixSources: AudioMixSource[] = [];
-	const mediaMap = new Map<string, MediaAsset>(
-		mediaAssets.map((asset) => [asset.id, asset]),
-	);
-	const pendingLibrarySources: Array<Promise<AudioMixSource | null>> = [];
-
-	for (const track of orderedTracks) {
-		if (canTrackHaveAudio(track) && track.muted) continue;
-
-		for (const element of track.elements) {
-			if (!canElementHaveAudio(element)) continue;
-			if (isElementMuted({ element })) continue;
-			const mediaAsset = hasMediaId(element)
-				? (mediaMap.get(element.mediaId) ?? null)
-				: null;
-			if (!doesElementHaveEnabledAudio({ element, mediaAsset })) continue;
-			const volume = resolveEffectiveAudioGain({
-				element,
-				localTime: 0,
-			});
-
-			if (element.type === "audio") {
-				if (element.sourceType === "upload") {
-					const mediaAsset = mediaMap.get(element.mediaId);
-					if (!mediaAsset) continue;
-
-					audioMixSources.push(
-						collectMediaAudioSource({ element, mediaAsset, volume }),
-					);
-				} else {
-					pendingLibrarySources.push(
-						fetchLibraryAudioSource({ element, volume }),
-					);
-				}
-				continue;
-			}
-
-			if (element.type === "video") {
-				if (mediaAsset && mediaSupportsAudio({ media: mediaAsset })) {
-					audioMixSources.push(
-						collectMediaAudioSource({ element, mediaAsset, volume }),
-					);
-				}
-			}
-		}
-	}
-
-	const resolvedLibrarySources = await Promise.all(pendingLibrarySources);
-	for (const source of resolvedLibrarySources) {
-		if (source) audioMixSources.push(source);
-	}
-
-	return audioMixSources;
 }
 
 export async function collectAudioClips({
@@ -655,22 +382,31 @@ export async function createTimelineAudioBuffer({
 	duration,
 	sampleRate = EXPORT_SAMPLE_RATE,
 	audioContext,
+	onProgress,
+	signal,
 }: {
 	tracks: SceneTracks;
 	mediaAssets: MediaAsset[];
 	duration: number;
 	sampleRate?: number;
 	audioContext?: AudioContext;
+	/** 0..1 as clips are mixed. */
+	onProgress?: (progress: number) => void;
+	signal?: AbortSignal;
 }): Promise<AudioBuffer | null> {
 	// A context made here is closed when done: phones allow only a few open ones,
 	// and the sound analysis calls this on every timeline change.
 	const ownContext = audioContext ? null : createAudioContext({ sampleRate });
 	const context = audioContext ?? (ownContext as AudioContext);
 	try {
-		return await mixTimelineAudio({ tracks, mediaAssets, duration, sampleRate, context });
+		return await mixTimelineAudio({ tracks, mediaAssets, duration, sampleRate, context, onProgress, signal });
 	} finally {
 		if (ownContext) void ownContext.close().catch(() => {});
 	}
+}
+
+interface MixItem extends SourceRange {
+	element: AudioCapableElement;
 }
 
 async function mixTimelineAudio({
@@ -679,68 +415,141 @@ async function mixTimelineAudio({
 	duration,
 	sampleRate,
 	context,
+	onProgress,
+	signal,
 }: {
 	tracks: SceneTracks;
 	mediaAssets: MediaAsset[];
 	duration: number;
 	sampleRate: number;
 	context: AudioContext;
+	onProgress?: (progress: number) => void;
+	signal?: AbortSignal;
 }): Promise<AudioBuffer | null> {
-	const audioElements = await collectAudioElements({
-		tracks,
-		mediaAssets,
-		audioContext: context,
-	});
-
-	if (audioElements.length === 0) return null;
-
-	const outputChannels = 2;
-	const durationSeconds = duration / TICKS_PER_SECOND;
-	const outputLength = Math.ceil(durationSeconds * sampleRate);
-	const outputBuffer = context.createBuffer(
-		outputChannels,
-		outputLength,
-		sampleRate,
-	);
-
-	for (const element of audioElements) {
-		if (element.muted) continue;
-
-		const voiceEffect = element.timelineElement.voiceEffect;
-		const eq = element.timelineElement.eq;
-		const needsRender =
-			hasVoiceEffect(voiceEffect) ||
-			hasEq(eq) ||
-			shouldMaintainPitch({
-				rate: element.retime?.rate ?? 1,
-				maintainPitch: element.retime?.maintainPitch,
-			});
-		const renderedBuffer = needsRender
-			? applyEq(await applyVoiceEffect({
-					buffer: await renderRetimedBuffer({
-						audioContext: context,
-						sourceBuffer: element.buffer,
-						trimStart: element.trimStart,
-						clipDuration: element.duration,
-						retime: element.retime,
-						maintainPitch: element.retime?.maintainPitch === true,
-					}),
-					effect: voiceEffect,
-				}), eq)
-			: undefined;
-
-		mixAudioChannels({
-			element,
-			buffer: renderedBuffer ?? element.buffer,
-			trimStart: renderedBuffer ? 0 : element.trimStart,
-			retime: renderedBuffer ? undefined : element.retime,
-			outputBuffer,
-			outputLength,
-			sampleRate,
-		});
+	// The parts of each file that are heard. Silenced clips aren't decoded.
+	const byAsset = new Map<string, { asset: MediaAsset; items: MixItem[] }>();
+	const library: LibraryAudioElement[] = [];
+	for (const { element, mediaAsset } of collectAudibleCandidates({ tracks, mediaAssets })) {
+		if (isElementMuted({ element })) continue;
+		if (element.type === "audio" && element.sourceType === "library") {
+			library.push(element);
+			continue;
+		}
+		if (!mediaAsset) continue;
+		if (element.type === "video" && !mediaSupportsAudio({ media: mediaAsset })) continue;
+		const from = element.trimStart / TICKS_PER_SECOND;
+		const span = getSourceTimeAtClipTime({ clipTime: element.duration, retime: element.retime }) / TICKS_PER_SECOND;
+		const entry = byAsset.get(mediaAsset.id) ?? { asset: mediaAsset, items: [] };
+		entry.items.push({ element, from, to: from + span + DECODE_MARGIN_SECONDS });
+		byAsset.set(mediaAsset.id, entry);
 	}
 
+	const jobs: Array<{ weight: number; elements: AudioCapableElement[]; from: number; decode: () => Promise<AudioBuffer | null> }> = [];
+	for (const { asset, items } of byAsset.values()) {
+		for (const { from, to, items: group } of clusterRanges(items)) {
+			jobs.push({
+				weight: to - from,
+				elements: group.map((item) => item.element),
+				from,
+				decode: () => decodeAssetRange({ asset, audioContext: context, from, to, signal }),
+			});
+		}
+	}
+	for (const element of library) {
+		jobs.push({
+			weight: element.duration / TICKS_PER_SECOND,
+			elements: [element],
+			from: 0,
+			decode: () => decodeLibraryAudio({ element, audioContext: context }),
+		});
+	}
+	if (jobs.length === 0) return null;
+
+	const outputLength = Math.max(1, Math.ceil((duration / TICKS_PER_SECOND) * sampleRate));
+	const outputBuffer = context.createBuffer(2, outputLength, sampleRate);
+	const totalWeight = jobs.reduce((sum, job) => sum + job.weight, 0) || 1;
+	let doneWeight = 0;
+	let hasSound = false;
+
+	// One file part at a time, so only one is in memory next to the mix.
+	for (const job of jobs) {
+		if (signal?.aborted) return null;
+		const buffer = await job.decode();
+		if (buffer) {
+			for (const element of job.elements) {
+				if (signal?.aborted) return null;
+				await mixElement({ element, buffer, bufferStart: job.from, outputBuffer, sampleRate, context });
+				hasSound = true;
+			}
+		}
+		doneWeight += job.weight;
+		onProgress?.(doneWeight / totalWeight);
+	}
+	if (!hasSound) return null;
+
 	return await applyAudioMasteringToBuffer({ audioBuffer: outputBuffer });
+}
+
+async function mixElement({
+	element,
+	buffer,
+	bufferStart,
+	outputBuffer,
+	sampleRate,
+	context,
+}: {
+	element: AudioCapableElement;
+	buffer: AudioBuffer;
+	/** Where in the file the buffer begins (seconds). */
+	bufferStart: number;
+	outputBuffer: AudioBuffer;
+	sampleRate: number;
+	context: AudioContext;
+}): Promise<void> {
+	const { voiceEffect, eq, retime } = element;
+	const clipDuration = element.duration / TICKS_PER_SECOND;
+	const trimStart = Math.max(0, element.trimStart / TICKS_PER_SECOND - bufferStart);
+	const needsRender =
+		hasVoiceEffect(voiceEffect) ||
+		hasEq(eq) ||
+		shouldMaintainPitch({ rate: retime?.rate ?? 1, maintainPitch: retime?.maintainPitch });
+	const rendered = needsRender
+		? applyEq(
+				await applyVoiceEffect({
+					buffer: await renderRetimedBuffer({
+						audioContext: context,
+						sourceBuffer: buffer,
+						trimStart,
+						clipDuration,
+						retime,
+						maintainPitch: retime?.maintainPitch === true,
+					}),
+					effect: voiceEffect,
+				}),
+				eq,
+			)
+		: null;
+	const source = rendered ?? buffer;
+	const pan = elementPan(element);
+	const gain = hasAnimatedVolume({ element })
+		? (localTime: number) => resolveEffectiveAudioGain({ element, localTime })
+		: resolveEffectiveAudioGain({ element, localTime: 0 });
+	for (let channel = 0; channel < 2; channel++) {
+		const side = panChannelGain(pan, channel);
+		if (side === 0) continue;
+		mixChannel({
+			output: outputBuffer.getChannelData(channel),
+			source: source.getChannelData(Math.min(channel, source.numberOfChannels - 1)),
+			outputRate: sampleRate,
+			sourceRate: source.sampleRate,
+			start: element.startTime / TICKS_PER_SECOND,
+			duration: clipDuration,
+			sourceTime: rendered
+				? (clipTime) => clipTime
+				: (clipTime) => trimStart + getSourceTimeAtClipTime({ clipTime, retime, unit: "seconds" }),
+			gain: typeof gain === "number" ? gain * side : (localTime) => gain(localTime) * side,
+		});
+	}
 }
 
 function collectPeakRange({
@@ -867,63 +676,4 @@ export function extractRmsRange({
 			}),
 		),
 	});
-}
-
-function mixAudioChannels({
-	element,
-	buffer,
-	trimStart,
-	retime,
-	outputBuffer,
-	outputLength,
-	sampleRate,
-}: {
-	element: CollectedAudioElement;
-	buffer: AudioBuffer;
-	trimStart: number;
-	retime?: RetimeConfig;
-	outputBuffer: AudioBuffer;
-	outputLength: number;
-	sampleRate: number;
-}): void {
-	const { startTime, duration: elementDuration } = element;
-
-	const outputStartSample = Math.floor(startTime * sampleRate);
-	const renderedLength = Math.ceil(elementDuration * sampleRate);
-
-	const outputChannels = 2;
-	const pan = elementPan(element.timelineElement);
-	for (let channel = 0; channel < outputChannels; channel++) {
-		const outputData = outputBuffer.getChannelData(channel);
-		const sourceChannel = Math.min(channel, buffer.numberOfChannels - 1);
-		const sourceData = buffer.getChannelData(sourceChannel);
-		const side = panChannelGain(pan, channel);
-		if (side === 0) continue;
-
-		for (let i = 0; i < renderedLength; i++) {
-			const outputIndex = outputStartSample + i;
-			if (outputIndex >= outputLength) break;
-
-			const clipTime = i / sampleRate;
-			const sourceTime =
-				trimStart + getSourceTimeAtClipTime({ clipTime, retime, unit: "seconds" });
-			const sourceIndex = sourceTime * buffer.sampleRate;
-			if (sourceIndex >= sourceData.length) break;
-
-			const lowerIndex = Math.floor(sourceIndex);
-			const upperIndex = Math.min(sourceData.length - 1, lowerIndex + 1);
-			const fraction = sourceIndex - lowerIndex;
-			const gain = hasAnimatedVolume({ element: element.timelineElement })
-				? resolveEffectiveAudioGain({
-						element: element.timelineElement,
-						localTime: clipTime,
-					})
-				: element.volume;
-			outputData[outputIndex] +=
-				(sourceData[lowerIndex] * (1 - fraction) +
-					sourceData[upperIndex] * fraction) *
-				gain *
-				side;
-		}
-	}
 }

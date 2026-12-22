@@ -44,7 +44,8 @@ type ExportParams = {
 
 /**
  * Output size for a target short side ("1080p" = 1080), keeping the canvas
- * shape. H.264 needs even dimensions. `null` keeps the project size.
+ * shape. `null` keeps the project size. Always even and within what H.264
+ * can hold.
  */
 export function exportSizeFor({
 	width,
@@ -55,11 +56,22 @@ export function exportSizeFor({
 	height: number;
 	shortSide: number | null | undefined;
 }): { width: number; height: number } {
-	if (!shortSide || shortSide <= 0) return { width, height };
-	const scale = shortSide / Math.min(width, height);
 	const even = (value: number) => Math.max(2, Math.round(value / 2) * 2);
-	return { width: even(width * scale), height: even(height * scale) };
+	const wanted = shortSide && shortSide > 0 ? shortSide / Math.min(width, height) : 1;
+	let size = { width: even(width * wanted), height: even(height * wanted) };
+	const blocks = blocksOf(size);
+	if (blocks > MAX_AVC_BLOCKS) {
+		// Larger than any H.264 level allows (a project made from a huge photo).
+		const fit = Math.sqrt(MAX_AVC_BLOCKS / blocks) * 0.995;
+		size = { width: even(size.width * fit), height: even(size.height * fit) };
+	}
+	return size;
 }
+
+/** 16 x 16 blocks in a frame of H.264 level 5.2 at most (4096 x 2304). */
+const MAX_AVC_BLOCKS = 36864;
+const blocksOf = ({ width, height }: { width: number; height: number }) =>
+	Math.ceil(width / 16) * Math.ceil(height / 16);
 
 /** Progress events per second; per-frame events re-rendered the editor UI thousands of times. */
 const PROGRESS_INTERVAL_MS = 250;
@@ -230,7 +242,7 @@ export class SceneExporter extends EventEmitter<SceneExporterEvents> {
 		const ticksPerFrame = Math.round(
 			(TICKS_PER_SECOND * fps.denominator) / fps.numerator,
 		);
-		const frameCount = Math.floor(rootNode.duration / ticksPerFrame);
+		const frameCount = Math.max(1, Math.floor(rootNode.duration / ticksPerFrame));
 
 		if (this.format === "mp3" || this.format === "wav") {
 			return this.exportAudioOnly();

@@ -10,6 +10,7 @@ import { generateUUID } from "@/utils/id";
 import { requiresMediaId } from "@/timeline/element-utils";
 import type { MediaAsset } from "@/media/types";
 import { DEFAULT_NEW_ELEMENT_DURATION } from "@/timeline/creation";
+import { projectSizeForMedia } from "@/canvas/sizes";
 import { floatToFrameRate } from "@/fps/utils";
 import { graphicsRegistry, registerDefaultGraphics } from "@/graphics";
 import {
@@ -88,7 +89,11 @@ export class InsertElementCommand extends Command {
 			);
 
 			if (asset?.width && asset?.height) {
-				const nextCanvasSize = { width: asset.width, height: asset.height };
+				const nextCanvasSize = projectSizeForMedia({
+					type: newElement.type,
+					width: asset.width,
+					height: asset.height,
+				});
 				const shouldSetOriginalCanvasSize =
 					!activeProject?.settings.originalCanvasSize;
 				editor.project.updateSettings({

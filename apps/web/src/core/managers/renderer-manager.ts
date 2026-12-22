@@ -250,16 +250,30 @@ export class RendererManager {
 
 			let audioBuffer: AudioBuffer | null = null;
 			const audioOnly = AUDIO_ONLY_FORMATS.includes(format);
+			const mixesSound = (includeAudio && format !== "gif") || audioOnly;
+			const soundShare = audioOnly ? 0.7 : 0.05;
 			if (hasSoundReactiveGraphics(tracks)) {
 				await refreshSoundAnalysis({ tracks, mediaAssets, duration });
 			}
-			if ((includeAudio && format !== "gif") || audioOnly) {
-				onProgress?.({ progress: 0.05 });
-				audioBuffer = await createTimelineAudioBuffer({
-					tracks,
-					mediaAssets,
-					duration,
-				});
+			if (mixesSound) {
+				onProgress?.({ progress: 0 });
+				// Mixing the sound counts for its share of the bar, and Cancel works in it.
+				const mixing = new AbortController();
+				const watch = setInterval(() => {
+					if (onCancel?.()) mixing.abort();
+				}, 100);
+				try {
+					audioBuffer = await createTimelineAudioBuffer({
+						tracks,
+						mediaAssets,
+						duration,
+						onProgress: (progress) => onProgress?.({ progress: progress * soundShare }),
+						signal: mixing.signal,
+					});
+				} finally {
+					clearInterval(watch);
+				}
+				if (mixing.signal.aborted) return { success: false, cancelled: true };
 			}
 
 			const scene = buildScene({
@@ -290,8 +304,8 @@ export class RendererManager {
 			});
 
 			exporter.on("progress", (progress) => {
-				const adjustedProgress = includeAudio
-					? 0.05 + progress * 0.95
+				const adjustedProgress = mixesSound
+					? soundShare + progress * (1 - soundShare)
 					: progress;
 				onProgress?.({ progress: adjustedProgress });
 			});

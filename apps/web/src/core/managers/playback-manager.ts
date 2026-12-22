@@ -5,6 +5,7 @@ import {
 	type MediaTime,
 	mediaTimeFromSeconds,
 	roundFrameTime,
+	TICKS_PER_SECOND,
 	ZERO_MEDIA_TIME,
 } from "@/wasm";
 
@@ -117,6 +118,18 @@ export class PlaybackManager {
 
 	getCurrentTime(): MediaTime {
 		return this.currentTime;
+	}
+
+	/**
+	 * The time playing right now in seconds, between frames too. Sound that
+	 * takes a moment to load joins in at this time instead of lagging behind.
+	 */
+	getPlayingSeconds(): number {
+		if (!this.isPlaying) return this.currentTime / TICKS_PER_SECOND;
+		return (
+			this.playbackStartTime / TICKS_PER_SECOND +
+			(performance.now() - this.playbackStartWallTime) / 1000
+		);
 	}
 
 	getVolume(): number {

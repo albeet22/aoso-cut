@@ -15,7 +15,9 @@ import {
 import {
 	buildAudioGainAutomation,
 	hasAnimatedVolume,
+	resolveEffectiveAudioGain,
 } from "@/timeline/audio-state";
+import { decodeAudioRange } from "@/media/decode-range";
 import { createAudioMasteringChain } from "@/media/audio-mastering";
 import {
 	getClipTimeAtSourceTime,
@@ -29,6 +31,11 @@ import {
 	Input,
 	type WrappedAudioBuffer,
 } from "mediabunny";
+
+/** Timeline changes while playing are heard this much later, together. */
+const RESTART_DELAY_MS = 120;
+/** Bluetooth headphones report up to about this much. */
+const MAX_OUTPUT_LATENCY_SECONDS = 0.3;
 
 export class AudioManager {
 	private audioContext: AudioContext | null = null;
@@ -52,7 +59,9 @@ export class AudioManager {
 	>();
 	private queuedSources = new Set<AudioBufferSourceNode>();
 	private preparedClipBuffers = new Map<string, Promise<AudioBuffer | null>>();
-	private decodedBuffers = new Map<string, Promise<AudioBuffer | null>>();
+	/** The files the open decoders belong to. */
+	private mediaFiles = new Map<string, File>();
+	private restartTimer: ReturnType<typeof setTimeout> | null = null;
 	private playbackSessionId = 0;
 	private lastIsPlaying = false;
 	private lastVolume = 1;
@@ -65,7 +74,7 @@ export class AudioManager {
 		this.unsubscribers.push(
 			this.editor.playback.subscribe(this.handlePlaybackChange),
 			this.editor.timeline.subscribe(this.handleTimelineChange),
-			this.editor.media.subscribe(this.handleTimelineChange),
+			this.editor.media.subscribe(this.handleMediaChange),
 			this.editor.playback.onSeek(this.handleSeek),
 		);
 	}
@@ -78,7 +87,6 @@ export class AudioManager {
 		this.unsubscribers = [];
 		this.disposeSinks();
 		this.preparedClipBuffers.clear();
-		this.decodedBuffers.clear();
 		if (this.audioContext) {
 			void this.audioContext.close();
 			this.audioContext = null;
@@ -122,15 +130,29 @@ export class AudioManager {
 	};
 
 	private handleTimelineChange = (): void => {
-		this.disposeSinks();
-		this.preparedClipBuffers.clear();
-		this.decodedBuffers.clear();
+		if (!this.editor.playback.getIsPlaying() || this.restartTimer) return;
+		// Dragging a slider changes the timeline many times a second: pick the
+		// changes up together instead of starting the sound over for each.
+		this.restartTimer = setTimeout(() => {
+			this.restartTimer = null;
+			if (!this.editor.playback.getIsPlaying()) return;
+			void this.startPlayback({ time: this.editor.playback.getPlayingSeconds() });
+		}, RESTART_DELAY_MS);
+	};
 
-		if (!this.editor.playback.getIsPlaying()) return;
-
-		void this.startPlayback({
-			time: this.editor.playback.getCurrentTime() / TICKS_PER_SECOND,
-		});
+	/** Decoders are kept while editing; only files that are gone lose theirs. */
+	private handleMediaChange = (): void => {
+		const assets = this.editor.media.getAssets();
+		const files = new Map(assets.map((asset) => [asset.id, asset.file]));
+		const gone = [...this.mediaFiles].filter(([id, file]) => files.get(id) !== file);
+		const isSame = gone.length === 0 && files.size === this.mediaFiles.size;
+		this.mediaFiles = files;
+		if (isSame) return;
+		if (gone.length > 0) {
+			this.disposeSinks();
+			this.preparedClipBuffers.clear();
+		}
+		this.handleTimelineChange();
 	};
 
 	private ensureAudioContext(): AudioContext | null {
@@ -264,9 +286,11 @@ export class AudioManager {
 
 		this.stopPlayback();
 		this.playbackSessionId++;
+		const sessionId = this.playbackSessionId;
 		this.playbackLatencyCompensationSeconds = 0;
 
-		const tracks = this.editor.scenes.getActiveScene().tracks;
+		const tracks = this.editor.scenes.getActiveSceneOrNull()?.tracks;
+		if (!tracks) return;
 		const mediaAssets = this.editor.media.getAssets();
 		const duration = this.editor.timeline.getTotalDuration();
 
@@ -274,6 +298,7 @@ export class AudioManager {
 
 		if (audioContext.state === "suspended") {
 			await audioContext.resume();
+			if (sessionId !== this.playbackSessionId) return;
 		}
 
 		this.trackOfElement = new Map(
@@ -281,10 +306,16 @@ export class AudioManager {
 				(track.elements as Array<{ id: string }>).map((element) => [element.id, track.id] as [string, string]),
 			),
 		);
-		this.clips = await collectAudioClips({ tracks, mediaAssets });
-		if (!this.editor.playback.getIsPlaying()) return;
+		const clips = await collectAudioClips({ tracks, mediaAssets });
+		// Stopped, or started again, while the clips were being collected.
+		if (sessionId !== this.playbackSessionId || !this.editor.playback.getIsPlaying()) return;
+		this.clips = clips;
+		this.prunePreparedBuffers();
 
-		this.playbackStartTime = time;
+		// The picture has moved on since Play was pressed: join it where it is,
+		// and allow for the time sound takes to reach the ears (Bluetooth).
+		const latency = Math.min(MAX_OUTPUT_LATENCY_SECONDS, audioContext.outputLatency || 0);
+		this.playbackStartTime = Math.max(time, this.editor.playback.getPlayingSeconds()) + latency;
 		this.playbackStartContextTime = audioContext.currentTime;
 
 		this.scheduleUpcomingClips();
@@ -312,13 +343,13 @@ export class AudioManager {
 
 			this.activeClipIds.add(clip.id);
 			if (this.shouldUsePreparedClipBuffer({ clip })) {
-				void this.schedulePreparedClip({
+				this.schedulePreparedClip({
 					clip,
 					startTime: currentTime,
 					sessionId: this.playbackSessionId,
-				});
+				}).catch((error) => console.warn("Couldn't play a clip's sound:", error));
 			} else {
-				void this.runClipIterator({
+				this.playClip({
 					clip,
 					startTime: currentTime,
 					sessionId: this.playbackSessionId,
@@ -328,6 +359,10 @@ export class AudioManager {
 	}
 
 	private stopPlayback(): void {
+		if (this.restartTimer) {
+			clearTimeout(this.restartTimer);
+			this.restartTimer = null;
+		}
 		if (this.scheduleTimer && typeof window !== "undefined") {
 			window.clearInterval(this.scheduleTimer);
 		}
@@ -346,6 +381,13 @@ export class AudioManager {
 			source.disconnect();
 		}
 		this.queuedSources.clear();
+	}
+
+	private playClip(args: { clip: AudioClipSource; startTime: number; sessionId: number }): void {
+		this.runClipIterator(args).catch((error) => {
+			// Its file was closed (deleted, or another project opened) while playing.
+			if (args.sessionId === this.playbackSessionId) console.warn("Couldn't play a clip's sound:", error);
+		});
 	}
 
 	private async runClipIterator({
@@ -386,6 +428,7 @@ export class AudioManager {
 		const iterator = sink.buffers(sourceStartTime);
 		this.clipIterators.set(clip.id, iterator);
 		let consecutiveDroppedBufferCount = 0;
+		const isVolumeAnimated = hasAnimatedVolume({ element: clip.timelineElement });
 
 		for await (const { buffer, timestamp } of iterator) {
 			if (!this.editor.playback.getIsPlaying()) return;
@@ -400,54 +443,61 @@ export class AudioManager {
 				});
 			if (timelineTime >= clipEnd) break;
 
-			const node = audioContext.createBufferSource();
-			node.buffer = buffer;
-			if (clip.retime) {
-				node.playbackRate.value = clampRetimeRate({ rate: clip.retime.rate });
-			}
-			const clipGain = audioContext.createGain();
-			clipGain.gain.value = clip.volume;
-			node.connect(clipGain);
-			this.routeClip(clipGain, clip, audioContext);
+			// The part of this buffer inside the clip: the first one usually begins
+			// before the cut and the last one ends after it.
+			const rate = clip.retime ? clampRetimeRate({ rate: clip.retime.rate }) : 1;
+			const from = Math.max(timelineTime, iteratorStartTime);
+			const to = Math.min(timelineTime + buffer.duration / rate, clipEnd);
+			if (to <= from) continue;
 
 			const startTimestamp =
 				this.playbackStartContextTime +
 				this.playbackLatencyCompensationSeconds +
-				(timelineTime - this.playbackStartTime);
-
-			if (startTimestamp >= audioContext.currentTime) {
-				node.start(startTimestamp);
-				consecutiveDroppedBufferCount = 0;
-			} else {
-				const offset = audioContext.currentTime - startTimestamp;
-				if (offset < buffer.duration) {
-					node.start(audioContext.currentTime, offset);
-					consecutiveDroppedBufferCount = 0;
-				} else {
-					consecutiveDroppedBufferCount += 1;
-					if (consecutiveDroppedBufferCount >= 5) {
-						const nextCompensationSeconds = Math.max(
-							this.playbackLatencyCompensationSeconds,
-							Math.min(0.25, offset + 0.01),
-						);
-						if (
-							nextCompensationSeconds >
-							this.playbackLatencyCompensationSeconds + 0.001
-						) {
-							this.playbackLatencyCompensationSeconds = nextCompensationSeconds;
-						}
-						const resyncStartTime = this.getPlaybackTime();
-						this.clipIterators.delete(clip.id);
-						void this.runClipIterator({
-							clip,
-							startTime: resyncStartTime,
-							sessionId,
-						});
-						return;
+				(from - this.playbackStartTime);
+			const late = Math.max(0, audioContext.currentTime - startTimestamp);
+			if (late >= to - from) {
+				consecutiveDroppedBufferCount += 1;
+				if (consecutiveDroppedBufferCount >= 5) {
+					const nextCompensationSeconds = Math.max(
+						this.playbackLatencyCompensationSeconds,
+						Math.min(0.25, late + 0.01),
+					);
+					if (
+						nextCompensationSeconds >
+						this.playbackLatencyCompensationSeconds + 0.001
+					) {
+						this.playbackLatencyCompensationSeconds = nextCompensationSeconds;
 					}
-					continue;
+					const resyncStartTime = this.getPlaybackTime();
+					this.clipIterators.delete(clip.id);
+					this.playClip({ clip, startTime: resyncStartTime, sessionId });
+					return;
 				}
+				continue;
 			}
+			consecutiveDroppedBufferCount = 0;
+
+			const node = audioContext.createBufferSource();
+			node.buffer = buffer;
+			node.playbackRate.value = rate;
+			const clipGain = audioContext.createGain();
+			node.connect(clipGain);
+			this.routeClip(clipGain, clip, audioContext);
+
+			const when = startTimestamp + late;
+			const offset = (from + late - timelineTime) * rate;
+			if (isVolumeAnimated) {
+				// Fades, ducking and volume keyframes: a straight line across each
+				// short buffer, so nothing has to be decoded ahead.
+				const gainAt = (time: number) =>
+					resolveEffectiveAudioGain({ element: clip.timelineElement, localTime: time - clipStart });
+				clipGain.gain.setValueAtTime(gainAt(from + late), when);
+				clipGain.gain.linearRampToValueAtTime(gainAt(to), when + (to - from - late));
+			} else {
+				clipGain.gain.value = clip.volume;
+			}
+			if (to < timelineTime + buffer.duration / rate) node.start(when, offset, (to - from - late) * rate);
+			else node.start(when, offset);
 
 			this.queuedSources.add(node);
 			node.addEventListener("ended", () => {
@@ -582,7 +632,6 @@ export class AudioManager {
 			this.hasCurveRetime({ clip }) ||
 			hasVoiceEffect(clip.timelineElement.voiceEffect) ||
 			hasEq(clip.timelineElement.eq) ||
-			hasAnimatedVolume({ element: clip.timelineElement }) ||
 			shouldMaintainPitch({
 				rate: clip.retime?.rate ?? 1,
 				maintainPitch: clip.retime?.maintainPitch,
@@ -643,9 +692,7 @@ export class AudioManager {
 		clip: AudioClipSource;
 	}): string {
 		return JSON.stringify({
-			id: clip.id,
 			sourceKey: clip.sourceKey,
-			startTime: clip.startTime,
 			duration: clip.duration,
 			trimStart: clip.trimStart,
 			trimEnd: clip.trimEnd,
@@ -653,6 +700,14 @@ export class AudioManager {
 			voice: voiceEffectKey(clip.timelineElement.voiceEffect),
 			eq: eqKey(clip.timelineElement.eq),
 		});
+	}
+
+	/** Processed clips are kept while they are on the timeline as they are. */
+	private prunePreparedBuffers(): void {
+		const used = new Set(this.clips.map((clip) => this.buildPreparedClipCacheKey({ clip })));
+		for (const key of this.preparedClipBuffers.keys()) {
+			if (!used.has(key)) this.preparedClipBuffers.delete(key);
+		}
 	}
 
 	private async getPreparedClipBuffer({
@@ -672,7 +727,19 @@ export class AudioManager {
 				return null;
 			}
 
-			const decodedBuffer = await this.getDecodedBuffer({ clip });
+			// Only the footage this clip shows.
+			const decodedBuffer = await decodeAudioRange({
+				file: clip.file,
+				from: clip.trimStart,
+				to:
+					clip.trimStart +
+					getSourceTimeAtClipTime({ clipTime: clip.duration, retime: clip.retime, unit: "seconds" }) +
+					0.1,
+				sampleRate: audioContext.sampleRate,
+			}).catch((error) => {
+				console.warn("Failed to decode clip audio:", error);
+				return null;
+			});
 			if (!decodedBuffer) {
 				return null;
 			}
@@ -680,7 +747,7 @@ export class AudioManager {
 			const retimed = await renderRetimedBuffer({
 				audioContext,
 				sourceBuffer: decodedBuffer,
-				trimStart: clip.trimStart,
+				trimStart: 0,
 				clipDuration: clip.duration,
 				retime: clip.retime,
 				maintainPitch: clip.retime?.maintainPitch === true,
@@ -694,106 +761,6 @@ export class AudioManager {
 
 		this.preparedClipBuffers.set(cacheKey, promise);
 		return promise;
-	}
-
-	private async getDecodedBuffer({
-		clip,
-	}: {
-		clip: AudioClipSource;
-	}): Promise<AudioBuffer | null> {
-		const existing = this.decodedBuffers.get(clip.sourceKey);
-		if (existing) {
-			return existing;
-		}
-
-		const promise = this.decodeClipBuffer({ clip });
-		this.decodedBuffers.set(clip.sourceKey, promise);
-		return promise;
-	}
-
-	private async decodeClipBuffer({
-		clip,
-	}: {
-		clip: AudioClipSource;
-	}): Promise<AudioBuffer | null> {
-		const audioContext = this.ensureAudioContext();
-		if (!audioContext) {
-			return null;
-		}
-
-		const input = new Input({
-			source: new BlobSource(clip.file),
-			formats: ALL_FORMATS,
-		});
-
-		try {
-			const audioTrack = await input.getPrimaryAudioTrack();
-			if (!audioTrack) {
-				return null;
-			}
-
-			const sink = new AudioBufferSink(audioTrack);
-			const chunks: AudioBuffer[] = [];
-			let totalSamples = 0;
-
-			for await (const { buffer } of sink.buffers(0)) {
-				chunks.push(buffer);
-				totalSamples += buffer.length;
-			}
-
-			if (chunks.length === 0) {
-				return null;
-			}
-
-			const targetSampleRate = audioContext.sampleRate;
-			const nativeSampleRate = chunks[0].sampleRate;
-			const numChannels = Math.min(2, chunks[0].numberOfChannels);
-			const nativeChannels = Array.from(
-				{ length: numChannels },
-				() => new Float32Array(totalSamples),
-			);
-
-			let offset = 0;
-			for (const chunk of chunks) {
-				for (let channel = 0; channel < numChannels; channel++) {
-					nativeChannels[channel].set(
-						chunk.getChannelData(Math.min(channel, chunk.numberOfChannels - 1)),
-						offset,
-					);
-				}
-				offset += chunk.length;
-			}
-
-			const outputSamples = Math.ceil(
-				totalSamples * (targetSampleRate / nativeSampleRate),
-			);
-			const offlineContext = new OfflineAudioContext(
-				numChannels,
-				outputSamples,
-				targetSampleRate,
-			);
-			const nativeBuffer = audioContext.createBuffer(
-				numChannels,
-				totalSamples,
-				nativeSampleRate,
-			);
-
-			for (let channel = 0; channel < numChannels; channel++) {
-				nativeBuffer.copyToChannel(nativeChannels[channel], channel);
-			}
-
-			const sourceNode = offlineContext.createBufferSource();
-			sourceNode.buffer = nativeBuffer;
-			sourceNode.connect(offlineContext.destination);
-			sourceNode.start(0);
-
-			return await offlineContext.startRendering();
-		} catch (error) {
-			console.warn("Failed to decode clip audio:", error);
-			return null;
-		} finally {
-			input.dispose();
-		}
 	}
 
 	private async getAudioSink({
