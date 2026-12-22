@@ -9,6 +9,9 @@ import { persist } from "zustand/middleware";
 interface TimelineStore {
 	snappingEnabled: boolean;
 	toggleSnapping: () => void;
+	/** Clips on the main track hold together (see timeline/magnet.ts). */
+	mainMagnetEnabled: boolean;
+	toggleMainMagnet: () => void;
 	rippleEditingEnabled: boolean;
 	toggleRippleEditing: () => void;
 	expandedElementIds: Set<string>;
@@ -22,6 +25,12 @@ export const useTimelineStore = create<TimelineStore>()(
 
 			toggleSnapping: () => {
 				set((state) => ({ snappingEnabled: !state.snappingEnabled }));
+			},
+
+			mainMagnetEnabled: true,
+
+			toggleMainMagnet: () => {
+				set((state) => ({ mainMagnetEnabled: !state.mainMagnetEnabled }));
 			},
 
 			rippleEditingEnabled: false,
@@ -50,6 +59,7 @@ export const useTimelineStore = create<TimelineStore>()(
 			name: "timeline-store",
 			partialize: (state) => ({
 				snappingEnabled: state.snappingEnabled,
+				mainMagnetEnabled: state.mainMagnetEnabled,
 				rippleEditingEnabled: state.rippleEditingEnabled,
 			}),
 		},

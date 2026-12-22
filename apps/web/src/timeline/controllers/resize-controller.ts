@@ -57,6 +57,7 @@ export interface ResizeConfig {
 	getCurrentPlayheadTime: () => MediaTime;
 	getActiveProjectFps: () => FrameRate | null;
 	selectedElements: ElementRef[];
+	isMainMagnetOn: () => boolean;
 	discardPreview: () => void;
 	previewElements: (updates: GroupResizeUpdate[]) => void;
 	commitElements: (updates: GroupResizeUpdate[]) => void;
@@ -69,12 +70,18 @@ export interface ResizeConfigRef {
 
 // --- Pure helpers ---
 
+/** How far a photo's start may be pulled out (photos have no footage to run out of). */
+const FAR_LEFT = 600 * TICKS_PER_SECOND;
+
 export function buildResizeMembers({
 	tracks,
 	selectedElements,
+	isMainMagnetOn = false,
 }: {
 	tracks: SceneTracks;
 	selectedElements: ElementRef[];
+	/** Clips on the main track may grow over their neighbours: those make room. */
+	isMainMagnetOn?: boolean;
 }): GroupResizeMember[] {
 	const trackMap = new Map(
 		[...tracks.overlay, tracks.main, ...tracks.audio].map((track) => [
@@ -129,8 +136,12 @@ export function buildResizeMembers({
 				trimEnd: element.trimEnd,
 				sourceDuration: element.sourceDuration,
 				retime: isRetimableElement(element) ? element.retime : undefined,
-				leftNeighborBound,
-				rightNeighborBound,
+				...(isMainMagnetOn && trackId === tracks.main.id
+					? {
+							leftNeighborBound: mediaTime({ ticks: element.startTime - FAR_LEFT }),
+							rightNeighborBound: null,
+						}
+					: { leftNeighborBound, rightNeighborBound }),
 			},
 		];
 	});
@@ -165,6 +176,26 @@ export function outermostPerTrack({
 		}
 	}
 	return [...chosen.values()].map(({ ref }) => ref);
+}
+
+/** On the magnetic main track a clip pulled out at its start stays put and pushes what follows. */
+export function growInPlace({
+	updates,
+	members,
+	side,
+	mainTrackId,
+}: {
+	updates: GroupResizeUpdate[];
+	members: GroupResizeMember[];
+	side: ResizeSide;
+	mainTrackId: string;
+}): GroupResizeUpdate[] {
+	if (side !== "left") return updates;
+	return updates.map((update) => {
+		const member = members.find((m) => m.elementId === update.elementId);
+		if (!member || update.trackId !== mainTrackId || update.patch.startTime >= member.startTime) return update;
+		return { ...update, patch: { ...update.patch, startTime: member.startTime } };
+	});
 }
 
 function hasResizeChanges({
@@ -254,6 +285,7 @@ export class ResizeController {
 		const members = buildResizeMembers({
 			tracks,
 			selectedElements: outermostPerTrack({ tracks, selection: activeSelection, dragged: ref, side }),
+			isMainMagnetOn: this.config.isMainMagnetOn(),
 		});
 		if (members.length === 0) return;
 
@@ -384,7 +416,16 @@ export class ResizeController {
 			session.result &&
 			hasResizeChanges({ members: session.members, result: session.result })
 		) {
-			this.config.commitElements(session.result.updates);
+			this.config.commitElements(
+				this.config.isMainMagnetOn()
+					? growInPlace({
+							updates: session.result.updates,
+							members: session.members,
+							side: session.side,
+							mainTrackId: this.config.getSceneTracks().main.id,
+						})
+					: session.result.updates,
+			);
 		}
 
 		this.finishSession();

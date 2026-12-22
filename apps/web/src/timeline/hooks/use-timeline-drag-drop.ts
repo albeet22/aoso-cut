@@ -36,6 +36,8 @@ export function useTimelineDragDrop({
 		addMediaAsset: (args) => editor.media.addMediaAsset(args),
 		executeCommand: (command) => editor.command.execute({ command }),
 		insertElement: (args) => editor.timeline.insertElement(args),
+		isMainMagnetOn: () => editor.timeline.isMainMagnetOn(),
+		insertIntoMainTrack: (args) => editor.timeline.insertIntoMainTrack(args),
 		addClipEffect: (args) => editor.timeline.addClipEffect(args),
 	};
 	const configRef = useCommittedRef(config);

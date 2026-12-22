@@ -18,7 +18,8 @@ import {
 } from "@/wasm";
 import { TIMELINE_DRAG_THRESHOLD_PX } from "@/timeline/components/interaction";
 import type { FrameRate } from "opencut-wasm";
-import { computeDropTarget } from "@/timeline/components/drop-target";
+import { computeDropTarget, getTrackAtY } from "@/timeline/components/drop-target";
+import { insertionPoint } from "@/timeline/magnet";
 import { getMouseTimeFromClientX } from "@/timeline/drag-utils";
 import { generateUUID } from "@/utils/id";
 import type { SnapPoint } from "@/timeline/snapping";
@@ -65,6 +66,8 @@ export interface PlaybackReader {
 
 export interface TimelineOps {
 	moveElements: (args: Pick<GroupMoveResult, "moves" | "createTracks">) => void;
+	isMainMagnetOn: () => boolean;
+	insertIntoMainTrack: (args: { movingIds: string[]; time: MediaTime }) => void;
 }
 
 export interface SnapConfig {
@@ -113,6 +116,9 @@ interface DragProgress {
 	currentMouseY: number;
 	groupMoveResult: GroupMoveResult | null;
 	dropTarget: DropTarget | null;
+	/** Set over the magnetic main track: the clips go in there, at the nearest cut. */
+	insertion: { movingIds: string[]; time: MediaTime } | null;
+	insertAt: MediaTime | null;
 }
 
 type Session =
@@ -152,6 +158,13 @@ function verticalDirection({
 
 function orderedTracks(sceneTracks: SceneTracks): TimelineTrack[] {
 	return [...sceneTracks.overlay, sceneTracks.main, ...sceneTracks.audio];
+}
+
+const isPicture = (member: { elementType: string }) =>
+	member.elementType === "video" || member.elementType === "image";
+
+function insertMarker(drag: DragProgress): SnapPoint | null {
+	return drag.insertion && drag.insertAt !== null ? { type: "insert", time: drag.insertAt } : null;
 }
 
 function withoutElements({
@@ -499,6 +512,41 @@ export class ElementInteractionController {
 		};
 	}
 
+	/** On the magnetic main track a clip goes in between the others. */
+	private mainInsertion({
+		clientX,
+		clientY,
+		drag,
+	}: {
+		clientX: number;
+		clientY: number;
+		drag: DragProgress;
+	}): { movingIds: string[]; time: MediaTime } | null {
+		const { scene, viewport, timeline } = this.deps;
+		if (!timeline.isMainMagnetOn()) return null;
+		const { anchor, members } = drag.moveGroup;
+		if (!isPicture(anchor)) return null;
+		const scrollContainer = viewport.getTracksScrollEl();
+		if (!scrollContainer) return null;
+		const tracks = scene.getTracks();
+		const headerHeight = viewport.getHeaderEl()?.getBoundingClientRect().height ?? 0;
+		const hovered = getTrackAtY({
+			mouseY: clientY - scrollContainer.getBoundingClientRect().top + scrollContainer.scrollTop - headerHeight,
+			tracks: orderedTracks(tracks),
+			verticalDragDirection: "down",
+		});
+		if (hovered?.trackIndex !== tracks.overlay.length) return null;
+		return {
+			movingIds: members.filter(isPicture).map((member) => member.elementId),
+			time: getMouseTimeFromClientX({
+				clientX,
+				containerRect: scrollContainer.getBoundingClientRect(),
+				zoomLevel: viewport.getZoomLevel(),
+				scrollLeft: scrollContainer.scrollLeft,
+			}),
+		};
+	}
+
 	private updateDropTarget({
 		clientX,
 		clientY,
@@ -515,6 +563,19 @@ export class ElementInteractionController {
 		const { scene, viewport } = this.deps;
 		const tracks = scene.getTracks();
 		const zoomLevel = viewport.getZoomLevel();
+
+		drag.insertion = this.mainInsertion({ clientX, clientY, drag });
+		if (drag.insertion) {
+			const point = insertionPoint({
+				main: tracks.main,
+				time: drag.insertion.time,
+				movingIds: new Set(drag.insertion.movingIds),
+			});
+			drag.insertAt = mediaTime({ ticks: Math.round(point.time) });
+			drag.groupMoveResult = null;
+			drag.dropTarget = null;
+			return;
+		}
 
 		const anchorDropTarget = resolveDropTarget({
 			clientX,
@@ -643,6 +704,8 @@ export class ElementInteractionController {
 			currentMouseY: clientY,
 			groupMoveResult: null,
 			dropTarget: null,
+			insertion: null,
+			insertAt: null,
 		};
 
 		this.session = { kind: "dragging", mousedown, drag };
@@ -656,7 +719,7 @@ export class ElementInteractionController {
 			snappedTime,
 		});
 
-		this.deps.snap.onChange?.(snapPoint);
+		this.deps.snap.onChange?.(insertMarker(drag) ?? snapPoint);
 		this.notify();
 	}
 
@@ -700,7 +763,7 @@ export class ElementInteractionController {
 			snappedTime,
 		});
 
-		this.deps.snap.onChange?.(snapPoint);
+		this.deps.snap.onChange?.(insertMarker(drag) ?? snapPoint);
 		this.notify();
 	}
 
@@ -728,7 +791,12 @@ export class ElementInteractionController {
 			return;
 		}
 
-		const { moveGroup, groupMoveResult } = drag;
+		const { moveGroup, groupMoveResult, insertion } = drag;
+		if (insertion) {
+			this.finishSession();
+			this.deps.timeline.insertIntoMainTrack(insertion);
+			return;
+		}
 		if (!groupMoveResult) {
 			this.finishSession();
 			return;

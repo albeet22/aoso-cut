@@ -2,6 +2,7 @@ import type { EditorCore } from "@/core";
 import type { Command, CommandResult } from "@/commands";
 import type { EditorSelectionSnapshot } from "@/selection/editor-selection";
 import { applyRippleAdjustments, computeRippleAdjustments } from "@/ripple";
+import { settleMainTrack } from "@/timeline/magnet";
 import type { SceneTracks } from "@/timeline/types";
 
 interface CommandHistoryEntry {
@@ -19,6 +20,8 @@ interface CommandHistoryEntry {
 
 export class CommandManager {
 	public isRippleEnabled = false;
+	/** The main track closes gaps by itself and carries what lies over it along. */
+	public isMagnetEnabled = false;
 	private history: CommandHistoryEntry[] = [];
 	private redoStack: CommandHistoryEntry[] = [];
 	private reactors: Array<() => void> = [];
@@ -56,11 +59,10 @@ export class CommandManager {
 
 	execute({ command }: { command: Command }): Command {
 		const sceneBefore = this.editor.scenes.getActiveSceneOrNull();
-		const beforeTracks =
-			this.isRippleEnabled && !command.setsFinishedTimeline ? (sceneBefore?.tracks ?? null) : null;
+		const beforeTracks = command.setsFinishedTimeline ? null : (sceneBefore?.tracks ?? null);
 		const previousSelection = this.getSelectionSnapshot();
 		const result = command.execute();
-		this.applyRippleIfEnabled({ beforeTracks });
+		this.closeGaps({ beforeTracks });
 		const selectionOverride = this.applySelectionOverride(result);
 		this.runReactors();
 		const sceneAfter = this.editor.scenes.getActiveSceneOrNull();
@@ -143,11 +145,8 @@ export class CommandManager {
 				selectionOverride = entry.selectionOverride;
 			}
 		} else {
-			this.applyRippleIfEnabled({
-				beforeTracks:
-					this.isRippleEnabled && !entry.command.setsFinishedTimeline
-						? (sceneBefore?.tracks ?? null)
-						: null,
+			this.closeGaps({
+				beforeTracks: entry.command.setsFinishedTimeline ? null : (sceneBefore?.tracks ?? null),
 			});
 			selectionOverride = this.applySelectionOverride(result);
 			this.runReactors();
@@ -210,17 +209,19 @@ export class CommandManager {
 		}
 	}
 
-	private applyRippleIfEnabled({
+	private closeGaps({
 		beforeTracks,
 	}: {
 		beforeTracks: SceneTracks | null;
 	}): void {
-		if (!this.isRippleEnabled || !beforeTracks) {
+		const afterTracks = this.editor.scenes.getActiveSceneOrNull()?.tracks;
+		if (!beforeTracks || !afterTracks || afterTracks === beforeTracks) {
 			return;
 		}
-
-		const afterTracks = this.editor.scenes.getActiveSceneOrNull()?.tracks;
-		if (!afterTracks) {
+		if (!this.isRippleEnabled) {
+			if (!this.isMagnetEnabled) return;
+			const settled = settleMainTrack({ before: beforeTracks, after: afterTracks });
+			if (settled !== afterTracks) this.editor.timeline.updateTracks(settled);
 			return;
 		}
 		const adjustments = computeRippleAdjustments({

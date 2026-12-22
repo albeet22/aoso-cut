@@ -58,6 +58,8 @@ export function useElementInteraction({
 		},
 		timeline: {
 			moveElements: (args) => editor.timeline.moveElements(args),
+			isMainMagnetOn: () => editor.timeline.isMainMagnetOn(),
+			insertIntoMainTrack: (args) => editor.timeline.insertIntoMainTrack(args),
 		},
 		snap: {
 			isEnabled: () => snappingEnabled,

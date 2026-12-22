@@ -437,9 +437,14 @@ export function Timeline() {
 	});
 
 	const showSnapIndicator =
-		snappingEnabled &&
 		currentSnapPoint !== null &&
+		(snappingEnabled || currentSnapPoint.type === "insert") &&
 		(isElementDragging || bookmarkDragState.isDragging || isResizing);
+	/** A file or media item held over the main track: the cut it will go into. */
+	const dropInsertPoint: SnapPoint | null =
+		isDragOver && dropTarget?.insertAt !== undefined
+			? { type: "insert", time: dropTarget.insertAt }
+			: null;
 
 	const {
 		handleTracksMouseDown,
@@ -500,7 +505,7 @@ export function Timeline() {
 					<DragLine
 						dropTarget={dropTarget}
 						tracks={tracks}
-						isVisible={isDragOver && !dropTarget?.targetElement}
+						isVisible={isDragOver && !dropTarget?.targetElement && !dropInsertPoint}
 						headerHeight={timelineHeaderHeight}
 					/>
 					<DragLine
@@ -625,11 +630,11 @@ export function Timeline() {
 					/>
 				</div>
 				<SnapIndicator
-					snapPoint={currentSnapPoint}
+					snapPoint={dropInsertPoint ?? currentSnapPoint}
 					zoomLevel={zoomLevel}
 					timelineRef={timelineRef}
 					tracksScrollRef={tracksScrollRef}
-					isVisible={showSnapIndicator}
+					isVisible={showSnapIndicator || dropInsertPoint !== null}
 				/>
 			</div>
 		</section>

@@ -103,11 +103,35 @@ export async function transcribeTimeline({
 		sampleRate: RATE,
 	});
 	if (!buffer) throw new Error("There is no sound on the timeline to caption");
+	return transcribeSamples({ audio: toMonoSamples(buffer), model, language, device, onProgress });
+}
+
+/** The rate the speech model listens at. */
+export const SPEECH_RATE = RATE;
+
+export function toMonoSamples(buffer: AudioBuffer): Float32Array<ArrayBuffer> {
 	const audio = new Float32Array(buffer.length);
 	for (let c = 0; c < buffer.numberOfChannels; c++) {
 		const data = buffer.getChannelData(c);
 		for (let i = 0; i < data.length; i++) audio[i] += data[i] / buffer.numberOfChannels;
 	}
+	return audio;
+}
+
+/** The words in mono sound at SPEECH_RATE, with their times in seconds. `audio` is handed over to the worker. */
+export async function transcribeSamples({
+	audio,
+	model,
+	language,
+	device = "wasm",
+	onProgress,
+}: {
+	audio: Float32Array<ArrayBuffer>;
+	model: CaptionModelId;
+	device?: CaptionDevice;
+	language: CaptionLanguage;
+	onProgress: (progress: CaptionProgress) => void;
+}): Promise<SpokenWord[]> {
 	const windows = planWindows(audio, RATE);
 	if (windows.length === 0) throw new Error("No speech was heard (the sound is silent)");
 

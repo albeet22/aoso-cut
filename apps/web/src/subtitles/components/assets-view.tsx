@@ -1,5 +1,8 @@
 import { savePicker } from "@/utils/file-pickers";
 import { Button } from "@/components/ui/button";
+import { EditByText } from "@/text-edit/edit-by-text";
+import { useTranscripts } from "@/text-edit/store";
+import { cn } from "@/utils/ui";
 import { AutoCaptionsSection } from "@/auto-captions/auto-captions-section";
 import { CaptionStyleSection } from "./caption-style-section";
 import { TranslateSection } from "@/translate/translate-section";
@@ -142,12 +145,29 @@ export function Captions() {
 	const error = processing.status === "idle" ? processing.error : null;
 	const warnings = processing.status === "idle" ? processing.warnings : [];
 
+	const view = useTranscripts((state) => state.view);
+	const setView = useTranscripts((state) => state.setView);
+
 	return (
 		<PanelView
 			title="Captions"
 			contentClassName="px-0 flex flex-col h-full"
 			ref={containerRef}
 		>
+			<div className="bg-muted mx-4 mt-1 mb-1 grid shrink-0 grid-cols-2 gap-1 rounded-lg p-1 text-sm" role="tablist">
+				{(["captions", "text"] as const).map((id) => (
+					<button
+						key={id}
+						type="button"
+						role="tab"
+						aria-selected={view === id}
+						className={cn("rounded-md px-2 py-1.5", view === id ? "bg-background font-medium shadow-sm" : "text-muted-foreground")}
+						onClick={() => setView(id)}
+					>
+						{id === "captions" ? "Captions" : "Edit by text"}
+					</button>
+				))}
+			</div>
 			<input
 				ref={fileInputRef}
 				type="file"
@@ -155,6 +175,11 @@ export function Captions() {
 				className="hidden"
 				onChange={(event) => void handleFileChange({ event })}
 			/>
+			{view === "text" ? (
+				<div className="px-4 pt-2 pb-4">
+					<EditByText />
+				</div>
+			) : (
 			<Section
 				showTopBorder={false}
 				showBottomBorder={false}
@@ -198,6 +223,7 @@ export function Captions() {
 					)}
 				</SectionContent>
 			</Section>
+			)}
 		</PanelView>
 	);
 }

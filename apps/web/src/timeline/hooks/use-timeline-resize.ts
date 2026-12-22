@@ -37,6 +37,7 @@ export function useTimelineResize({
 		getCurrentPlayheadTime: () => editor.playback.getCurrentTime(),
 		getActiveProjectFps: () => editor.project.getActive()?.settings.fps ?? null,
 		selectedElements,
+		isMainMagnetOn: () => editor.timeline.isMainMagnetOn(),
 		discardPreview: () => editor.timeline.discardPreview(),
 		previewElements: (updates) =>
 			editor.timeline.previewElements({

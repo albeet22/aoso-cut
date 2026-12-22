@@ -296,17 +296,20 @@ function MediaAssetDraggable({
 			asset.duration != null
 				? mediaTimeFromSeconds({ seconds: asset.duration })
 				: DEFAULT_NEW_ELEMENT_DURATION;
-		// Like CapCut: a video or photo added while the playhead sits on a clip
-		// goes to the end of the main track instead of onto a new track.
+		// Like CapCut: a video or photo goes to the end of the main track, unless
+		// the playhead stands in a free place on it.
 		const main = editor.scenes.getActiveScene().tracks.main;
 		const playheadOnClip = main.elements.some(
 			(el) => startTime >= el.startTime && startTime < el.startTime + el.duration,
 		);
-		const appendToMain = asset.type !== "audio" && playheadOnClip;
 		const mainEnd = main.elements.reduce(
 			(end, el) => Math.max(end, (el.startTime as number) + (el.duration as number)),
 			0,
 		);
+		const appendToMain =
+			asset.type !== "audio" &&
+			!main.locked &&
+			(playheadOnClip || (mainEnd > 0 && editor.timeline.isMainMagnetOn()));
 		const element = buildElementFromMedia({
 			mediaId: asset.id,
 			mediaType: asset.type,

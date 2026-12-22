@@ -361,6 +361,8 @@ export interface DropTarget {
 	insertPosition: "above" | "below" | null;
 	xPosition: MediaTime;
 	targetElement: { elementId: string; trackId: string } | null;
+	/** The clip goes in between others on the main track; this is the cut. */
+	insertAt?: MediaTime;
 }
 
 export interface ComputeDropTargetParams {

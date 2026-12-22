@@ -41,7 +41,7 @@ const LENGTHS: Array<{ id: CaptionLength; label: string }> = [
 
 const KEY = "aoso-auto-captions";
 
-interface Choices {
+export interface Choices {
 	/** Use the computer's graphics card when it has one. */
 	gpu: boolean;
 	language: CaptionLanguage;
@@ -50,7 +50,8 @@ interface Choices {
 	look: Look;
 }
 
-function defaults(): Choices {
+/** What was chosen last time (shared by every tool that listens to speech). */
+export function speechChoices(): Choices {
 	const fallback: Choices = { gpu: true, language: "arabic", model: "accurate", length: 3, look: "bold" };
 	try {
 		return { ...fallback, ...(JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<Choices>) };
@@ -59,7 +60,7 @@ function defaults(): Choices {
 	}
 }
 
-function progressText(progress: CaptionProgress): { text: string; value: number | null } {
+export function progressText(progress: CaptionProgress): { text: string; value: number | null } {
 	switch (progress.step) {
 		case "preparing":
 			return { text: "Preparing the sound…", value: null };
@@ -83,10 +84,20 @@ function progressText(progress: CaptionProgress): { text: string; value: number 
 	}
 }
 
+export function rememberSpeechChoices(patch: Partial<Choices>): Choices {
+	const next = { ...speechChoices(), ...patch };
+	try {
+		localStorage.setItem(KEY, JSON.stringify(next));
+	} catch {
+		// Remembered for now only.
+	}
+	return next;
+}
+
 /** "Auto captions": speech to captions on this device. */
 export function AutoCaptionsSection() {
 	const editor = useEditor();
-	const [choices, setChoices] = useState<Choices>(defaults);
+	const [choices, setChoices] = useState<Choices>(speechChoices);
 	const [progress, setProgress] = useState<CaptionProgress | null>(null);
 	const [stored, setStored] = useState(0);
 	const selected = useEditor((e) => selectedSoundIds(e).length);
@@ -103,13 +114,7 @@ export function AutoCaptionsSection() {
 	}, [progress]);
 
 	const choose = (patch: Partial<Choices>) => {
-		const next = { ...choices, ...patch };
-		setChoices(next);
-		try {
-			localStorage.setItem(KEY, JSON.stringify(next));
-		} catch {
-			// Remembered for now only.
-		}
+		setChoices(rememberSpeechChoices(patch));
 	};
 
 	const run = async () => {
@@ -150,7 +155,7 @@ export function AutoCaptionsSection() {
 		} catch (error) {
 			if (cancelled.current) return;
 			toast.error("Couldn't make captions", {
-				description: error instanceof Error ? friendly(error.message) : String(error),
+				description: error instanceof Error ? friendlySpeechError(error.message) : String(error),
 			});
 		} finally {
 			setProgress(null);
@@ -232,14 +237,14 @@ export function AutoCaptionsSection() {
 	);
 }
 
-function friendly(message: string): string {
+export function friendlySpeechError(message: string): string {
 	if (/\b(429|503)\b/.test(message)) return "The model download server is busy right now. Wait a few minutes and try again.";
 	if (/fetch|network|Failed to load|NetworkError/i.test(message)) return "The speech model couldn't be downloaded. Check the internet connection and try again.";
 	if (/memory|allocation|OOM/i.test(message)) return "Not enough memory. Try the Fast model, or caption a shorter part.";
 	return message;
 }
 
-function Chips<T extends string | number>({
+export function Chips<T extends string | number>({
 	label,
 	value,
 	options,

@@ -43,7 +43,7 @@ function findElementAtPosition({
 	return { elementId: hit.id, trackId: track.id };
 }
 
-function getTrackAtY({
+export function getTrackAtY({
 	mouseY,
 	tracks,
 	verticalDragDirection,
@@ -116,7 +116,6 @@ export function computeDropTarget({
 	targetElementTypes,
 }: ComputeDropTargetParams): DropTarget {
 	const orderedTracks = [...tracks.overlay, tracks.main, ...tracks.audio];
-	const mainTrackIndex = tracks.overlay.length;
 	const xPosition =
 		startTimeOverride !== undefined
 			? startTimeOverride

@@ -98,6 +98,7 @@ function freshEditor(): Core {
 	});
 	editor.media.setAssets({ assets: ASSETS });
 	editor.scenes.initializeScenes({ scenes: [scene], currentSceneId: scene.id });
+	editor.command.isMagnetEnabled = true;
 	return editor;
 }
 
@@ -180,6 +181,27 @@ function step(editor: Core, rand: () => number): string {
 		editor.clipboard.paste({ time: at(total) });
 		return "copy + paste";
 	}
+	if (roll < 0.56 && editor.timeline.isMainMagnetOn()) {
+		const pictures = refs.filter(({ e }) => e.type === "video" || e.type === "image");
+		if (pictures.length === 0) return "insert into main (none)";
+		if (rand() < 0.3) {
+			const asset = pick(ASSETS.filter((a) => a.type !== "audio"));
+			editor.timeline.insertIntoMainTrack({
+				time: at(total),
+				element: modules.buildElementFromMedia({
+					mediaId: asset.id,
+					mediaType: asset.type,
+					name: asset.name,
+					duration: Math.round((asset.duration ?? 5) * TICKS) as MediaTime,
+					startTime: 0 as MediaTime,
+				}),
+			});
+			return "insert new into main";
+		}
+		const moving = [...new Set([pick(pictures).elementId, ...pictures.filter(() => rand() < 0.2).map((r) => r.elementId)])];
+		editor.timeline.insertIntoMainTrack({ time: at(total), movingIds: moving });
+		return "reorder main";
+	}
 	if (roll < 0.62) {
 		const selection = rand() < 0.5 ? some() : [];
 		if (!selection.some((s) => s.elementId === one.elementId)) selection.push({ trackId: one.trackId, elementId: one.elementId });
@@ -201,8 +223,10 @@ function step(editor: Core, rand: () => number): string {
 	if (roll < 0.74) {
 		const side = pick(["left", "right"] as const);
 		const selection = [{ trackId: one.trackId, elementId: one.elementId }, ...some().filter((s) => s.elementId !== one.elementId)];
+		const isMainMagnetOn = editor.timeline.isMainMagnetOn();
 		const members = modules.resizeController.buildResizeMembers({
 			tracks,
+			isMainMagnetOn,
 			selectedElements: modules.resizeController.outermostPerTrack({ tracks, selection, dragged: one, side }),
 		});
 		const result = modules.resize.computeGroupResize({
@@ -212,7 +236,10 @@ function step(editor: Core, rand: () => number): string {
 			fps: editor.project.getActive().settings.fps,
 		});
 		editor.timeline.updateElements({
-			updates: result.updates.map(({ trackId, elementId, patch }) => ({ trackId, elementId, patch })),
+			updates: (isMainMagnetOn
+				? modules.resizeController.growInPlace({ updates: result.updates, members, side, mainTrackId: tracks.main.id })
+				: result.updates
+			).map(({ trackId, elementId, patch }) => ({ trackId, elementId, patch })),
 		});
 		return `trim ${side}`;
 	}
@@ -249,6 +276,10 @@ function step(editor: Core, rand: () => number): string {
 		return `undo ${n} redo ${m}`;
 	}
 	if (roll < 0.97) {
+		if (rand() < 0.5) {
+			editor.command.isMagnetEnabled = !editor.command.isMagnetEnabled;
+			return `magnet ${editor.command.isMagnetEnabled}`;
+		}
 		editor.command.isRippleEnabled = !editor.command.isRippleEnabled;
 		return `ripple ${editor.command.isRippleEnabled}`;
 	}
@@ -285,7 +316,7 @@ describe("random editing", () => {
 				for (const scene of editor.scenes.getScenes()) {
 					for (const p of problems(scene.tracks)) {
 						const key = `${log[log.length - 1]}: ${p.replace(/-?[\d.]+ ticks/, "N ticks")}`;
-						if (!failures.has(key)) failures.set(key, `seed ${seed} step ${i}: ${p} (ripple ${editor.command.isRippleEnabled}) after ${log.slice(-4).join(" > ")}`);
+						if (!failures.has(key)) failures.set(key, `seed ${seed} step ${i}: ${p} (ripple ${editor.command.isRippleEnabled}, magnet ${editor.command.isMagnetEnabled}) after ${log.slice(-4).join(" > ")}`);
 						broken = true;
 					}
 				}

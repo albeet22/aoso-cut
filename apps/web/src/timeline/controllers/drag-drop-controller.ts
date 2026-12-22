@@ -17,7 +17,8 @@ import {
 import { AddTrackCommand, InsertElementCommand } from "@/commands/timeline";
 import { BatchCommand } from "@/commands";
 import type { Command } from "@/commands/base-command";
-import { computeDropTarget } from "@/timeline/components/drop-target";
+import { computeDropTarget, getTrackAtY } from "@/timeline/components/drop-target";
+import { insertionPoint } from "@/timeline/magnet";
 import type { TimelineDragSource } from "@/timeline/drag-source";
 import type {
 	TrackType,
@@ -30,7 +31,13 @@ import type {
 import type { TimelineDragData } from "@/timeline/drag";
 import type { MediaAsset } from "@/media/types";
 import type { ProcessedMediaAsset } from "@/media/processing";
-import { roundFrameTime, type MediaTime } from "@/wasm";
+import {
+	addMediaTime,
+	type MediaTime,
+	roundFrameTime,
+	roundMediaTime,
+	TICKS_PER_SECOND,
+} from "@/wasm";
 
 // --- Config ---
 
@@ -54,6 +61,8 @@ export interface DragDropConfig {
 		placement: { mode: "explicit"; trackId: string };
 		element: CreateTimelineElement;
 	}) => void;
+	isMainMagnetOn: () => boolean;
+	insertIntoMainTrack: (args: { element: CreateTimelineElement; time: MediaTime }) => void;
 	addClipEffect: (args: {
 		trackId: string;
 		elementId: string;
@@ -107,7 +116,6 @@ function getTargetElementTypesForDrag({
 	dragData: TimelineDragData;
 }): string[] | undefined {
 	if (dragData.type === "effect") return dragData.targetElementTypes;
-	if (dragData.type === "media") return dragData.targetElementTypes;
 	return undefined;
 }
 
@@ -210,6 +218,13 @@ export class DragDropController {
 		});
 		const targetElementTypes = getTargetElementTypesForDrag({ dragData });
 
+		const insertion = this.mainInsertion({ elementType, coords });
+		if (insertion) {
+			this.setOver({ dropTarget: insertion, elementType });
+			event.dataTransfer.dropEffect = "copy";
+			return;
+		}
+
 		const sceneTracks = this.config.getSceneTracks();
 		const target = computeDropTarget({
 			elementType,
@@ -293,6 +308,41 @@ export class DragDropController {
 		for (const fn of this.subscribers) fn();
 	}
 
+	/** Pictures dropped on the magnetic main track go in between its clips. */
+	private mainInsertion({
+		elementType,
+		coords,
+	}: {
+		elementType: ElementType;
+		coords: TimelineCoords;
+	}): DropTarget | null {
+		if (elementType !== "video" && elementType !== "image") return null;
+		if (!this.config.isMainMagnetOn()) return null;
+		const sceneTracks = this.config.getSceneTracks();
+		if (sceneTracks.main.elements.length === 0) return null;
+		const mainIndex = sceneTracks.overlay.length;
+		const hovered = getTrackAtY({
+			mouseY: coords.mouseY,
+			tracks: orderedTracks({ sceneTracks }),
+			verticalDragDirection: "down",
+		});
+		if (hovered?.trackIndex !== mainIndex) return null;
+		const time = roundMediaTime({
+			time: Math.max(
+				0,
+				(coords.mouseX / (BASE_TIMELINE_PIXELS_PER_SECOND * this.config.zoomLevel)) * TICKS_PER_SECOND,
+			),
+		});
+		return {
+			trackIndex: mainIndex,
+			isNewTrack: false,
+			insertPosition: null,
+			xPosition: time,
+			targetElement: null,
+			insertAt: roundMediaTime({ time: insertionPoint({ main: sceneTracks.main, time }).time }),
+		};
+	}
+
 	private getMouseTimelineCoords({
 		event,
 	}: {
@@ -325,6 +375,10 @@ export class DragDropController {
 		target: DropTarget;
 		trackType: TrackType;
 	}): void {
+		if (target.insertAt !== undefined) {
+			this.config.insertIntoMainTrack({ element, time: target.xPosition });
+			return;
+		}
 		if (target.isNewTrack) {
 			const addTrackCmd = new AddTrackCommand({
 				type: trackType,
@@ -432,11 +486,6 @@ export class DragDropController {
 		target: DropTarget;
 		dragData: Extract<TimelineDragData, { type: "media" }>;
 	}): void {
-		if (target.targetElement) {
-			// Replace media source — not yet implemented
-			return;
-		}
-
 		const mediaAsset = this.config
 			.getMediaAssets()
 			.find((asset) => asset.id === dragData.id);
@@ -510,6 +559,7 @@ export class DragDropController {
 				// Sequential on purpose: each iteration reads getSceneTracks()
 				// to decide placement (reuse empty main vs new track) and that
 				// decision depends on the effects of prior inserts.
+				let nextInsertTime: MediaTime | null = null;
 				for (const asset of processedAssets) {
 					const createdAsset = await this.config.addMediaAsset({
 						projectId,
@@ -546,6 +596,26 @@ export class DragDropController {
 						continue;
 					}
 
+					const element = (startTime: MediaTime) =>
+						buildElementFromMedia({
+							mediaId: createdAsset.id,
+							mediaType: createdAsset.type,
+							name: createdAsset.name,
+							duration,
+							startTime,
+						});
+					const insertion = this.mainInsertion({
+						elementType: createdAsset.type,
+						coords: { mouseX, mouseY },
+					});
+					if (insertion?.insertAt !== undefined) {
+						// Several files go in one after another, in their order.
+						const time: MediaTime = nextInsertTime ?? insertion.insertAt;
+						this.config.insertIntoMainTrack({ element: element(time), time });
+						nextInsertTime = addMediaTime({ a: time, b: duration });
+						continue;
+					}
+
 					const dropTarget = computeDropTarget({
 						elementType: createdAsset.type,
 						mouseX,
@@ -561,13 +631,7 @@ export class DragDropController {
 					const trackType: TrackType =
 						createdAsset.type === "audio" ? "audio" : "video";
 					this.insertAtTarget({
-						element: buildElementFromMedia({
-							mediaId: createdAsset.id,
-							mediaType: createdAsset.type,
-							name: createdAsset.name,
-							duration,
-							startTime: dropTarget.xPosition,
-						}),
+						element: element(dropTarget.xPosition),
 						target: dropTarget,
 						trackType,
 					});

@@ -33,6 +33,7 @@ import {
 	Delete02Icon,
 	SnowIcon,
 	ScissorIcon,
+	ConnectIcon,
 	MagnetIcon,
 	SearchAddIcon,
 	SearchMinusIcon,
@@ -367,6 +368,8 @@ function ToolbarRightSection({
 }) {
 	const snappingEnabled = useTimelineStore((s) => s.snappingEnabled);
 	const rippleEditingEnabled = useTimelineStore((s) => s.rippleEditingEnabled);
+	const mainMagnetEnabled = useTimelineStore((s) => s.mainMagnetEnabled);
+	const toggleMainMagnet = useTimelineStore((s) => s.toggleMainMagnet);
 	const toggleSnapping = useTimelineStore((s) => s.toggleSnapping);
 	const toggleRippleEditing = useTimelineStore((s) => s.toggleRippleEditing);
 
@@ -378,6 +381,13 @@ function ToolbarRightSection({
 					isActive={snappingEnabled}
 					tooltip="Auto snapping"
 					onClick={() => toggleSnapping()}
+				/>
+
+				<ToolbarButton
+					icon={<HugeiconsIcon icon={ConnectIcon} />}
+					isActive={mainMagnetEnabled}
+					tooltip="Main track magnet: clips hold together"
+					onClick={() => toggleMainMagnet()}
 				/>
 
 				<ToolbarButton

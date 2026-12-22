@@ -7,6 +7,7 @@ import {
 	Cancel01Icon,
 	ColorsIcon,
 	ClosedCaptionIcon,
+	TextSelectionIcon,
 	Copy01Icon,
 	UserIcon,
 	DashboardSpeed01Icon,
@@ -43,6 +44,7 @@ import { importFilesToTimeline } from "@/media/quick-import";
 import { useTtsDraft } from "@/tts/draft";
 import { ScrollRow } from "./scroll-row";
 import { useBackButton } from "@/android/back";
+import { useTranscripts } from "@/text-edit/store";
 import { useGlobalSearch } from "@/search/search-store";
 import { ExportScreen } from "@/export/components/export-screen";
 import { OPEN_TOOL_EVENT } from "@/timeline/components/transition-junctions";
@@ -293,7 +295,8 @@ function ClipActions({ onEdit, onTool, onDone }: { onEdit: (tab?: string) => voi
 		...(type === "text" ? [{ id: "read-aloud", label: "Read aloud", icon: VoiceIcon, run: () => readAloud() }] : []),
 		...(type !== "audio" ? [{ id: "effects", label: "Effects", icon: MagicWand01Icon, run: () => openTab("effects") }] : []),
 		...(type === "video" || type === "image" ? [{ id: "cutout", label: "Cutout", icon: UserIcon, run: () => openTab("chroma") }] : []),
-		...(type === "video" || type === "audio" ? [{ id: "captions", label: "Captions", icon: ClosedCaptionIcon, run: () => onTool("captions") }] : []),
+		...(type === "video" || type === "audio" ? [{ id: "captions", label: "Captions", icon: ClosedCaptionIcon, run: () => { useTranscripts.getState().setView("captions"); onTool("captions"); } }] : []),
+		...(type === "video" || type === "audio" ? [{ id: "edit-by-text", label: "Edit by text", icon: TextSelectionIcon, run: () => { useTranscripts.getState().setView("text"); onTool("captions"); } }] : []),
 		...(type === "audio" ? [{ id: "beats", label: "Beat sync", icon: MusicNote03Icon, run: () => void fitClipsToBeatsWithToast(editor) }] : []),
 		{ id: "duplicate", label: "Duplicate", icon: Copy01Icon, run: () => invokeAction("duplicate-selected") },
 		{ id: "edit", label: "Edit", icon: Edit02Icon, run: () => onEdit() },

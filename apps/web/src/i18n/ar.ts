@@ -4594,10 +4594,32 @@ export const AR: Record<string, string> = {
 	Search: "بحث",
 	"Letters only": "الحروف فقط",
 	Enter: "إدخال",
+	// Edit by text, magnet, saving
+	"Edit by text": "التعديل بالنص",
+	"Tap the words you don't want, then cut: they go from the video too. Works on this device: nothing is uploaded.": "اضغط على الكلمات التي لا تريدها ثم اقطع: تختفي من الفيديو أيضًا. يعمل على جهازك ولا يُرفع شيء.",
+	"Write out the speech": "اكتب الكلام",
+	"Write out the rest": "اكتب الباقي",
+	"Clear marks": "إلغاء التحديد",
+	"Add this text as captions": "أضف هذا النص كترجمة على الفيديو",
+	"Listen again": "استمع من جديد",
+	"Play from here": "شغّل من هنا",
+	"Mark this sentence": "حدّد هذه الجملة",
+	"Couldn't write out the speech": "تعذّرت كتابة الكلام",
+	"There is no clip with speech on the timeline": "لا يوجد مقطع فيه كلام على المسار",
+	"Main track magnet: clips hold together": "مغناطيس المسار الرئيسي: المقاطع تبقى متلاصقة",
+	"Move clips": "نقل المقاطع",
+	"Your changes couldn't be saved": "تعذّر حفظ تغييراتك",
+	"The device is out of space. Free some up, then change anything to save again.": "لا توجد مساحة على الجهاز. أفرغ بعض المساحة ثم غيّر أي شيء ليُحفظ من جديد.",
+	"Change anything to try again.": "غيّر أي شيء للمحاولة من جديد.",
+	"Couldn't delete the project": "تعذّر حذف المشروع",
 };
 
 /** Dynamic text: patterns with numbers or names. */
 export const AR_PATTERNS: Array<[RegExp, string]> = [
+	[/^Filler words \((\d+)\)$/, "كلمات الحشو ($1)"],
+	[/^Pauses \((\d+)\)$/, "الوقفات ($1)"],
+	[/^Cut ([\d.]+)s from the video$/, "اقطع $1 ث من الفيديو"],
+	[/^The video is ([\d.]+)s shorter$/, "صار الفيديو أقصر بـ $1 ث"],
 	[/^\+(\d+) more$/, "+$1 أخرى"],
 	[/^Look for “(.+)” in stickers$/, "ابحث عن «$1» في الملصقات"],
 	[/^(\d+) videos saved to your phone$/, "تم حفظ $1 فيديوهات في هاتفك"],

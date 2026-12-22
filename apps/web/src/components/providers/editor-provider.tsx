@@ -135,9 +135,12 @@ function EditorRuntimeBindings() {
 		(state) => state.rippleEditingEnabled,
 	);
 
+	const mainMagnetEnabled = useTimelineStore((state) => state.mainMagnetEnabled);
+
 	useEffect(() => {
 		editor.command.isRippleEnabled = rippleEditingEnabled;
-	}, [editor, rippleEditingEnabled]);
+		editor.command.isMagnetEnabled = mainMagnetEnabled;
+	}, [editor, rippleEditingEnabled, mainMagnetEnabled]);
 
 	useEffect(() => {
 		const handleBeforeUnload = (event: BeforeUnloadEvent) => {

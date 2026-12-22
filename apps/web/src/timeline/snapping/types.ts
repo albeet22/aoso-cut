@@ -5,7 +5,9 @@ export type SnapPointType =
 	| "element-end"
 	| "playhead"
 	| "bookmark"
-	| "keyframe";
+	| "keyframe"
+	/** Where a dropped clip goes in on the main track. */
+	| "insert";
 
 export interface SnapPoint {
 	time: MediaTime;

@@ -58,6 +58,9 @@ import {
 	RemoveEffectParamKeyframeCommand,
 	ToggleSourceAudioSeparationCommand,
 } from "@/commands/timeline";
+import { insertIntoMain } from "@/timeline/magnet";
+import { generateUUID } from "@/utils/id";
+import type { CreateTimelineElement } from "@/timeline";
 import type { InsertElementParams } from "@/commands/timeline/element/insert-element";
 import type {
 	PlannedElementMove,
@@ -86,6 +89,50 @@ export class TimelineManager {
 	insertElement({ element, placement }: InsertElementParams): void {
 		const command = new InsertElementCommand({ element, placement });
 		this.editor.command.execute({ command });
+	}
+
+	/** The main track inserts instead of stacking (the magnet button). */
+	isMainMagnetOn(): boolean {
+		const main = this.editor.scenes.getActiveSceneOrNull()?.tracks.main;
+		return this.editor.command.isMagnetEnabled && !main?.locked;
+	}
+
+	/**
+	 * Puts clips on the main track at the cut nearest to `time`; the clips
+	 * after it make room, and what lies over them moves along.
+	 */
+	insertIntoMainTrack({
+		time,
+		movingIds,
+		element,
+	}: {
+		time: MediaTime;
+		/** Clips already on the timeline. */
+		movingIds?: string[];
+		/** Or a new one. */
+		element?: CreateTimelineElement;
+	}): void {
+		const before = this.editor.scenes.getActiveScene().tracks;
+		const isEmpty = [before.main, ...before.overlay, ...before.audio].every((t) => t.elements.length === 0);
+		if (element && isEmpty) {
+			// The very first clip also sets the project's size.
+			this.insertElement({ element, placement: { mode: "explicit", trackId: before.main.id } });
+			return;
+		}
+		const added = element
+			? [{ ...element, id: generateUUID(), trimStart: element.trimStart ?? 0, trimEnd: element.trimEnd ?? 0 } as TimelineElement]
+			: [];
+		const after = insertIntoMain({ tracks: before, time, movingIds, added });
+		if (after === before) return;
+		const command = new TracksSnapshotCommand({ before, after });
+		command.label = element ? "Add clip" : "Move clips";
+		this.editor.command.execute({ command });
+		this.editor.selection.setSelectedElements({
+			elements: [...(movingIds ?? []), ...added.map((e) => e.id)].map((elementId) => ({
+				trackId: after.main.id,
+				elementId,
+			})),
+		});
 	}
 
 	updateElementTrim({
