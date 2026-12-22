@@ -10,6 +10,11 @@ interface CommandHistoryEntry {
 	at?: number;
 	previousSelection: EditorSelectionSnapshot;
 	selectionOverride?: EditorSelectionSnapshot;
+	/** The scene the step was done in: undo and redo go back to it first. */
+	sceneId?: string;
+	/** The timeline before and after the step (ids included), so Redo gives back exactly the same clips. */
+	tracksBefore?: SceneTracks;
+	tracksAfter?: SceneTracks;
 }
 
 export class CommandManager {
@@ -50,19 +55,23 @@ export class CommandManager {
 	constructor(private editor: EditorCore) {}
 
 	execute({ command }: { command: Command }): Command {
-		const beforeTracks = this.isRippleEnabled
-			? (this.editor.scenes.getActiveSceneOrNull()?.tracks ?? null)
-			: null;
+		const sceneBefore = this.editor.scenes.getActiveSceneOrNull();
+		const beforeTracks =
+			this.isRippleEnabled && !command.setsFinishedTimeline ? (sceneBefore?.tracks ?? null) : null;
 		const previousSelection = this.getSelectionSnapshot();
 		const result = command.execute();
 		this.applyRippleIfEnabled({ beforeTracks });
 		const selectionOverride = this.applySelectionOverride(result);
 		this.runReactors();
+		const sceneAfter = this.editor.scenes.getActiveSceneOrNull();
+		const sameScene = !!sceneBefore && sceneBefore.id === sceneAfter?.id;
 		this.history.push({
 			command,
 			previousSelection,
 			selectionOverride,
 			at: Date.now(),
+			sceneId: sceneBefore?.id,
+			...(sameScene && { tracksBefore: sceneBefore.tracks, tracksAfter: sceneAfter?.tracks }),
 		});
 		this.redoStack = [];
 		this.changed();
@@ -74,6 +83,7 @@ export class CommandManager {
 			command,
 			previousSelection: this.getSelectionSnapshot(),
 			at: Date.now(),
+			sceneId: this.editor.scenes.getActiveSceneOrNull()?.id,
 		});
 		this.redoStack = [];
 		this.changed();
@@ -86,6 +96,7 @@ export class CommandManager {
 	undo(): void {
 		if (this.history.length === 0) return;
 		const entry = this.history.pop();
+		if (entry) this.showScene(entry.sceneId);
 		entry?.command.undo();
 		if (entry) {
 			// Only restore selection for commands that explicitly changed it.
@@ -109,23 +120,59 @@ export class CommandManager {
 		if (!entry) {
 			return;
 		}
+		this.showScene(entry.sceneId);
 
-		const beforeTracks = this.isRippleEnabled
-			? (this.editor.scenes.getActiveSceneOrNull()?.tracks ?? null)
-			: null;
+		const sceneBefore = this.editor.scenes.getActiveSceneOrNull();
 		const previousSelection = this.getSelectionSnapshot();
 		const result = entry.command.redo();
-		this.applyRippleIfEnabled({ beforeTracks });
-		const selectionOverride = this.applySelectionOverride(result);
-		this.runReactors();
+		let selectionOverride: EditorSelectionSnapshot | undefined;
+		// Commands make new ids each time they run (the right half of a split, a
+		// pasted clip). Later steps point at the first ids, so put back the exact
+		// timeline this step made the first time.
+		const isReplay =
+			!!entry.tracksAfter &&
+			!!sceneBefore &&
+			sceneBefore.id === entry.sceneId &&
+			sceneBefore.tracks === entry.tracksBefore;
+		if (isReplay && entry.tracksAfter) {
+			if (this.editor.scenes.getActiveSceneOrNull()?.tracks !== entry.tracksAfter) {
+				this.editor.timeline.updateTracks(entry.tracksAfter);
+			}
+			if (entry.selectionOverride) {
+				this.editor.selection.restoreSnapshot({ snapshot: entry.selectionOverride });
+				selectionOverride = entry.selectionOverride;
+			}
+		} else {
+			this.applyRippleIfEnabled({
+				beforeTracks:
+					this.isRippleEnabled && !entry.command.setsFinishedTimeline
+						? (sceneBefore?.tracks ?? null)
+						: null,
+			});
+			selectionOverride = this.applySelectionOverride(result);
+			this.runReactors();
+		}
 
+		const sceneAfter = this.editor.scenes.getActiveSceneOrNull();
+		const sameScene = !!sceneBefore && sceneBefore.id === sceneAfter?.id;
 		this.history.push({
 			command: entry.command,
 			previousSelection,
 			selectionOverride,
 			at: entry.at,
+			sceneId: entry.sceneId,
+			...(sameScene && { tracksBefore: sceneBefore.tracks, tracksAfter: sceneAfter?.tracks }),
 		});
 		this.changed();
+	}
+
+	/** Goes to the scene a step belongs to (history covers every scene of the project). */
+	private showScene(sceneId: string | undefined): void {
+		if (!sceneId) return;
+		const { scenes } = this.editor;
+		if (scenes.getActiveSceneOrNull()?.id === sceneId) return;
+		if (!scenes.getScenes().some((scene) => scene.id === sceneId)) return;
+		void scenes.switchToScene({ sceneId });
 	}
 
 	canUndo(): boolean {

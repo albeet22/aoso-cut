@@ -91,7 +91,12 @@ export class ScenesManager {
 			throw new Error("Scene not found");
 		}
 
-		const activeProject = this.editor.project.getActive();
+		if (this.active?.id === sceneId) return;
+		// The sound of the other scene must not go on playing.
+		if (this.editor.playback.getIsPlaying()) this.editor.playback.pause();
+		this.editor.timeline.discardPreview();
+
+		const activeProject = this.editor.project.getActiveOrNull();
 
 		if (activeProject) {
 			const updatedProject = {
@@ -263,15 +268,19 @@ export class ScenesManager {
 	}): void {
 		this.list = scenes;
 		const nextActiveSceneId = activeSceneId ?? this.active?.id ?? null;
-		this.active = nextActiveSceneId
-			? (scenes.find((scene) => scene.id === nextActiveSceneId) ?? null)
-			: null;
+		// The scene that was open may be gone (undoing "New scene"): fall back to the main one.
+		this.active =
+			scenes.find((scene) => scene.id === nextActiveSceneId) ??
+			getMainScene({ scenes }) ??
+			scenes[0] ??
+			null;
 		this.notify();
 
-		const activeProject = this.editor.project.getActive();
+		const activeProject = this.editor.project.getActiveOrNull();
 		if (activeProject) {
 			const updatedProject = {
 				...activeProject,
+				...(this.active && { currentSceneId: this.active.id }),
 				scenes,
 				metadata: {
 					...activeProject.metadata,
@@ -308,7 +317,7 @@ export class ScenesManager {
 		this.active = updatedScene;
 		this.notify();
 
-		const activeProject = this.editor.project.getActive();
+		const activeProject = this.editor.project.getActiveOrNull();
 		if (activeProject) {
 			const updatedProject = {
 				...activeProject,

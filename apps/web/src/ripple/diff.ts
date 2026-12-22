@@ -55,14 +55,16 @@ function computeTrackRippleAdjustments({
 }): RippleAdjustment[] {
 	const beforeElementsById = buildElementSpanMap({ elements: beforeElements });
 	const afterElementsById = buildElementSpanMap({ elements: afterElements });
-	const { vacatedIntervals, joinedIntervals } = collectTrackIntervals({
+	const vacatedIntervals = collectVacatedIntervals({
 		beforeElementsById,
 		afterElementsById,
 		allAfterElementIds,
 	});
+	// Only space that is really empty closes: a clip moved past others leaves
+	// them (and new clips) in between, and they need their place.
 	const freedIntervals = subtractIntervalSets({
 		sourceIntervals: vacatedIntervals,
-		overlappingIntervals: joinedIntervals,
+		overlappingIntervals: [...afterElementsById.values()],
 	});
 
 	return buildAdjustments({ trackId, intervals: freedIntervals });
@@ -85,7 +87,7 @@ function buildElementSpanMap({
 	);
 }
 
-function collectTrackIntervals({
+function collectVacatedIntervals({
 	beforeElementsById,
 	afterElementsById,
 	allAfterElementIds,
@@ -93,12 +95,8 @@ function collectTrackIntervals({
 	beforeElementsById: Map<string, ElementSpan>;
 	afterElementsById: Map<string, ElementSpan>;
 	allAfterElementIds: Set<string>;
-}): {
-	vacatedIntervals: Interval[];
-	joinedIntervals: Interval[];
-} {
+}): Interval[] {
 	const vacatedIntervals: Interval[] = [];
-	const joinedIntervals: Interval[] = [];
 
 	for (const beforeElement of beforeElementsById.values()) {
 		const afterElement = afterElementsById.get(beforeElement.id);
@@ -123,22 +121,7 @@ function collectTrackIntervals({
 		}
 	}
 
-	for (const afterElement of afterElementsById.values()) {
-		if (beforeElementsById.has(afterElement.id)) {
-			continue;
-		}
-
-		pushInterval({
-			intervals: joinedIntervals,
-			startTime: afterElement.startTime,
-			endTime: afterElement.endTime,
-		});
-	}
-
-	return {
-		vacatedIntervals: normalizeIntervals({ intervals: vacatedIntervals }),
-		joinedIntervals: normalizeIntervals({ intervals: joinedIntervals }),
-	};
+	return normalizeIntervals({ intervals: vacatedIntervals });
 }
 
 function buildAdjustments({

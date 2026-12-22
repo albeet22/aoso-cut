@@ -7,6 +7,7 @@ import type { SceneTracks, TimelineElement } from "@/timeline";
 import { generateUUID } from "@/utils/id";
 import { EditorCore } from "@/core";
 import { isRetimableElement } from "@/timeline";
+import { withoutEndLook, withoutStartLook } from "@/timeline/split-look";
 import { splitAnimationsAtTime } from "@/animation";
 import { getSourceSpanAtClipTime, splitRetimeAtClipTime } from "@/retime";
 import {
@@ -139,7 +140,6 @@ export class SplitElementsCommand extends Command {
 							...element,
 							duration: leftVisibleDuration,
 							trimEnd: leftTrimEnd,
-							name: `${element.name} (left)`,
 							animations: leftAnimations,
 							...(leftRetime !== undefined ? { retime: leftRetime } : {}),
 						},
@@ -157,7 +157,6 @@ export class SplitElementsCommand extends Command {
 							startTime: this.splitTime,
 							duration: rightVisibleDuration,
 							trimStart: rightTrimStart,
-							name: `${element.name} (right)`,
 							animations: rightAnimations,
 							...(rightRetime !== undefined ? { retime: rightRetime } : {}),
 						},
@@ -170,20 +169,18 @@ export class SplitElementsCommand extends Command {
 					});
 					splitResult = [
 						{
-							...element,
+							...withoutEndLook(element),
 							duration: leftVisibleDuration,
 							trimEnd: leftTrimEnd,
-							name: `${element.name} (left)`,
 							animations: leftAnimations,
 							...(leftRetime !== undefined ? { retime: leftRetime } : {}),
 						},
 						{
-							...element,
+							...withoutStartLook(element),
 							id: secondElementId,
 							startTime: this.splitTime,
 							duration: rightVisibleDuration,
 							trimStart: rightTrimStart,
-							name: `${element.name} (right)`,
 							animations: rightAnimations,
 							...(rightRetime !== undefined ? { retime: rightRetime } : {}),
 						},

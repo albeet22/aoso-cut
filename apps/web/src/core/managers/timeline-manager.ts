@@ -193,6 +193,12 @@ export class TimelineManager {
 		splitTime: MediaTime;
 		retainSide?: "both" | "left" | "right";
 	}): { trackId: string; elementId: string }[] {
+		// Nothing under the playhead: no empty step in the history.
+		const cutsSomething = this.getElementsWithTracks({ elements }).some(
+			({ element }) =>
+				splitTime > element.startTime && splitTime < element.startTime + element.duration,
+		);
+		if (!cutsSomething) return [];
 		const command = new SplitElementsCommand({
 			elements,
 			splitTime,

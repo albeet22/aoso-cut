@@ -21,6 +21,11 @@ export function createElementSelectionResult(
 export abstract class Command {
 	/** Optional name shown in the undo history. */
 	label?: string;
+	/**
+	 * The command sets the finished timeline itself (gaps closed and all), so
+	 * ripple editing must not shift it a second time.
+	 */
+	readonly setsFinishedTimeline: boolean = false;
 
 	abstract execute(): CommandResult | undefined;
 

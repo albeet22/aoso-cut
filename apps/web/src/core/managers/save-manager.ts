@@ -10,6 +10,8 @@ export class SaveManager {
 	private isSaving = false;
 	private hasPendingSave = false;
 	private saveTimer: ReturnType<typeof setTimeout> | null = null;
+	/** The save in progress, so flush() can wait for it. */
+	private currentSave: Promise<void> | null = null;
 	private unsubscribeHandlers: Array<() => void> = [];
 
 	constructor({
@@ -62,9 +64,23 @@ export class SaveManager {
 		this.queueSave();
 	}
 
+	/** Saves now, with everything done so far, and waits until it is on disk. */
 	async flush(): Promise<void> {
+		// A save already running may have started before the last change.
+		if (this.currentSave) await this.currentSave;
 		this.hasPendingSave = true;
 		await this.saveNow();
+	}
+
+	/** Saves only if something changed since the last save. */
+	async flushIfDirty(): Promise<void> {
+		if (this.getIsDirty()) await this.flush();
+	}
+
+	/** Forgets waiting changes (the project they belong to is closed). */
+	cancelPending(): void {
+		this.hasPendingSave = false;
+		this.clearTimer();
 	}
 
 	getIsDirty(): boolean {
@@ -85,8 +101,10 @@ export class SaveManager {
 		if (this.isSaving) return;
 		if (!this.hasPendingSave) return;
 
-		const activeProject = this.editor.project.getActive();
-		if (!activeProject) return;
+		if (!this.editor.project.getActiveOrNull()) {
+			this.cancelPending();
+			return;
+		}
 		if (this.editor.project.getIsLoading()) return;
 		if (this.editor.project.getMigrationState().isMigrating) return;
 
@@ -94,9 +112,11 @@ export class SaveManager {
 		this.hasPendingSave = false;
 		this.clearTimer();
 
+		this.currentSave = this.editor.project.saveCurrentProject();
 		try {
-			await this.editor.project.saveCurrentProject();
+			await this.currentSave;
 		} finally {
+			this.currentSave = null;
 			this.isSaving = false;
 			if (this.hasPendingSave) {
 				this.queueSave();

@@ -100,7 +100,10 @@ export class AddMediaAssetCommand extends Command {
 	undo(): void {
 		if (this.savedAssets) {
 			const editor = EditorCore.getInstance();
-			editor.media.setAssets({ assets: this.savedAssets });
+			// Only this file goes: others may have been imported since.
+			editor.media.setAssets({
+				assets: editor.media.getAssets().filter((asset) => asset.id !== this.assetId),
+			});
 
 			if (this.createdAsset) {
 				storageService

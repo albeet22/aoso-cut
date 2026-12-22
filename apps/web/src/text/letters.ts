@@ -36,6 +36,8 @@ export interface LetterAnim {
 	speed: number;
 	/** Also play the animation backwards at the end of the clip (entrance styles). */
 	out?: boolean;
+	/** The letters are already there when the clip starts (the second half of a cut). */
+	noIn?: boolean;
 	/** Animate whole words instead of single letters (Arabic is always by word). */
 	by?: "letter" | "word";
 }
@@ -207,7 +209,7 @@ export function letterPose(frame: LetterFrame, index: number, count: number): Le
 		}
 	}
 	const { length, stagger } = letterTiming(count, duration, speed, anim.by === "word");
-	const enter = clamp01((time - index * stagger) / length);
+	const enter = anim.noIn ? 1 : clamp01((time - index * stagger) / length);
 	const leave = anim.out ? clamp01((duration - time - (count - 1 - index) * stagger) / length) : 1;
 	const p = Math.min(enter, leave);
 	if (p >= 1) return REST;

@@ -16,7 +16,7 @@ import {
 	ZERO_MEDIA_TIME,
 } from "@/wasm";
 import { useKeyframeSelection } from "@/timeline/hooks/element/use-keyframe-selection";
-import { getElementsAtTime, hasMediaId } from "@/timeline";
+import { getElementsToSplit, hasMediaId } from "@/timeline";
 import { cancelInteraction } from "@/editor/cancel-interaction";
 import { invokeAction } from "@/actions";
 import { canToggleSourceAudio } from "@/timeline/audio-separation";
@@ -222,13 +222,11 @@ export function useEditorActions() {
 		() => {
 			const currentTime = editor.playback.getCurrentTime();
 			const tracks = editor.scenes.getActiveScene().tracks;
-			const elementsToSplit =
-				selectedElements.length > 0
-					? selectedElements
-					: getElementsAtTime({
-							tracks,
-							time: currentTime,
-						});
+			const elementsToSplit = getElementsToSplit({
+				tracks,
+				time: currentTime,
+				selected: selectedElements,
+			});
 
 			if (elementsToSplit.length === 0) return;
 
@@ -245,13 +243,11 @@ export function useEditorActions() {
 		() => {
 			const currentTime = editor.playback.getCurrentTime();
 			const tracks = editor.scenes.getActiveScene().tracks;
-			const elementsToSplit =
-				selectedElements.length > 0
-					? selectedElements
-					: getElementsAtTime({
-							tracks,
-							time: currentTime,
-						});
+			const elementsToSplit = getElementsToSplit({
+				tracks,
+				time: currentTime,
+				selected: selectedElements,
+			});
 
 			if (elementsToSplit.length === 0) return;
 
@@ -278,13 +274,11 @@ export function useEditorActions() {
 		() => {
 			const currentTime = editor.playback.getCurrentTime();
 			const tracks = editor.scenes.getActiveScene().tracks;
-			const elementsToSplit =
-				selectedElements.length > 0
-					? selectedElements
-					: getElementsAtTime({
-							tracks,
-							time: currentTime,
-						});
+			const elementsToSplit = getElementsToSplit({
+				tracks,
+				time: currentTime,
+				selected: selectedElements,
+			});
 
 			if (elementsToSplit.length === 0) return;
 

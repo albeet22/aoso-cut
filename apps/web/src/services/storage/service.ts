@@ -323,6 +323,8 @@ class StorageService {
 			width: mediaAsset.width,
 			height: mediaAsset.height,
 			duration: mediaAsset.duration,
+			fps: mediaAsset.fps,
+			hasAudio: mediaAsset.hasAudio,
 			thumbnailUrl: mediaAsset.thumbnailUrl,
 			ephemeral: mediaAsset.ephemeral,
 		};
@@ -396,6 +398,8 @@ class StorageService {
 			width: metadata.width,
 			height: metadata.height,
 			duration: metadata.duration,
+			fps: metadata.fps,
+			hasAudio: metadata.hasAudio,
 			thumbnailUrl: metadata.thumbnailUrl,
 			ephemeral: metadata.ephemeral,
 		};
@@ -411,16 +415,17 @@ class StorageService {
 		});
 
 		const mediaIds = await mediaMetadataAdapter.list();
-		const mediaItems: MediaAsset[] = [];
+		// Together, and one unreadable file must not take the others with it.
+		const items = await Promise.all(
+			mediaIds.map((id) =>
+				this.loadMediaAsset({ projectId, id }).catch((error) => {
+					console.error("Couldn't read a media file:", id, error);
+					return null;
+				}),
+			),
+		);
 
-		for (const id of mediaIds) {
-			const item = await this.loadMediaAsset({ projectId, id });
-			if (item) {
-				mediaItems.push(item);
-			}
-		}
-
-		return mediaItems;
+		return items.filter((item): item is MediaAsset => item !== null);
 	}
 
 	async deleteMediaAsset({

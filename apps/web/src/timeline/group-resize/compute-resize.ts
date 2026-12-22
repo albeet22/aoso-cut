@@ -158,6 +158,17 @@ function buildResizeUpdate({
 	};
 }
 
+/** One frame, or the clip as it is when it's already shorter (it must not be forced to grow). */
+function shortestFor({
+	member,
+	minDuration,
+}: {
+	member: GroupResizeMember;
+	minDuration: MediaTime;
+}): MediaTime {
+	return minMediaTime({ a: minDuration, b: member.duration });
+}
+
 function getMinimumAllowedDeltaTime({
 	member,
 	side,
@@ -168,7 +179,7 @@ function getMinimumAllowedDeltaTime({
 	minDuration: MediaTime;
 }): MediaTime {
 	if (side === "right") {
-		return subMediaTime({ a: minDuration, b: member.duration });
+		return subMediaTime({ a: shortestFor({ member, minDuration }), b: member.duration });
 	}
 
 	const leftNeighborFloor =
@@ -208,7 +219,7 @@ function getMaximumAllowedDeltaTime({
 	minDuration: MediaTime;
 }): MediaTime | null {
 	if (side === "left") {
-		return subMediaTime({ a: member.duration, b: minDuration });
+		return subMediaTime({ a: member.duration, b: shortestFor({ member, minDuration }) });
 	}
 
 	const rightNeighborCeiling =

@@ -6,7 +6,7 @@
  * over the originals (which are hidden, so nothing is lost).
  */
 import type { SceneTracks, TimelineElement, VideoElement, VideoTrack } from "@/timeline";
-import type { MediaTime } from "@/wasm";
+import { splitElementAt } from "@/smart-cut/ranges";
 
 export interface AngleCut {
 	/** Timeline time (ticks) of the switch. */
@@ -46,26 +46,21 @@ export function programSegments(cuts: AngleCut[], range: { start: number; end: n
 
 /** A copy of `element` showing only [start, end) of the timeline. */
 export function trimmedCopy(element: VideoElement, start: number, end: number, id: string): VideoElement | null {
-	const elStart = element.startTime;
-	const elEnd = element.startTime + element.duration;
-	const a = Math.max(start, elStart);
-	const b = Math.min(end, elEnd);
-	if (b <= a) return null;
-	const { animations: _animations, transitionIn: _in, transitionOut: _out, ...rest } = element as VideoElement & {
-		transitionIn?: unknown;
-		transitionOut?: unknown;
-	};
+	const { transitionIn: _in, ...rest } = element;
+	// Cut with the same maths as Split, so a clip with changed speed stays in sync.
+	let piece = rest as VideoElement;
+	if (end <= piece.startTime || start >= piece.startTime + piece.duration) return null;
+	const afterStart = splitElementAt(piece, start);
+	if (afterStart) piece = afterStart[1];
+	const beforeEnd = splitElementAt(piece, end);
+	if (beforeEnd) piece = beforeEnd[0];
 	return {
-		...rest,
+		...piece,
 		id,
-		startTime: a as MediaTime,
-		duration: (b - a) as MediaTime,
-		trimStart: (element.trimStart + (a - elStart)) as MediaTime,
-		trimEnd: (element.trimEnd + (elEnd - b)) as MediaTime,
 		// The program carries pictures; sound stays with the originals.
 		isSourceAudioEnabled: false,
 		hidden: false,
-	} as VideoElement;
+	};
 }
 
 export function findAngles(tracks: SceneTracks, ids: string[]): VideoElement[] {

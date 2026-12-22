@@ -85,6 +85,7 @@ export function EditorProvider({ projectId, children }: EditorProviderProps) {
 
 		return () => {
 			cancelled = true;
+			void editor.project.suspendProject({ id: projectId });
 		};
 	}, [projectId, router]);
 
@@ -145,8 +146,17 @@ function EditorRuntimeBindings() {
 			(event as unknown as { returnValue: string }).returnValue = "";
 		};
 
+		// Phones close apps in the background without asking: save as soon as it's hidden.
+		const handleHidden = () => {
+			if (document.visibilityState === "hidden") void editor.save.flushIfDirty();
+		};
+
 		window.addEventListener("beforeunload", handleBeforeUnload);
-		return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+		document.addEventListener("visibilitychange", handleHidden);
+		return () => {
+			window.removeEventListener("beforeunload", handleBeforeUnload);
+			document.removeEventListener("visibilitychange", handleHidden);
+		};
 	}, [editor]);
 
 	useEditorActions();

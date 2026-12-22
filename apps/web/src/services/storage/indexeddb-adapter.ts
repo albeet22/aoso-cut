@@ -35,82 +35,51 @@ export class IndexedDBAdapter<T> implements StorageAdapter<T> {
 		});
 	}
 
-	async get(key: string): Promise<T | null> {
+	/**
+	 * Runs one request in its own transaction. A write counts only once the
+	 * transaction is committed: a full disk fails there, after the request
+	 * itself succeeded. The connection is closed so the database can be deleted.
+	 */
+	private async run<R>(
+		mode: IDBTransactionMode,
+		start: (store: IDBObjectStore) => IDBRequest<R>,
+	): Promise<R> {
 		const db = await this.getDB();
-		const transaction = db.transaction([this.storeName], "readonly");
-		const store = transaction.objectStore(this.storeName);
-
-		return new Promise((resolve, reject) => {
-			const request = store.get(key);
-			request.onerror = () => reject(request.error);
-			request.onsuccess = () => resolve(request.result || null);
-		});
+		try {
+			return await new Promise<R>((resolve, reject) => {
+				const transaction = db.transaction([this.storeName], mode);
+				const request = start(transaction.objectStore(this.storeName));
+				transaction.oncomplete = () => resolve(request.result);
+				transaction.onabort = () => reject(transaction.error ?? request.error);
+				transaction.onerror = () => reject(transaction.error ?? request.error);
+			});
+		} finally {
+			db.close();
+		}
 	}
 
-	async set({
-		key,
-		value,
-	}: {
-		key: string;
-		value: T;
-	}): Promise<void> {
-		const db = await this.getDB();
-		const transaction = db.transaction([this.storeName], "readwrite");
-		const store = transaction.objectStore(this.storeName);
+	async get(key: string): Promise<T | null> {
+		return (await this.run<T | undefined>("readonly", (store) => store.get(key))) ?? null;
+	}
 
-		return new Promise((resolve, reject) => {
-			const request = store.put({ id: key, ...value });
-			request.onerror = () => reject(request.error);
-			request.onsuccess = () => resolve();
-		});
+	async set({ key, value }: { key: string; value: T }): Promise<void> {
+		await this.run("readwrite", (store) => store.put({ id: key, ...value }));
 	}
 
 	async remove(key: string): Promise<void> {
-		const db = await this.getDB();
-		const transaction = db.transaction([this.storeName], "readwrite");
-		const store = transaction.objectStore(this.storeName);
-
-		return new Promise((resolve, reject) => {
-			const request = store.delete(key);
-			request.onerror = () => reject(request.error);
-			request.onsuccess = () => resolve();
-		});
+		await this.run("readwrite", (store) => store.delete(key));
 	}
 
 	async list(): Promise<string[]> {
-		const db = await this.getDB();
-		const transaction = db.transaction([this.storeName], "readonly");
-		const store = transaction.objectStore(this.storeName);
-
-		return new Promise((resolve, reject) => {
-			const request = store.getAllKeys();
-			request.onerror = () => reject(request.error);
-			request.onsuccess = () => resolve(request.result as string[]);
-		});
+		return (await this.run("readonly", (store) => store.getAllKeys())) as string[];
 	}
 
 	async getAll(): Promise<T[]> {
-		const db = await this.getDB();
-		const transaction = db.transaction([this.storeName], "readonly");
-		const store = transaction.objectStore(this.storeName);
-
-		return new Promise((resolve, reject) => {
-			const request = store.getAll();
-			request.onerror = () => reject(request.error);
-			request.onsuccess = () => resolve(request.result || []);
-		});
+		return ((await this.run("readonly", (store) => store.getAll())) as T[]) ?? [];
 	}
 
 	async clear(): Promise<void> {
-		const db = await this.getDB();
-		const transaction = db.transaction([this.storeName], "readwrite");
-		const store = transaction.objectStore(this.storeName);
-
-		return new Promise((resolve, reject) => {
-			const request = store.clear();
-			request.onerror = () => reject(request.error);
-			request.onsuccess = () => resolve();
-		});
+		await this.run("readwrite", (store) => store.clear());
 	}
 }
 

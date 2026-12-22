@@ -3,6 +3,8 @@ import type { SceneTracks } from "@/timeline";
 import { EditorCore } from "@/core";
 
 export class TracksSnapshotCommand extends Command {
+	readonly setsFinishedTimeline = true;
+
 	constructor({
 		before,
 		after,

@@ -78,6 +78,7 @@ function findFirstAvailableTrackIndex({
 	return tracks.findIndex((track) => {
 		return (
 			track.type === trackType &&
+			!track.locked &&
 			canPlaceTimeSpansOnTrack({
 				track,
 				timeSpans,
@@ -190,7 +191,7 @@ export function resolveTrackPlacement({
 	if (strategy.type === "preferIndex") {
 		const preferredTrack = orderedTracks[strategy.trackIndex];
 		const isPreferredTrackCompatible =
-			!!preferredTrack && preferredTrack.type === trackType;
+			!!preferredTrack && preferredTrack.type === trackType && !preferredTrack.locked;
 		const canUseExistingTrack =
 			!strategy.createNewTrackOnly &&
 			isPreferredTrackCompatible &&
@@ -231,6 +232,7 @@ export function resolveTrackPlacement({
 		if (
 			aboveTrack &&
 			aboveTrack.type === trackType &&
+			!aboveTrack.locked &&
 			canPlaceTimeSpansOnTrack({
 				track: aboveTrack,
 				timeSpans,

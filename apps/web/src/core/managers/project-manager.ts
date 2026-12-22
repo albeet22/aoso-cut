@@ -30,6 +30,9 @@ import { getElementFontFamilies } from "@/timeline/element-utils";
 import { getRaisedProjectFpsForImportedMedia } from "@/fps/utils";
 import type { MediaAsset } from "@/media/types";
 
+/** Leaving never waits longer than this for the project picture. */
+const EXIT_THUMBNAIL_TIMEOUT_MS = 5000;
+
 export interface MigrationState {
 	isMigrating: boolean;
 	fromVersion: number | null;
@@ -57,6 +60,10 @@ export class ProjectManager {
 		result: null,
 	};
 	private exportCancelRequested = false;
+	/** Goes up with every loadProject, so an older load that finishes late is ignored. */
+	private loadToken = 0;
+	/** The last save failed (and the person was told). */
+	private saveFailed = false;
 
 	constructor(private editor: EditorCore) {}
 
@@ -79,7 +86,25 @@ export class ProjectManager {
 		await this.storageMigrationPromise;
 	}
 
+	/** Leaves the open project safely: its last changes are saved, its undo history and playback end with it. */
+	private async leaveCurrentProject(): Promise<void> {
+		if (this.active && this.editor.scenes.getScenes().length > 0) {
+			await this.editor.save.flushIfDirty();
+		}
+		this.resetSession();
+	}
+
+	/** Nothing of one project may carry over to the next (undo would paste its timeline there). */
+	private resetSession(): void {
+		this.editor.save.cancelPending();
+		if (this.editor.playback.getIsPlaying()) this.editor.playback.pause();
+		this.editor.timeline.discardPreview();
+		this.editor.command.clear();
+		this.editor.selection.clearSelection();
+	}
+
 	async createNewProject({ name }: { name: string }): Promise<string> {
+		await this.leaveCurrentProject();
 		const mainScene = buildDefaultScene({ name: "Main scene", isMain: true });
 		const newProject: TProject = {
 			metadata: {
@@ -131,13 +156,20 @@ export class ProjectManager {
 			this.notify();
 		}
 
+		// Opening another project while this one still loads: only the last one counts.
+		this.loadToken += 1;
+		const token = this.loadToken;
+		await this.leaveCurrentProject();
+		if (token !== this.loadToken) return;
 		this.editor.save.pause();
 		await this.ensureStorageMigrations();
+		this.active = null;
 		this.editor.media.clearAllAssets();
 		this.editor.scenes.clearScenes();
 
 		try {
 			const result = await storageService.loadProject({ id });
+			if (token !== this.loadToken) return;
 			if (!result) {
 				throw new Error(`Project with id ${id} not found`);
 			}
@@ -147,14 +179,14 @@ export class ProjectManager {
 			this.active = project;
 			this.notify();
 
-			if (project.scenes && project.scenes.length > 0) {
-				this.editor.scenes.initializeScenes({
-					scenes: project.scenes,
-					currentSceneId: project.currentSceneId,
-				});
-			}
+			// Also covers a project with no scenes left: it gets an empty main scene.
+			this.editor.scenes.initializeScenes({
+				scenes: project.scenes ?? [],
+				currentSceneId: project.currentSceneId,
+			});
 
 			await this.editor.media.loadProjectMedia({ projectId: id });
+			if (token !== this.loadToken) return;
 
 			await loadFonts({
 				families: [
@@ -177,21 +209,27 @@ export class ProjectManager {
 				}
 			}
 		} catch (error) {
+			if (token !== this.loadToken) return;
 			console.error("Failed to load project:", error);
 			throw error;
 		} finally {
-			this.isLoading = false;
-			this.notify();
-			this.editor.save.resume();
+			if (token === this.loadToken) {
+				this.isLoading = false;
+				this.notify();
+				this.editor.save.resume();
+			}
 		}
 	}
 
 	async saveCurrentProject(): Promise<void> {
 		if (!this.active) return;
+		const scenes = this.editor.scenes.getScenes();
+		// Every project has at least its main scene. None means the project is
+		// being closed or loaded: saving now would wipe it.
+		if (scenes.length === 0) return;
 
 		try {
-			const scenes = this.editor.scenes.getScenes();
-			const updatedProject = {
+			const snapshot = {
 				...this.active,
 				scenes,
 				metadata: {
@@ -201,11 +239,34 @@ export class ProjectManager {
 				},
 			};
 
-			await storageService.saveProject({ project: updatedProject });
-			this.active = updatedProject;
-			this.updateMetadata(updatedProject);
+			await storageService.saveProject({ project: snapshot });
+			this.saveFailed = false;
+			// Keep what changed while it was being written, and don't bring back a
+			// project that was closed meanwhile.
+			const current = this.active as TProject | null;
+			if (current?.metadata.id === snapshot.metadata.id) {
+				this.active = {
+					...current,
+					metadata: {
+						...current.metadata,
+						duration: snapshot.metadata.duration,
+						updatedAt: snapshot.metadata.updatedAt,
+					},
+				};
+			}
+			this.updateMetadata(snapshot);
 		} catch (error) {
 			console.error("Failed to save project:", error);
+			// Say it once, not on every automatic save.
+			if (!this.saveFailed) {
+				this.saveFailed = true;
+				toast.error("Your changes couldn't be saved", {
+					description: storageService.isQuotaExceededError({ error })
+						? "The device is out of space. Free some up, then change anything to save again."
+						: "Change anything to try again.",
+					duration: 10000,
+				});
+			}
 		}
 	}
 
@@ -295,24 +356,35 @@ export class ProjectManager {
 			const shouldClearActive =
 				this.active && idSet.has(this.active.metadata.id);
 
-			if (shouldClearActive) {
-				this.active = null;
-				this.editor.media.clearAllAssets();
-				this.editor.scenes.clearScenes();
-			}
+			if (shouldClearActive) this.closeProject();
 
 			this.notify();
 		} catch (error) {
 			console.error("Failed to delete projects:", error);
+			toast.error("Couldn't delete the project", {
+				description: error instanceof Error ? error.message : "Please try again",
+			});
 		}
 	}
 
+	/** The editor page went away (Back button, a link): save what's left, then close the project. */
+	async suspendProject({ id }: { id: string }): Promise<void> {
+		if (this.active?.metadata.id !== id) return;
+		const token = this.loadToken;
+		await this.editor.save.flushIfDirty();
+		const current = this.active as TProject | null;
+		if (token === this.loadToken && current?.metadata.id === id) this.closeProject();
+	}
+
 	closeProject(): void {
+		this.resetSession();
 		this.active = null;
 		this.notify();
 
 		this.editor.media.clearAllAssets();
 		this.editor.scenes.clearScenes();
+		// Clearing the scenes counts as a change; there is nothing left to save.
+		this.editor.save.cancelPending();
 	}
 
 	async renameProject({
@@ -322,6 +394,16 @@ export class ProjectManager {
 		id: string;
 		name: string;
 	}): Promise<void> {
+		// The open project: what is on disk may be older than what is on screen.
+		if (this.active?.metadata.id === id) {
+			this.active = {
+				...this.active,
+				metadata: { ...this.active.metadata, name, updatedAt: new Date() },
+			};
+			this.updateMetadata(this.active);
+			await this.editor.save.flush();
+			return;
+		}
 		try {
 			const result = await storageService.loadProject({ id });
 			if (!result) {
@@ -341,12 +423,6 @@ export class ProjectManager {
 			};
 
 			await storageService.saveProject({ project: updatedProject });
-
-			if (this.active?.metadata.id === id) {
-				this.active = updatedProject;
-				this.notify();
-			}
-
 			this.updateMetadata(updatedProject);
 		} catch (error) {
 			console.error("Failed to rename project:", error);
@@ -534,11 +610,14 @@ export class ProjectManager {
 	async prepareExit(): Promise<void> {
 		if (!this.active) return;
 
+		// The work first; the picture for the project list is a bonus.
+		await this.editor.save.flush();
 		try {
-			const didUpdateThumbnail = await this.updateThumbnailFromTimeline();
-			if (didUpdateThumbnail) {
-				await this.editor.save.flush();
-			}
+			const didUpdateThumbnail = await Promise.race([
+				this.updateThumbnailFromTimeline(),
+				new Promise<false>((resolve) => setTimeout(() => resolve(false), EXIT_THUMBNAIL_TIMEOUT_MS)),
+			]);
+			if (didUpdateThumbnail) await this.editor.save.flush();
 		} catch (error) {
 			console.error("Failed to generate project thumbnail on exit:", error);
 		}
@@ -649,6 +728,7 @@ export class ProjectManager {
 
 	private async updateThumbnailFromTimeline(): Promise<boolean> {
 		if (!this.active) return false;
+		const projectId = this.active.metadata.id;
 
 		const tracks = this.editor.scenes.getActiveScene().tracks;
 		const mediaAssets = this.editor.media.getAssets();
@@ -693,6 +773,8 @@ export class ProjectManager {
 		smallCtx.drawImage(tempCanvas, 0, 0, small.width, small.height);
 		const thumbnailDataUrl = small.toDataURL("image/jpeg", 0.8);
 
+		// It may have been closed (or another one opened) while drawing.
+		if ((this.active as TProject | null)?.metadata.id !== projectId) return false;
 		await this.updateThumbnail({ thumbnail: thumbnailDataUrl });
 		return true;
 	}

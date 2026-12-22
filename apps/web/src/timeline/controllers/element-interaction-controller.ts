@@ -154,6 +154,25 @@ function orderedTracks(sceneTracks: SceneTracks): TimelineTrack[] {
 	return [...sceneTracks.overlay, sceneTracks.main, ...sceneTracks.audio];
 }
 
+function withoutElements({
+	tracks,
+	elementIds,
+}: {
+	tracks: SceneTracks;
+	elementIds: Set<string>;
+}): SceneTracks {
+	if (elementIds.size === 0) return tracks;
+	const clean = <T extends TimelineTrack>(track: T): T => ({
+		...track,
+		elements: (track.elements as TimelineElement[]).filter((element) => !elementIds.has(element.id)),
+	});
+	return {
+		overlay: tracks.overlay.map((track) => clean(track)),
+		main: clean(tracks.main),
+		audio: tracks.audio.map((track) => clean(track)),
+	};
+}
+
 function movedPastDragThreshold({
 	current,
 	origin,
@@ -203,10 +222,13 @@ function resolveDropTarget({
 	zoomLevel,
 	snappedTime,
 	verticalDragDirection,
+	movingTogether,
 }: {
 	clientX: number;
 	clientY: number;
 	elementId: string;
+	/** The other clips being dragged: they leave their places free. */
+	movingTogether: Set<string>;
 	trackId: string;
 	tracks: SceneTracks;
 	viewport: ViewportAdapter;
@@ -234,7 +256,7 @@ function resolveDropTarget({
 		elementType: movingElement.type,
 		mouseX: clientX - scrollRect.left + scrollContainer.scrollLeft,
 		mouseY: clientY - scrollRect.top + scrollContainer.scrollTop - headerHeight,
-		tracks,
+		tracks: withoutElements({ tracks, elementIds: movingTogether }),
 		playheadTime: snappedTime,
 		isExternalDrop: false,
 		elementDuration: movingElement.duration,
@@ -498,6 +520,11 @@ export class ElementInteractionController {
 			clientX,
 			clientY,
 			elementId: mousedown.elementId,
+			movingTogether: new Set(
+				drag.moveGroup.members
+					.map((member) => member.elementId)
+					.filter((id) => id !== mousedown.elementId),
+			),
 			trackId: mousedown.trackId,
 			tracks,
 			viewport,

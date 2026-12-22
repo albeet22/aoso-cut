@@ -10,6 +10,12 @@ import { getSourceSpanAtClipTime, splitRetimeAtClipTime } from "@/retime";
 import { rippleShiftElements } from "@/ripple";
 import { isRetimableElement, type SceneTracks, type TimelineElement } from "@/timeline";
 import { updateTrackInSceneTracks } from "@/timeline/track-element-update";
+import {
+	withEndLookOf,
+	withoutEndLook,
+	withoutStartLook,
+	withStartLookOf,
+} from "@/timeline/split-look";
 import { generateUUID } from "@/utils/id";
 import { type MediaTime, roundMediaTime } from "@/wasm";
 
@@ -39,20 +45,19 @@ export function splitElementAt<T extends TimelineElement>(
 		shouldIncludeSplitBoundary: true,
 	});
 	const left = {
-		...element,
+		...withoutEndLook(element),
 		duration: leftDuration,
 		trimEnd: ((element.trimEnd as number) + rightSpan) as MediaTime,
 		animations: leftAnimations,
 		...(leftRetime !== undefined ? { retime: leftRetime } : {}),
 	} as T;
 	const right = {
-		...element,
+		...withoutStartLook(element),
 		id: newId,
 		startTime: roundMediaTime({ time }),
 		duration: rightDuration,
 		trimStart: ((element.trimStart as number) + leftSpan) as MediaTime,
 		animations: rightAnimations,
-		transitionIn: undefined,
 		...(rightRetime !== undefined ? { retime: rightRetime } : {}),
 	} as T;
 	return [left, right];
@@ -149,11 +154,17 @@ export function removeRanges(
 
 	// Close the gaps: everything after a removed range moves left by its length.
 	const shiftAt = (time: number) => clean.reduce((sum, [a, b]) => (b <= time ? sum + (b - a) : sum), 0);
-	const placed = kept.map((piece, index) => ({
-		...piece,
-		startTime: roundMediaTime({ time: (piece.startTime as number) - shiftAt(piece.startTime as number) }),
-		...(index > 0 ? { transitionIn: undefined } : {}),
-	})) as TimelineElement[];
+	const placed = kept.map((piece, index) => {
+		// The first piece still opens the clip and the last one still closes it,
+		// even when its very start or end was cut away.
+		let look: TimelineElement = piece;
+		if (index === 0) look = withStartLookOf(look, element);
+		if (index === kept.length - 1) look = withEndLookOf(look, element);
+		return {
+			...look,
+			startTime: roundMediaTime({ time: (piece.startTime as number) - shiftAt(piece.startTime as number) }),
+		};
+	}) as TimelineElement[];
 	const removed = clean.reduce((sum, [a, b]) => sum + (b - a), 0);
 
 	const next = updateTrackInSceneTracks({
@@ -188,17 +199,18 @@ export function sequenceClip(
 	const start = element.startTime as number;
 	const length = element.duration as number;
 	const end = start + length;
-	const pieces = copies.map(
-		(patch, index) =>
-			({
-				...element,
-				...(patch ?? {}),
-				id: index === 0 ? element.id : generateUUID(),
-				startTime: roundMediaTime({ time: start + index * length }),
-				duration: element.duration,
-				...(index > 0 ? { transitionIn: undefined } : {}),
-			}) as TimelineElement,
-	);
+	const pieces = copies.map((patch, index) => {
+		let look: TimelineElement = element;
+		if (index > 0) look = withoutStartLook(look);
+		if (index < copies.length - 1) look = withoutEndLook(look);
+		return {
+			...look,
+			...(patch ?? {}),
+			id: index === 0 ? element.id : generateUUID(),
+			startTime: roundMediaTime({ time: start + index * length }),
+			duration: element.duration,
+		} as TimelineElement;
+	});
 	const extra = (copies.length - 1) * length;
 	const next = updateTrackInSceneTracks({
 		tracks,

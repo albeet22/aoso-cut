@@ -389,6 +389,31 @@ export function getElementsAtTime({
 	return result;
 }
 
+/**
+ * What the Split buttons cut: the selected clips under the playhead. When the
+ * selection is somewhere else, the main clip under the playhead (with nothing
+ * selected: every clip there). Clips on locked tracks stay whole.
+ */
+export function getElementsToSplit({
+	tracks,
+	time,
+	selected,
+}: {
+	tracks: SceneTracks;
+	time: number;
+	selected: { trackId: string; elementId: string }[];
+}): { trackId: string; elementId: string }[] {
+	const locked = new Set(
+		[...tracks.overlay, tracks.main, ...tracks.audio].filter((t) => t.locked).map((t) => t.id),
+	);
+	const here = getElementsAtTime({ tracks, time }).filter((ref) => !locked.has(ref.trackId));
+	if (selected.length === 0) return here;
+	const chosen = here.filter((ref) => selected.some((s) => s.elementId === ref.elementId));
+	if (chosen.length > 0) return chosen;
+	const main = here.filter((ref) => ref.trackId === tracks.main.id);
+	return main.length > 0 ? main : here;
+}
+
 export function getElementFontFamilies({
 	tracks,
 }: {

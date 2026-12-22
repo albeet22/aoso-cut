@@ -76,9 +76,6 @@ export function buildResizeMembers({
 	tracks: SceneTracks;
 	selectedElements: ElementRef[];
 }): GroupResizeMember[] {
-	const selectedElementIds = new Set(
-		selectedElements.map((el) => el.elementId),
-	);
 	const trackMap = new Map(
 		[...tracks.overlay, tracks.main, ...tracks.audio].map((track) => [
 			track.id,
@@ -91,9 +88,9 @@ export function buildResizeMembers({
 		const element = track?.elements.find((el) => el.id === elementId);
 		if (!track || !element) return [];
 
-		const otherElements = track.elements.filter(
-			(el) => !selectedElementIds.has(el.id),
-		);
+		// Selected neighbours count too: only one edge of each clip moves, so
+		// growing this one would run over them.
+		const otherElements = track.elements.filter((el) => el.id !== elementId);
 		const leftNeighborBound = otherElements
 			.filter(
 				(el) =>
@@ -137,6 +134,37 @@ export function buildResizeMembers({
 			},
 		];
 	});
+}
+
+/**
+ * With several clips of one track selected only one of them can grow there:
+ * the one being dragged, or on other tracks the one at that end.
+ */
+export function outermostPerTrack({
+	tracks,
+	selection,
+	dragged,
+	side,
+}: {
+	tracks: SceneTracks;
+	selection: ElementRef[];
+	dragged: ElementRef;
+	side: ResizeSide;
+}): ElementRef[] {
+	const chosen = new Map<string, { ref: ElementRef; edge: number }>();
+	const all = [...tracks.overlay, tracks.main, ...tracks.audio];
+	for (const ref of selection) {
+		const track = all.find((t) => t.id === ref.trackId);
+		const element = track?.elements.find((el) => el.id === ref.elementId);
+		if (!element) continue;
+		const edge = side === "right" ? element.startTime + element.duration : -element.startTime;
+		const current = chosen.get(ref.trackId);
+		if (current?.ref.elementId === dragged.elementId) continue;
+		if (ref.elementId === dragged.elementId || !current || edge > current.edge) {
+			chosen.set(ref.trackId, { ref, edge });
+		}
+	}
+	return [...chosen.values()].map(({ ref }) => ref);
 }
 
 function hasResizeChanges({
@@ -222,9 +250,10 @@ export class ResizeController {
 			? this.config.selectedElements
 			: [ref];
 
+		const tracks = this.config.getSceneTracks();
 		const members = buildResizeMembers({
-			tracks: this.config.getSceneTracks(),
-			selectedElements: activeSelection,
+			tracks,
+			selectedElements: outermostPerTrack({ tracks, selection: activeSelection, dragged: ref, side }),
 		});
 		if (members.length === 0) return;
 

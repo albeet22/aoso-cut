@@ -10,6 +10,7 @@ import { generateUUID } from "@/utils/id";
 import {
 	applyPlacement,
 	resolveTrackPlacement,
+	canPlaceTimeSpansOnTrack,
 	enforceMainTrackStart,
 } from "@/timeline/placement";
 import { cloneAnimations } from "@/animation";
@@ -76,7 +77,7 @@ export class PasteCommand extends Command {
 				updatedTracks.main,
 				...updatedTracks.audio,
 			].findIndex((track) => track.id === trackId);
-			const placementResult = resolveTrackPlacement({
+			let placementResult = resolveTrackPlacement({
 				tracks: updatedTracks,
 				trackType,
 				timeSpans: elementsToAdd.map((element) => ({
@@ -121,6 +122,23 @@ export class PasteCommand extends Command {
 								b: addMediaTime({ a: element.startTime, b: delta }),
 							}),
 						}));
+						// The first one moved to the very start; the rest moved with it and
+						// may now meet clips that are already there.
+						if (
+							!canPlaceTimeSpansOnTrack({
+								track: targetTrack,
+								timeSpans: elementsForPlacement,
+							})
+						) {
+							elementsForPlacement = elementsToAdd;
+							placementResult =
+								resolveTrackPlacement({
+									tracks: updatedTracks,
+									trackType,
+									timeSpans: [],
+									strategy: { type: "alwaysNew", position: "highest" },
+								}) ?? placementResult;
+						}
 					}
 				}
 			}
