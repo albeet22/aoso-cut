@@ -1,6 +1,5 @@
 "use client";
 
-import { ArrowRightIcon } from "lucide-react";
 import { useState } from "react";
 import ReactMarkdown from "react-markdown";
 import { useLocalStorage } from "@/services/storage/use-local-storage";
@@ -35,7 +34,7 @@ function DesktopOnboarding() {
 	const getStepTitle = () => {
 		switch (step) {
 			case 0:
-				return "Welcome to AOSO CUT 🎬";
+				return "Welcome to AOSO CUT";
 			case 1:
 				return "Quick tips";
 			case 2:
@@ -52,7 +51,7 @@ function DesktopOnboarding() {
 					<div className="space-y-5">
 						<div className="space-y-3">
 							<Title title={getStepTitle()} />
-							<Description description="Your private video editor. Everything runs on this computer: no account, no uploads." />
+							<Description description="Your videos stay on this computer. There is no account and nothing is uploaded." />
 						</div>
 						<NextButton onClick={handleNext}>Next</NextButton>
 					</div>
@@ -97,7 +96,7 @@ function DesktopOnboarding() {
 }
 
 function Title({ title }: { title: string }) {
-	return <h2 className="text-lg font-bold md:text-xl">{title}</h2>;
+	return <h2 className="text-lg font-semibold">{title}</h2>;
 }
 
 function Description({ description }: { description: string }) {
@@ -134,7 +133,6 @@ function NextButton({
 	return (
 		<Button onClick={onClick} variant="default" className="w-full">
 			{children}
-			<ArrowRightIcon className="size-4" />
 		</Button>
 	);
 }

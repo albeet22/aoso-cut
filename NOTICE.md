@@ -31,6 +31,10 @@ the LGPL.
 `apps/web/public/stickers/emoji/index.json` uses data from Emojibase
 (https://emojibase.dev), MIT License.
 
+## Interface font: SIL Open Font License 1.1
+
+IBM Plex Sans Arabic, Copyright IBM Corp., is bundled with the app and used unmodified.
+
 ## Fonts used in the sticker pack: SIL Open Font License 1.1
 
 Lettering in `apps/web/public/stickers/pack/*.svg` was drawn from the Cairo

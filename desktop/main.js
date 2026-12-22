@@ -165,7 +165,7 @@ function createWindow() {
     minWidth: 1000,
     minHeight: 640,
     show: false,
-    backgroundColor: "#0a0a0a",
+    backgroundColor: "#131313",
     title: APP_NAME,
     icon: path.join(__dirname, "build", "icon.ico"),
     autoHideMenuBar: true,

@@ -11,15 +11,12 @@ import {
 	ArrowTurnForwardIcon,
 	FullScreenIcon,
 	MoreHorizontalIcon,
-	PauseIcon,
-	PlayIcon,
 } from "@hugeicons/core-free-icons";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Switch } from "@/components/ui/switch";
 import { useIsPhone, usePhoneUi } from "@/components/editor/phone-ui-store";
 import { mediaTimeToSeconds } from "@/wasm";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Separator } from "@/components/ui/separator";
 import {
 	Select,
 	SelectTrigger,
@@ -29,13 +26,12 @@ import {
 } from "@/components/ui/select";
 import { PREVIEW_ZOOM_PRESETS } from "@/preview/zoom";
 import { usePreviewViewport } from "./preview-viewport";
-import { GridPopover } from "./guide-popover";
-import { usePreviewStore } from "@/preview/preview-store";
 import { DrawButton } from "@/graphics/components/draw-tool";
 import { PreviewQualityButton } from "./quality-button";
 import { SaveFrameButton } from "@/export/components/images-section";
 import { ScopesButton } from "@/scopes/components/scopes-panel";
 import type { MediaTime } from "@/wasm";
+import { PauseSolidIcon, PlaySolidIcon } from "@/components/editor/tool-icons";
 
 export function PreviewToolbar({
 	onToggleFullscreen,
@@ -46,39 +42,21 @@ export function PreviewToolbar({
 	const phone = useIsPhone();
 	if (phone) return <PhonePreviewBar onToggleFullscreen={onToggleFullscreen} />;
 	return (
-		<>
-		<div className="grid grid-cols-[1fr_auto_1fr] items-center pb-3 pt-5 px-5">
+		<div className="border-well grid h-12 shrink-0 grid-cols-[1fr_auto_1fr] items-center border-t-2 px-3">
 			<TimecodeDisplay />
 			<PlayPauseButton />
-			<div className="justify-self-end flex items-center gap-2.5">
+			<div className="justify-self-end flex items-center gap-1.5">
 				<PreviewQualityButton />
 				<SaveFrameButton />
 				<ScopesButton />
 				<DrawButton />
-				<Separator orientation="vertical" className="h-4" />
 				<RatioSelect />
-				<Separator orientation="vertical" className="h-4" />
 				<ZoomSelect />
-				<Separator orientation="vertical" className="h-4" />
-				{/* v0.4.0 */}
-				{/* <GridPopover>
-					<Button
-						variant={activeGuideDefinition ? "secondary" : "text"}
-						size="icon"
-					>
-						{activeGuideDefinition ? (
-							activeGuideDefinition.renderTriggerIcon()
-						) : (
-							<HugeiconsIcon icon={GridTableIcon} />
-						)}
-					</Button>
-				</GridPopover> */}
 				<Button variant="text" onClick={onToggleFullscreen} aria-label="Full screen" title="Full screen">
 					<HugeiconsIcon icon={FullScreenIcon} />
 				</Button>
 			</div>
 		</div>
-		</>
 	);
 }
 
@@ -140,7 +118,7 @@ function PhonePreviewBar({ onToggleFullscreen }: { onToggleFullscreen: () => voi
 				title={isPlaying ? "Pause" : "Play"}
 				onClick={() => invokeAction("toggle-play")}
 			>
-				<HugeiconsIcon icon={isPlaying ? PauseIcon : PlayIcon} className="!size-8" />
+				{isPlaying ? <PauseSolidIcon className="!size-7" /> : <PlaySolidIcon className="!size-7" />}
 			</Button>
 			<div className="flex items-center justify-end gap-0.5">
 				<Popover>
@@ -208,7 +186,7 @@ function TimecodeDisplay() {
 				onTimeChange={({ time }) => editor.playback.seek({ time })}
 				className="text-center"
 			/>
-			<span className="text-muted-foreground px-2 font-mono text-xs">/</span>
+			<span className="text-muted-foreground px-1.5 font-mono text-xs">/</span>
 			<span className="text-muted-foreground font-mono text-xs">
 				{formatTimecode({
 					time: totalDuration,
@@ -256,6 +234,7 @@ function RatioSelect() {
 			settings: {
 				canvasSize: { width: option.width, height: option.height },
 				canvasSizeMode: "preset",
+				canvasChosen: true,
 			},
 		});
 	};
@@ -274,7 +253,7 @@ function RatioSelect() {
 				))}
 				<SelectSeparator />
 				<SelectItem value="blur">
-					{isBlur ? "✓ Blurred background" : "Blurred background"}
+					{isBlur ? "Remove blurred background" : "Blurred background"}
 				</SelectItem>
 			</SelectContent>
 		</Select>
@@ -319,13 +298,14 @@ function PlayPauseButton() {
 
 	return (
 		<Button
-			variant="text"
+			variant="ghost"
 			size="icon"
+			className="size-9"
 			aria-label={isPlaying ? "Pause" : "Play"}
 			title={isPlaying ? "Pause" : "Play"}
 			onClick={() => invokeAction("toggle-play")}
 		>
-			<HugeiconsIcon icon={isPlaying ? PauseIcon : PlayIcon} />
+			{isPlaying ? <PauseSolidIcon className="!size-5" /> : <PlaySolidIcon className="!size-5" />}
 		</Button>
 	);
 }

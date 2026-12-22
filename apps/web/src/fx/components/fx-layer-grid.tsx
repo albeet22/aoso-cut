@@ -10,6 +10,7 @@ import { buildEffectElement } from "@/timeline/element-utils";
 import { mediaTimeFromSeconds } from "@/wasm";
 import { FX_DEFINITIONS, FX_GROUPS, type FxDefinition } from "@/fx/definitions";
 import { FX_LAYER_PREFIX } from "@/fx/layers";
+import { usePreviewFrames } from "@/preview-art/frames";
 import { FxCard } from "./clip-fx-panel";
 import { usePanelQuery } from "@/search/panel-query";
 import { makeMatcher } from "@/search/catalog";
@@ -23,6 +24,7 @@ const DEFAULT_EFFECT_SECONDS = 3;
  */
 export function FxLayerGrid() {
 	const editor = useEditor();
+	const frames = usePreviewFrames();
 	const [query, setQuery] = usePanelQuery();
 
 	const filtered = useMemo(() => {
@@ -48,15 +50,12 @@ export function FxLayerGrid() {
 
 	return (
 		<div className="flex flex-col gap-4">
-			<p className="text-muted-foreground text-xs">
-				Tap an effect to add it at the playhead. It appears as a bar on the
-				timeline: drag it to move it and drag its edges to change its length.
-			</p>
+			<p className="text-muted-foreground text-xs">Tap an effect to add it at the playhead.</p>
 			<input
 				value={query}
 				onChange={(event) => setQuery(event.target.value)}
-				placeholder="Search effects..."
-				className="bg-muted/60 h-8 rounded-md border px-3 text-sm outline-none focus:ring-1 focus:ring-ring"
+				placeholder="Search effects"
+				className="bg-input border-border/60 focus:border-foreground/50 h-9 rounded-md border px-3 text-sm outline-none"
 			/>
 			{FX_GROUPS.map((group) => {
 				const items = filtered.filter((d) => d.group === group.key);
@@ -66,7 +65,7 @@ export function FxLayerGrid() {
 						<p className="text-muted-foreground text-xs">{group.title}</p>
 						<div className="grid gap-2" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(92px, 1fr))" }}>
 							{items.map((def) => (
-								<FxCard key={def.id} def={def} isActive={false} onPick={() => add(def)} />
+								<FxCard key={def.id} def={def} frames={frames} isActive={false} onPick={() => add(def)} />
 							))}
 						</div>
 					</div>

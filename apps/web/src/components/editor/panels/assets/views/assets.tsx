@@ -54,7 +54,7 @@ import { MASKABLE_ELEMENT_TYPES } from "@/timeline";
 import type { MediaAsset } from "@/media/types";
 import { cn } from "@/utils/ui";
 import {
-	CloudUploadIcon,
+	Add01Icon,
 	GridViewIcon,
 	LeftToRightListDashIcon,
 	SortingOneNineIcon,
@@ -572,7 +572,7 @@ function MediaActions({
 	onImport: () => void;
 }) {
 	return (
-		<div className="flex gap-1.5">
+		<div className="flex shrink-0 items-center gap-1">
 			<TooltipProvider>
 				<Tooltip>
 					<TooltipTrigger asChild>
@@ -663,7 +663,7 @@ function MediaActions({
 				size="sm"
 				className="items-center justify-center gap-1.5"
 			>
-				<HugeiconsIcon icon={CloudUploadIcon} />
+				<HugeiconsIcon icon={Add01Icon} />
 				Import
 			</Button>
 		</div>

@@ -2,7 +2,7 @@
 // Copyright (C) 2026 AWS ALRAMMAHI
 "use client";
 
-import { Cancel01Icon, CheckmarkCircle02Icon, Alert02Icon, Share08Icon } from "@hugeicons/core-free-icons";
+import { Cancel01Icon, Share08Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -11,8 +11,9 @@ import { useExportQueue } from "@/export/queue";
 import { useExportScreen } from "@/export/export-screen-store";
 import { useBackButton } from "@/android/back";
 import { toast } from "sonner";
+import { DevelopingFrame } from "./developing-frame";
 
-/** Share of the ring for making the video; the rest is saving it. */
+/** Share of the progress for making the video; the rest is saving it. */
 const MAKING_SHARE = 0.92;
 
 function formatTime(seconds: number): string {
@@ -54,7 +55,7 @@ function useWakeLock(on: boolean) {
 }
 
 /**
- * The phone's export page, like CapCut's: the percentage in a big ring, time
+ * The phone's export page, like CapCut's: the frame filling in, the percentage, time
  * left, Cancel, then where the video was saved with Share and Done.
  */
 export function ExportScreen() {
@@ -114,9 +115,6 @@ export function ExportScreen() {
 		editor.project.clearExportState();
 	};
 
-	const radius = 88;
-	const circumference = 2 * Math.PI * radius;
-
 	return (
 		<div
 			className="bg-background fixed inset-0 z-[150] flex flex-col items-center px-6 pt-[max(env(safe-area-inset-top),16px)] pb-[max(env(safe-area-inset-bottom),20px)]"
@@ -132,48 +130,25 @@ export function ExportScreen() {
 					{phase === "done" ? "Export finished" : phase === "failed" ? "Export failed" : "Exporting"}
 				</span>
 				{(phase === "done" || phase === "failed") && (
-					<button type="button" aria-label="Close" className="hover:bg-accent flex size-10 items-center justify-center rounded-full" onClick={close}>
+					<button type="button" aria-label="Close" className="hover:bg-accent flex size-10 items-center justify-center rounded-md" onClick={close}>
 						<HugeiconsIcon icon={Cancel01Icon} className="size-5" />
 					</button>
 				)}
 			</div>
 
-			<div className="flex w-full flex-1 flex-col items-center justify-center gap-6">
-				<div className="relative flex size-[220px] items-center justify-center">
-					{thumbnail && (
-						<img src={thumbnail} alt="" className="absolute size-[168px] rounded-full object-cover opacity-35 blur-[1px]" />
-					)}
-					<svg viewBox="0 0 200 200" className="absolute inset-0 size-full -rotate-90" aria-hidden="true">
-						<circle cx="100" cy="100" r={radius} fill="none" strokeWidth="10" className="stroke-muted" />
-						<circle
-							cx="100"
-							cy="100"
-							r={radius}
-							fill="none"
-							strokeWidth="10"
-							strokeLinecap="round"
-							className={phase === "failed" ? "stroke-destructive" : "stroke-primary"}
-							strokeDasharray={circumference}
-							strokeDashoffset={circumference * (1 - progress)}
-							style={{ transition: "stroke-dashoffset 0.4s ease" }}
-						/>
-					</svg>
-					{phase === "done" ? (
-						<HugeiconsIcon icon={CheckmarkCircle02Icon} className="text-primary relative size-20" />
-					) : phase === "failed" ? (
-						<HugeiconsIcon icon={Alert02Icon} className="text-destructive relative size-20" />
-					) : (
-						<span className="relative text-5xl font-bold tabular-nums" dir="ltr" data-export-percent>
-							{`${percent}%`}
-						</span>
-					)}
-				</div>
+			<div className="flex min-h-0 w-full flex-1 flex-col items-center justify-center gap-6">
+				<DevelopingFrame progress={progress} thumbnail={thumbnail} failed={phase === "failed"} className="max-h-[46vh]" />
+				{phase !== "done" && phase !== "failed" && (
+					<span className="text-6xl leading-none font-semibold tabular-nums" dir="ltr" data-export-percent>
+						{`${percent}%`}
+					</span>
+				)}
 
 				<div className="flex flex-col items-center gap-1.5 text-center">
 					{phase === "making" && (
 						<>
 							{screen.batch && screen.batch.total > 1 && (
-								<span className="text-primary text-sm font-semibold">{`Video ${screen.batch.index + 1} of ${screen.batch.total}`}</span>
+								<span className="text-foreground text-sm font-semibold">{`Video ${screen.batch.index + 1} of ${screen.batch.total}`}</span>
 							)}
 							<span className="text-base font-medium">Making your video…</span>
 							<span className="text-muted-foreground text-sm">
@@ -206,7 +181,7 @@ export function ExportScreen() {
 				</div>
 
 				{(phase === "making" || phase === "saving") && (
-					<p className="bg-muted/60 text-muted-foreground rounded-lg px-3 py-2 text-center text-xs">
+					<p className="text-muted-foreground text-center text-xs">
 						Keep AOSO CUT open and the screen on until it finishes.
 					</p>
 				)}

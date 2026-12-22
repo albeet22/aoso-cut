@@ -2,6 +2,8 @@
 // Copyright (C) 2026 AWS ALRAMMAHI
 "use client";
 
+import { HugeiconsIcon } from "@hugeicons/react";
+import { Cancel01Icon } from "@hugeicons/core-free-icons";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
@@ -231,7 +233,7 @@ export function VideoMotionTab({ element, trackId }: { element: VideoElement; tr
 									onClick={() => setStrength(s.id)}
 									className={cn(
 										"rounded-md border px-1 py-1 text-xs",
-										strength === s.id ? "border-primary bg-primary/15 text-primary" : "border-border hover:bg-accent",
+										strength === s.id ? "border-transparent bg-foreground text-background font-medium" : "border-transparent bg-accent hover:bg-muted",
 									)}
 								>
 									{s.label}
@@ -343,7 +345,7 @@ export function VideoMotionTab({ element, trackId }: { element: VideoElement; tr
 									onClick={() => changePrivacy({ type: option.id })}
 									className={cn(
 										"rounded-md border px-1 py-1 text-xs",
-										privacy.type === option.id ? "border-primary bg-primary/15 text-primary" : "border-border hover:bg-accent",
+										privacy.type === option.id ? "border-transparent bg-foreground text-background font-medium" : "border-transparent bg-accent hover:bg-muted",
 									)}
 								>
 									{option.label}
@@ -360,7 +362,7 @@ export function VideoMotionTab({ element, trackId }: { element: VideoElement; tr
 									onClick={() => changePrivacy({ oval: option.oval })}
 									className={cn(
 										"rounded-md border px-1 py-1 text-xs",
-										privacy.oval === option.oval ? "border-primary bg-primary/15 text-primary" : "border-border hover:bg-accent",
+										privacy.oval === option.oval ? "border-transparent bg-foreground text-background font-medium" : "border-transparent bg-accent hover:bg-muted",
 									)}
 								>
 									{option.label}
@@ -420,7 +422,7 @@ export function VideoMotionTab({ element, trackId }: { element: VideoElement; tr
 												patch({ videoFx: (element.videoFx ?? []).filter((fx) => fx.id !== area.id) })
 											}
 										>
-											✕
+											<HugeiconsIcon icon={Cancel01Icon} className="size-4" />
 										</button>
 									</div>
 								))}
@@ -434,7 +436,7 @@ export function VideoMotionTab({ element, trackId }: { element: VideoElement; tr
 					editor={editor}
 					element={element}
 					box={picking === "privacy" ? privacy.size : box}
-					label={picking === "privacy" ? "Click the face or plate to blur · Esc to cancel" : undefined}
+					label={picking === "privacy" ? "Click the face or plate to blur, Esc to cancel" : undefined}
 					onPick={(point) => {
 						const mode = picking;
 						setPicking(false);
@@ -518,7 +520,7 @@ function PreviewPicker({
 		>
 			<div className="absolute inset-0 bg-black/20" />
 			<div className="pointer-events-none absolute top-2 left-1/2 -translate-x-1/2 rounded-md bg-black/75 px-2 py-1 text-xs text-white">
-				{label ?? "Click the object to track · Esc to cancel"}
+				{label ?? "Click the object to track, Esc to cancel"}
 			</div>
 			{mouse && (
 				<div

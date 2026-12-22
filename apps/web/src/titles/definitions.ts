@@ -79,7 +79,7 @@ export const TITLES: TitleDefinition[] = [
 			{ kind: "box", x: -0.27, y: 0.33, w: 0.36, h: 0.13, fill: "#ffffff", radius: 6, motion: inOut("in-wipe-right", "out-fade", 0.45) },
 			{ kind: "box", x: -0.4525, y: 0.33, w: 0.009, h: 0.13, fill: "#2563eb", motion: inOut("in-fade", "out-fade", 0.3) },
 			{ kind: "text", x: -0.27, y: 0.31, content: "Your Name", size: 5.5, color: "#111111", font: "Inter", bold: true, start: 0.25, seconds: 4.75, motion: inOut("in-slide-up", "out-fade", 0.4) },
-			{ kind: "text", x: -0.27, y: 0.36, content: "Job title · Company", size: 3.4, color: "#2563eb", font: "Inter", start: 0.4, seconds: 4.6, motion: inOut("in-fade", "out-fade", 0.4) },
+			{ kind: "text", x: -0.27, y: 0.36, content: "Job title, Company", size: 3.4, color: "#2563eb", font: "Inter", start: 0.4, seconds: 4.6, motion: inOut("in-fade", "out-fade", 0.4) },
 		],
 	},
 	{
@@ -203,7 +203,7 @@ export const TITLES: TitleDefinition[] = [
 		layers: [
 			{ kind: "box", x: 0, y: 0.05, w: 0.3, h: 0.12, fill: "#dc2626", radius: 16, start: 0.2, seconds: 4.8, motion: { in: { type: "in-pop", duration: 0.5 }, loop: { type: "loop-pulse", speed: 0.8 }, out: { type: "out-fade", duration: 0.4 } } },
 			{ kind: "text", x: 0, y: 0.05, content: "SUBSCRIBE", size: 5, color: "#ffffff", font: "Inter", bold: true, spacing: 2, start: 0.2, seconds: 4.8, motion: { in: { type: "in-pop", duration: 0.5 }, loop: { type: "loop-pulse", speed: 0.8 }, out: { type: "out-fade", duration: 0.4 } } },
-			{ kind: "text", x: 0, y: -0.12, content: "Like · Share · Subscribe", size: 4, color: "#ffffff", font: "Inter", shadow: true, motion: inOut("in-fade", "out-fade", 0.5) },
+			{ kind: "text", x: 0, y: -0.12, content: "Like, Share, Subscribe", size: 4, color: "#ffffff", font: "Inter", shadow: true, motion: inOut("in-fade", "out-fade", 0.5) },
 		],
 	},
 	{

@@ -1,6 +1,5 @@
 "use client";
 
-import { Separator } from "@/components/ui/separator";
 import { type Tab, useAssetsPanelStore } from "@/components/editor/panels/assets/assets-panel-store";
 import { TabBar } from "./tabbar";
 import { Captions } from "@/subtitles/components/assets-view";
@@ -41,9 +40,8 @@ export function AssetsPanel() {
 	const { activeTab } = useAssetsPanelStore();
 
 	return (
-		<div data-rtl-region className="panel bg-background flex h-full rounded-sm border overflow-hidden">
+		<div data-rtl-region className="bg-background flex h-full overflow-hidden [html.lang-ar_&]:flex-row-reverse">
 			<TabBar />
-			<Separator orientation="vertical" />
 			<div className="flex-1 overflow-hidden">{viewFor(activeTab)}</div>
 		</div>
 	);

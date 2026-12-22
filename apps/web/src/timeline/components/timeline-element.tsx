@@ -75,10 +75,9 @@ import {
 	Search01Icon,
 	Exchange01Icon,
 	KeyframeIcon,
-	MagicWand05Icon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { uppercase } from "@/utils/string";
+import { EffectsToolIcon } from "@/components/editor/tool-icons";
 import { useMemo, type ComponentProps, type ReactNode } from "react";
 import type { SelectedKeyframeRef, ElementKeyframe } from "@/animation/types";
 import { cn } from "@/utils/ui";
@@ -193,9 +192,11 @@ export function getDisplayShortcut({ action }: { action: TAction }) {
 		return "";
 	}
 
-	return uppercase({
-		string: defaultShortcuts[0].replace("+", " "),
-	});
+	// "ctrl+shift+s" reads as "Ctrl+Shift+S".
+	return defaultShortcuts[0]
+		.split("+")
+		.map((key) => key.charAt(0).toUpperCase() + key.slice(1))
+		.join("+");
 }
 
 interface TimelineElementProps {
@@ -567,18 +568,18 @@ function ElementInner({
 			}}
 		>
 			<div
-				className="absolute inset-0 rounded-sm"
+				className="absolute inset-0 rounded-[3px]"
 				style={
 					isSelected
 						? {
-								boxShadow: `0 0 0 ${ELEMENT_RING_WIDTH_PX}px var(--primary)`,
+								boxShadow: `0 0 0 ${ELEMENT_RING_WIDTH_PX}px var(--mark)`,
 							}
 						: undefined
 				}
 			>
 				<div
 					className={cn(
-						"absolute inset-0 overflow-hidden rounded-sm",
+						"absolute inset-0 overflow-hidden rounded-[3px]",
 						isExpanded && "bg-background",
 					)}
 				>
@@ -748,7 +749,7 @@ function KeyframeIndicators({
 					icon={KeyframeIcon}
 					className={cn(
 						"size-3.5 text-black",
-						isIndicatorSelected ? "fill-primary" : "fill-white",
+						isIndicatorSelected ? "fill-mark" : "fill-white",
 					)}
 					strokeWidth={1.5}
 				/>
@@ -901,7 +902,7 @@ function ExpandedKeyframeLanes({
 										icon={KeyframeIcon}
 										className={cn(
 											"size-3.5 text-black mr-1",
-											isSelected ? "fill-primary" : "fill-white",
+											isSelected ? "fill-mark" : "fill-white",
 										)}
 										strokeWidth={1.5}
 									/>
@@ -942,10 +943,7 @@ function EffectElementContent({
 }) {
 	return (
 		<div className="flex size-full items-center justify-start gap-1 pl-2">
-			<HugeiconsIcon
-				icon={MagicWand05Icon}
-				className="size-4 shrink-0 text-white"
-			/>
+			<EffectsToolIcon className="size-3.5 shrink-0 text-white" />
 			<span className="truncate text-xs text-white">{element.name}</span>
 		</div>
 	);
@@ -1096,7 +1094,7 @@ function EffectsButton({
 			onMouseDown={(event) => event.stopPropagation()}
 			onClick={handleClick}
 		>
-			<HugeiconsIcon icon={MagicWand05Icon} size={12} />
+			<EffectsToolIcon className="size-3" />
 		</button>
 	);
 }
@@ -1407,7 +1405,7 @@ function TransitionBar({
 	);
 }
 
-/** Yellow dots on a music clip at each detected beat. */
+/** Dots on a music clip at each detected beat. */
 function BeatDots({ element }: { element: TimelineElementType }) {
 	const pixelsPerSecond = useContext(PixelsPerSecondContext) ?? 50;
 	const times = getBeatTimelineTimes(element);
@@ -1418,7 +1416,7 @@ function BeatDots({ element }: { element: TimelineElementType }) {
 			{times.map((time) => (
 				<span
 					key={time}
-					className="absolute bottom-0 size-1.5 -translate-x-1/2 rounded-full bg-yellow-300 shadow-[0_0_2px_rgba(0,0,0,0.8)]"
+					className="absolute bottom-0 size-1.5 -translate-x-1/2 rounded-full bg-white/90 shadow-[0_0_2px_rgba(0,0,0,0.8)]"
 					style={{ left: `${((time - start) / TICKS_PER_SECOND) * pixelsPerSecond}px` }}
 				/>
 			))}

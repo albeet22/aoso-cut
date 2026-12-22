@@ -75,7 +75,7 @@ export function SearchEverythingButton({ className }: { className?: string }) {
 							dir="auto"
 							placeholder="Templates, text, effects, transitions, sounds…"
 							aria-label="Search"
-							className="bg-background focus-visible:ring-ring h-11 w-full rounded-lg border ps-9 pe-3 text-sm focus-visible:ring-2 focus-visible:outline-none"
+							className="bg-input border-border/60 focus-visible:border-foreground/50 h-11 w-full rounded-md border ps-9 pe-3 text-sm outline-none"
 							data-search-input
 						/>
 					</div>
@@ -86,7 +86,7 @@ export function SearchEverythingButton({ className }: { className?: string }) {
 								<span className="text-muted-foreground text-xs">Try</span>
 								<div className="flex flex-wrap gap-1.5">
 									{IDEAS.map((idea) => (
-										<button key={idea} type="button" className="rounded-full border px-3 py-1.5 text-xs" onClick={() => setQuery(idea)}>
+										<button key={idea} type="button" className="bg-accent hover:bg-muted rounded-md px-3 py-1.5 text-xs" onClick={() => setQuery(idea)}>
 											<span dir="auto">{idea}</span>
 										</button>
 									))}
@@ -112,7 +112,7 @@ export function SearchEverythingButton({ className }: { className?: string }) {
 												<button
 													key={item.id}
 													type="button"
-													className="hover:border-primary rounded-full border px-3 py-1.5 text-xs"
+													className="bg-accent hover:bg-muted rounded-md border border-transparent px-3 py-1.5 text-xs"
 													onClick={() => go(group.category, item.name)}
 													data-search-item={`${group.category}:${item.id}`}
 												>
@@ -120,7 +120,7 @@ export function SearchEverythingButton({ className }: { className?: string }) {
 												</button>
 											))}
 											{group.items.length > SHOWN && (
-												<button type="button" className="text-primary px-2 py-1.5 text-xs" onClick={() => go(group.category, query)}>
+												<button type="button" className="px-2 py-1.5 text-xs underline underline-offset-4" onClick={() => go(group.category, query)}>
 													{`+${group.items.length - SHOWN} more`}
 												</button>
 											)}
@@ -129,7 +129,7 @@ export function SearchEverythingButton({ className }: { className?: string }) {
 								))}
 								<button
 									type="button"
-									className="hover:border-primary flex items-center gap-2 self-start rounded-lg border px-3 py-2 text-xs"
+									className="bg-accent hover:bg-muted flex items-center gap-2 self-start rounded-md px-3 py-2 text-xs"
 									onClick={() => go("stickers", query)}
 									data-search-stickers
 								>
@@ -150,10 +150,10 @@ export function SearchFilterBanner({ count }: { count: number }) {
 	const query = useGlobalSearch((s) => s.query);
 	if (!query.trim()) return null;
 	return (
-		<div className="bg-primary/10 flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-xs" data-search-banner>
+		<div className="bg-accent flex items-center justify-between gap-2 rounded-md px-3 py-2 text-xs" data-search-banner>
 			<span className="min-w-0 truncate">
 				<span dir="auto" data-no-translate>{`“${query.trim()}”`}</span>
-				<span className="text-muted-foreground"> · </span>
+				<span className="text-muted-foreground">, </span>
 				<span className="text-muted-foreground">{count === 1 ? "1 result" : `${count} results`}</span>
 			</span>
 			<Button variant="text" size="sm" className="h-7 shrink-0 px-2 text-xs" onClick={() => useGlobalSearch.getState().clear()}>

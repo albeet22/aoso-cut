@@ -74,7 +74,7 @@ function plan(theme: Theme, count: number, shape: Shape): TemplatePlan {
 	};
 }
 
-const SHAPE_LABEL: Record<Shape, string> = { wide: "", tall: " · 9:16", square: " · 1:1" };
+const SHAPE_LABEL: Record<Shape, string> = { wide: "", tall: ", 9:16", square: ", 1:1" };
 
 /** Each theme as a wide (16:9), tall (9:16) and square (1:1) template. */
 export function themeTemplates(themes: Theme[]): ProjectTemplate[] {

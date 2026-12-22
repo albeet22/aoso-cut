@@ -4,6 +4,7 @@
 
 import { toast } from "sonner";
 import {
+	ContextMenuCheckboxItem,
 	ContextMenuItem,
 	ContextMenuSeparator,
 	ContextMenuSub,
@@ -34,9 +35,9 @@ export function MediaLibraryMenuItems({ item, ids }: { item: MediaAsset; ids: st
 				<ContextMenuSubContent>
 					{(library?.bins ?? []).length === 0 && <ContextMenuItem disabled>Make a bin first</ContextMenuItem>}
 					{(library?.bins ?? []).map((bin) => (
-						<ContextMenuItem key={bin.id} onClick={() => moveToBin(projectId, ids, bin.id)}>
-							{library?.binOf[item.id] === bin.id ? `✓ ${bin.name}` : bin.name}
-						</ContextMenuItem>
+						<ContextMenuCheckboxItem key={bin.id} checked={library?.binOf[item.id] === bin.id} onClick={() => moveToBin(projectId, ids, bin.id)}>
+							{bin.name}
+						</ContextMenuCheckboxItem>
 					))}
 					{library?.binOf[item.id] && (
 						<ContextMenuItem onClick={() => moveToBin(projectId, ids, null)}>Take out of bin</ContextMenuItem>

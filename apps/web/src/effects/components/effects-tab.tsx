@@ -21,7 +21,6 @@ import {
 	Delete02Icon,
 	ViewIcon,
 	ViewOffSlashIcon,
-	MagicWand05Icon,
 } from "@hugeicons/core-free-icons";
 import { cn } from "@/utils/ui";
 import { Separator } from "@/components/ui/separator";
@@ -207,20 +206,10 @@ function EmptyView() {
 	const setActiveTab = useAssetsPanelStore((s) => s.setActiveTab);
 
 	return (
-		<div className="flex flex-col h-full items-center justify-center gap-4 text-center">
-			<HugeiconsIcon
-				icon={MagicWand05Icon}
-				className="size-10 text-muted-foreground"
-				strokeWidth={1}
-			/>
-			<div className="flex flex-col gap-2">
-				<h3 className="font-medium text-foreground">No effects</h3>
-				<p className="text-muted-foreground text-sm text-balance max-w-44">
-					Add effects to this layer from the Assets panel.
-				</p>
-			</div>
+		<div className="flex flex-col items-start gap-3 p-4">
+			<p className="text-muted-foreground text-sm">This clip has no effects yet.</p>
 			<Button
-				variant="default"
+				variant="secondary"
 				size="sm"
 				onClick={() => setActiveTab("effects")}
 			>

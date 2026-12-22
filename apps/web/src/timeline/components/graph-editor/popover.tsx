@@ -263,13 +263,13 @@ function PresetItem({
 				disabled
 					? "cursor-not-allowed opacity-50"
 					: "hover:bg-foreground/5 cursor-pointer",
-				isActive && "bg-primary/5! text-primary",
+				isActive && "bg-accent!",
 			)}
 		>
 			<div
 				className={cn(
 					"flex aspect-video w-full items-center justify-center rounded-sm bg-foreground/5",
-					isActive && "bg-primary/5!",
+					isActive && "bg-accent!",
 				)}
 			>
 				<CurveThumb value={preset.value} />

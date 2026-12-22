@@ -36,7 +36,7 @@ function Chip({ active, onClick, children }: { active: boolean; onClick: () => v
 			onClick={onClick}
 			className={cn(
 				"rounded-md border px-2 py-1 text-xs",
-				active ? "border-primary bg-primary/15 text-primary" : "border-border hover:bg-accent",
+				active ? "border-transparent bg-foreground text-background font-medium" : "border-transparent bg-accent hover:bg-muted",
 			)}
 		>
 			{children}
@@ -125,12 +125,12 @@ export function SlideshowMaker() {
 
 	if (!open) {
 		return (
-			<div className="flex flex-col gap-2 rounded-lg border border-primary/40 bg-primary/5 p-3">
-				<span className="text-sm font-medium">Slideshow maker</span>
-				<span className="text-muted-foreground text-xs">
-					Turn photos into a video with camera moves, transitions, music on the beat and a title.
-				</span>
-				<Button size="sm" onClick={() => setOpen(true)}>
+			<div className="flex flex-col gap-3 border-b pb-5">
+				<div className="flex flex-col">
+					<span className="text-sm font-semibold">Slideshow maker</span>
+					<span className="text-muted-foreground text-xs">Your photos with camera moves, music and a title.</span>
+				</div>
+				<Button variant="secondary" onClick={() => setOpen(true)}>
 					Make a slideshow
 				</Button>
 			</div>
@@ -138,7 +138,7 @@ export function SlideshowMaker() {
 	}
 
 	return (
-		<div className="flex flex-col gap-3 rounded-lg border border-primary/40 p-3" data-slideshow-maker>
+		<div className="flex flex-col gap-4 border-b pb-5" data-slideshow-maker>
 			<input
 				ref={input}
 				type="file"
@@ -272,7 +272,7 @@ export function SlideshowMaker() {
 			<Button disabled={busy || chosen.length === 0} onClick={() => void build()}>
 				{chosen.length === 0
 					? "Pick photos first"
-					: `Build slideshow · ${formatSeconds(each * chosen.length)}`}
+					: `Build slideshow, ${formatSeconds(each * chosen.length)}`}
 			</Button>
 		</div>
 	);

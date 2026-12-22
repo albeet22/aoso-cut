@@ -52,7 +52,7 @@ export function CaptionStyleSection() {
 	const color = style.color ?? String(first?.params.color ?? "#ffffff");
 
 	return (
-		<div className="flex flex-col gap-3 rounded-xl border p-3" data-caption-style>
+		<div className="flex flex-col gap-4 border-t pt-5" data-caption-style>
 			<div className="flex items-start justify-between gap-2">
 				<div className="flex flex-col gap-0.5">
 					<span className="text-sm font-semibold">Caption style</span>
@@ -74,7 +74,7 @@ export function CaptionStyleSection() {
 				</button>
 			</div>
 
-			<div className="bg-muted grid grid-cols-3 gap-1 rounded-lg p-1" role="tablist">
+			<div className="flex gap-6 border-b" role="tablist">
 				{(
 					[
 						["font", "Font"],
@@ -88,7 +88,7 @@ export function CaptionStyleSection() {
 						role="tab"
 						aria-selected={tab === id}
 						onClick={() => setTab(id)}
-						className={cn("rounded-md py-1.5 text-xs", tab === id ? "bg-background font-medium shadow-sm" : "text-muted-foreground")}
+						className={cn("-mb-px border-b-2 py-2 text-sm", tab === id ? "border-foreground font-semibold" : "text-muted-foreground hover:text-foreground border-transparent")}
 					>
 						{label}
 					</button>
@@ -219,7 +219,7 @@ export function CaptionStyleSection() {
 						}
 					/>
 					{style.letters && (
-						<div className="flex flex-col gap-2 rounded-lg border p-2" data-caption-letter-options>
+						<div className="flex flex-col gap-2 border-s-2 ps-3" data-caption-letter-options>
 							<label className="flex items-center justify-between gap-2 text-xs">
 								Word by word
 								<Switch
@@ -294,8 +294,8 @@ function Chip({ active, onClick, children }: { active: boolean; onClick: () => v
 			aria-pressed={active}
 			onClick={onClick}
 			className={cn(
-				"shrink-0 rounded-full border px-3 py-1.5 text-xs",
-				active ? "border-primary bg-primary/15 text-primary" : "border-border hover:bg-accent",
+				"shrink-0 rounded-md border border-transparent px-3 py-1.5 text-xs",
+				active ? "border-transparent bg-foreground text-background font-medium" : "border-transparent bg-accent hover:bg-muted",
 			)}
 		>
 			{children}

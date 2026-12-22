@@ -91,7 +91,6 @@ page.on("console", (m) => {
 await page.evaluate(() => {
 	try {
 		localStorage.setItem("hasSeenOnboarding", "true");
-		localStorage.setItem("aoso-language", "en");
 	} catch {}
 });
 let shots = 0;
@@ -100,7 +99,7 @@ const tap = async (label, scope = "body") => {
 	const box = await page.evaluate(
 		(label, scope) => {
 			const root = document.querySelector(scope) ?? document.body;
-			const els = [...root.querySelectorAll("button,a,[role=button]")].filter((x) => {
+			const els = [...root.querySelectorAll("button,a,[role=button],[role=menuitem]")].filter((x) => {
 				const r = x.getBoundingClientRect();
 				return r.width > 0 && (x.textContent.trim() === label || x.getAttribute("aria-label") === label || x.title === label);
 			});
@@ -256,8 +255,10 @@ fs.writeFileSync(path.join(outDir, "capabilities.json"), JSON.stringify(caps, nu
 await waitFor(() => /\/projects\/?$/.test(location.pathname) && document.body.innerText.length > 20, 90, "the project list");
 await sleep(1500);
 await shot("projects");
-// The app starts in Arabic; the test reads English labels.
-await tap("English");
+// The app starts in Arabic; the test reads English labels. The language is in the app menu.
+await tap(await page.evaluate(() => document.querySelector("[data-app-menu]")?.getAttribute("aria-label") ?? ""));
+await sleep(800);
+if (!(await tap("English"))) fail("no English in the app menu");
 await sleep(1500);
 if (!(await tap("Create your first project")) && !(await tap("New project"))) fail("no button to create a project");
 await waitFor(() => location.pathname.startsWith("/editor/local"), 60, "the editor");
@@ -426,7 +427,7 @@ if (process.env.SKIP_CAPTIONS !== "1") {
 	await openTool("Captions");
 	await sleep(1500);
 	await tap("English", "[data-auto-captions]");
-	await tap("Fast · 76 MB", "[data-auto-captions]");
+	await tap("Fast, 76 MB", "[data-auto-captions]");
 	await shot("captions-panel");
 	const started = Date.now();
 	await tap("Generate captions", "[data-auto-captions]");

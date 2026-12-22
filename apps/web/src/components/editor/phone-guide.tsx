@@ -2,23 +2,25 @@
 // Copyright (C) 2026 AWS ALRAMMAHI
 "use client";
 
-import { Add01Icon, Download04Icon, Scissor01Icon, TextFontIcon, MusicNote03Icon, SparklesIcon, Tick02Icon } from "@hugeicons/core-free-icons";
+import { Add01Icon, DashboardSpeed01Icon, Delete02Icon, Scissor01Icon, Tick02Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { filmLeader } from "@/preview-art/frames";
 import { cn } from "@/utils/ui";
+import { CaptionsToolIcon, EffectsToolIcon, SoundsToolIcon, TextToolIcon } from "./tool-icons";
 
 const KEY = "aoso-phone-guide-seen";
 
 const STEPS = [
 	{
 		title: "Add your videos and photos",
-		text: "Tap the big + button. They line up on the timeline in the order you pick them.",
+		text: "Tap the + button. They line up on the timeline in the order you pick them.",
 		picture: "add",
 	},
 	{
 		title: "Tools along the bottom",
-		text: "Music, Text, Stickers, Effects and more. Tap one, then tap an item to add it where the white line is. Pinch the timeline to zoom; hold a clip to move it; drag its edges to trim.",
+		text: "Tap a tool, then an item: it goes in at the yellow line. Pinch the timeline to zoom, hold a clip to move it, drag its edges to trim it.",
 		picture: "tools",
 	},
 	{
@@ -56,7 +58,7 @@ export function PhoneGuide() {
 	const last = step === STEPS.length - 1;
 	return (
 		<div
-			className="bg-background/95 fixed inset-0 z-[80] flex flex-col items-center justify-center gap-6 px-6 pt-[var(--app-top)] pb-[calc(var(--app-bottom)+1.5rem)] backdrop-blur"
+			className="bg-background fixed inset-0 z-[80] flex flex-col items-stretch justify-end gap-8 px-6 pt-[calc(var(--app-top)+4rem)] pb-[calc(var(--app-bottom)+1.5rem)]"
 			role="dialog"
 			aria-modal="true"
 			data-phone-guide
@@ -65,49 +67,47 @@ export function PhoneGuide() {
 				Skip
 			</button>
 			<GuidePicture kind={current.picture} />
-			<div className="flex max-w-sm flex-col gap-2 text-center">
-				<h2 className="text-xl font-bold">{current.title}</h2>
-				<p className="text-muted-foreground text-sm leading-relaxed">{current.text}</p>
+			<div className="flex flex-col gap-2">
+				<h2 className="text-2xl font-semibold">{current.title}</h2>
+				<p className="text-muted-foreground text-base">{current.text}</p>
 			</div>
-			<div className="flex gap-2" aria-hidden>
+			<div className="flex gap-1" aria-hidden>
 				{STEPS.map((_, index) => (
-					<span key={index} className={cn("h-2 rounded-full transition-all", index === step ? "bg-primary w-6" : "bg-muted w-2")} />
+					<span key={index} className={cn("h-0.5 flex-1", index <= step ? "bg-foreground" : "bg-muted")} />
 				))}
 			</div>
-			<Button size="lg" className="h-12 w-full max-w-sm text-base" onClick={() => (last ? finish() : setStep(step + 1))} data-guide-next>
+			<Button size="lg" className="h-12 w-full text-base" onClick={() => (last ? finish() : setStep(step + 1))} data-guide-next>
 				{last ? "Start editing" : "Next"}
 			</Button>
 		</div>
 	);
 }
 
+/** The editor in miniature, with the part being explained lit up. */
 function GuidePicture({ kind }: { kind: "add" | "tools" | "clip" }) {
+	const [leader, setLeader] = useState<string | null>(null);
+	useEffect(() => setLeader(filmLeader(3).toDataURL("image/png")), []);
+	const dim = (lit: boolean) => (lit ? "opacity-100" : "opacity-35");
 	return (
-		<div className="bg-muted/40 relative flex h-56 w-full max-w-xs flex-col overflow-hidden rounded-3xl border" aria-hidden>
-			<div className="bg-muted m-3 mb-2 h-20 rounded-xl" />
-			<div className="relative mx-3 flex h-10 items-center gap-1">
-				<div className={cn("h-8 flex-1 rounded-md bg-sky-500/60", kind === "clip" && "ring-primary ring-2")} />
-				<div className="h-8 flex-1 rounded-md bg-sky-500/40" />
-				<div className="h-8 w-10 rounded-md bg-sky-500/30" />
-				<div className="absolute inset-y-0 start-1/3 w-0.5 bg-white" />
+		<div className="bg-well flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg" aria-hidden>
+			<div className="flex min-h-0 flex-1 items-center justify-center p-4">
+				{leader && <img src={leader} alt="" className="max-h-full w-full rounded-sm object-contain opacity-60" />}
 			</div>
-			{kind === "add" && (
-				<div className="bg-primary text-primary-foreground absolute end-4 bottom-14 flex size-12 animate-bounce items-center justify-center rounded-full shadow-lg">
-					<HugeiconsIcon icon={Add01Icon} className="size-6" />
-				</div>
-			)}
-			<div className="mt-auto flex justify-around border-t px-2 py-2">
+			<div className="bg-background relative flex h-24 shrink-0 items-center gap-0.5 overflow-hidden px-4">
+				<div className={cn("bg-clip-audio h-11 flex-[3] rounded-[3px]", kind === "clip" ? "outline-mark outline-2" : dim(kind === "add"))} />
+				<div className={cn("bg-clip-text-kind h-11 flex-[2] rounded-[3px]", dim(kind === "add"))} />
+				<div className={cn("bg-clip-graphic h-11 flex-[2] rounded-[3px]", dim(kind === "add"))} />
+				<div className="bg-mark absolute inset-y-0 start-[38%] w-0.5" />
+				{kind === "add" && (
+					<div className="bg-primary text-primary-foreground absolute end-3 bottom-2 flex size-11 items-center justify-center rounded-lg">
+						<HugeiconsIcon icon={Add01Icon} className="size-6" />
+					</div>
+				)}
+			</div>
+			<div className={cn("bg-background flex h-14 shrink-0 items-center justify-around border-t", dim(kind !== "add"))}>
 				{kind === "clip"
-					? [Tick02Icon, Scissor01Icon, SparklesIcon, Download04Icon].map((icon, index) => (
-							<span key={index} className={cn("flex size-9 items-center justify-center rounded-lg", index === 1 && "bg-primary/20 text-primary")}>
-								<HugeiconsIcon icon={icon} className="size-5" />
-							</span>
-						))
-					: [MusicNote03Icon, TextFontIcon, SparklesIcon, Scissor01Icon].map((icon, index) => (
-							<span key={index} className={cn("flex size-9 items-center justify-center rounded-lg", kind === "tools" && index === 0 && "bg-primary/20 text-primary animate-pulse")}>
-								<HugeiconsIcon icon={icon} className="size-5" />
-							</span>
-						))}
+					? [Tick02Icon, Scissor01Icon, DashboardSpeed01Icon, Delete02Icon].map((icon, index) => <HugeiconsIcon key={index} icon={icon} className="size-6" />)
+					: [SoundsToolIcon, TextToolIcon, CaptionsToolIcon, EffectsToolIcon].map((Icon, index) => <Icon key={index} className="size-6" />)}
 			</div>
 		</div>
 	);

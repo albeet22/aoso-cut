@@ -18,6 +18,7 @@ import {
 } from "@hugeicons/core-free-icons";
 import { Button } from "@/components/ui/button";
 import {
+	ContextMenuCheckboxItem,
 	ContextMenuItem,
 	ContextMenuSub,
 	ContextMenuSubContent,
@@ -32,6 +33,7 @@ import {
 	DialogTitle,
 } from "@/components/ui/dialog";
 import {
+	DropdownMenuCheckboxItem,
 	DropdownMenuItem,
 	DropdownMenuSub,
 	DropdownMenuSubContent,
@@ -64,8 +66,8 @@ export function FolderBar({
 			aria-pressed={view === id}
 			onClick={() => setView(id)}
 			className={cn(
-				"flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm",
-				view === id ? "border-primary bg-primary/15 text-primary" : "border-border hover:bg-accent",
+				"flex h-8 items-center gap-2 rounded-md px-3 text-sm",
+				view === id ? "bg-accent font-semibold" : "text-muted-foreground hover:text-foreground",
 			)}
 		>
 			{label}
@@ -76,7 +78,7 @@ export function FolderBar({
 	const current = folders.find((f) => f.id === view);
 
 	return (
-		<div className="flex flex-wrap items-center gap-2 px-4" data-folder-bar>
+		<div className="-mx-3 flex flex-wrap items-center gap-1" data-folder-bar>
 			{chip("all", "All projects", counts.all)}
 			{counts.pinned > 0 && chip("pinned", "Pinned", counts.pinned)}
 			{counts.templates > 0 && chip("templates", "Templates", counts.templates)}
@@ -169,10 +171,9 @@ export function OrganizeDropdownItems({ projectId, onVersions }: { projectId: st
 				<DropdownMenuSubContent>
 					{folders.length === 0 && <DropdownMenuItem disabled>Make a folder first</DropdownMenuItem>}
 					{folders.map((folder) => (
-						<DropdownMenuItem key={folder.id} onClick={() => moveTo([projectId], folder.id)}>
-							{folderOf[projectId] === folder.id ? "✓ " : ""}
+						<DropdownMenuCheckboxItem key={folder.id} checked={folderOf[projectId] === folder.id} onClick={() => moveTo([projectId], folder.id)}>
 							{folder.name}
-						</DropdownMenuItem>
+						</DropdownMenuCheckboxItem>
 					))}
 					{folderOf[projectId] && (
 						<DropdownMenuItem onClick={() => moveTo([projectId], null)}>Take out of folder</DropdownMenuItem>
@@ -240,10 +241,9 @@ export function OrganizeContextItems({ projectId, onVersions }: { projectId: str
 				<ContextMenuSubContent>
 					{folders.length === 0 && <ContextMenuItem disabled>Make a folder first</ContextMenuItem>}
 					{folders.map((folder) => (
-						<ContextMenuItem key={folder.id} onClick={() => moveTo([projectId], folder.id)}>
-							{folderOf[projectId] === folder.id ? "✓ " : ""}
+						<ContextMenuCheckboxItem key={folder.id} checked={folderOf[projectId] === folder.id} onClick={() => moveTo([projectId], folder.id)}>
 							{folder.name}
-						</ContextMenuItem>
+						</ContextMenuCheckboxItem>
 					))}
 					{folderOf[projectId] && (
 						<ContextMenuItem onClick={() => moveTo([projectId], null)}>Take out of folder</ContextMenuItem>
@@ -302,7 +302,7 @@ export function VersionHistoryDialog({
 		<Dialog open={isOpen} onOpenChange={onOpenChange}>
 			<DialogContent className="max-w-lg">
 				<DialogHeader>
-					<DialogTitle>{`Version history · ${projectName}`}</DialogTitle>
+					<DialogTitle>{`Version history, ${projectName}`}</DialogTitle>
 				</DialogHeader>
 				<DialogBody className="gap-3">
 					<p className="text-muted-foreground text-xs">
@@ -344,7 +344,7 @@ export function VersionHistoryDialog({
 									<div className="flex min-w-0 flex-1 flex-col">
 										<span className="truncate text-sm">{describeVersion(version)}</span>
 										<span className="text-muted-foreground text-xs">
-											{`${formatter.format(new Date(version.savedAt))} · ${version.clips} clips`}
+											{`${formatter.format(new Date(version.savedAt))}, ${version.clips} clips`}
 										</span>
 									</div>
 									{confirming === version.id ? (

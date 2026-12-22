@@ -66,10 +66,10 @@ export function TranslateSection() {
 				: null;
 
 	return (
-		<div className="flex flex-col gap-3 rounded-xl border p-3" data-translate>
+		<div className="flex flex-col gap-4 border-t pt-5" data-translate>
 			<div className="flex flex-col gap-0.5">
 				<span className="text-sm font-semibold">Translate captions</span>
-				<span className="text-muted-foreground text-xs">On this device, nothing is uploaded. Each language pair is downloaded once (about 110 MB).</span>
+				<span className="text-muted-foreground text-xs">Each language pair is downloaded once (about 110 MB), then works offline.</span>
 			</div>
 			<Row label="From" value={choice.from} options={FROM_LANGUAGES} onPick={(from) => choose({ from })} disabled={busy} />
 			<Row label="To" value={choice.to} options={TO_LANGUAGES} onPick={(to) => choose({ to })} disabled={busy} />
@@ -133,8 +133,8 @@ function Row<T extends string>({
 						aria-pressed={value === o.id}
 						onClick={() => onPick(o.id)}
 						className={cn(
-							"rounded-full border px-3 py-1.5 text-xs disabled:opacity-50",
-							value === o.id ? "border-primary bg-primary/15 text-primary" : "border-border",
+							"rounded-md border border-transparent px-3 py-1.5 text-xs disabled:opacity-50",
+							value === o.id ? "border-transparent bg-foreground text-background font-medium" : "border-transparent bg-accent hover:bg-muted",
 						)}
 					>
 						{o.label}

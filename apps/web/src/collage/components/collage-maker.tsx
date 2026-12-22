@@ -33,7 +33,7 @@ function Chip({ active, onClick, children }: { active: boolean; onClick: () => v
 			onClick={onClick}
 			className={cn(
 				"rounded-md border px-2 py-1 text-xs",
-				active ? "border-primary bg-primary/15 text-primary" : "border-border hover:bg-accent",
+				active ? "border-transparent bg-foreground text-background font-medium" : "border-transparent bg-accent hover:bg-muted",
 			)}
 		>
 			{children}
@@ -86,10 +86,12 @@ export function CollageMaker() {
 
 	if (!open) {
 		return (
-			<div className="flex flex-col gap-2 rounded-lg border p-3">
-				<span className="text-sm font-medium">Collage maker</span>
-				<span className="text-muted-foreground text-xs">Put several photos or videos on one screen in a grid.</span>
-				<Button size="sm" variant="outline" onClick={() => setOpen(true)}>
+			<div className="flex flex-col gap-3 border-b pb-5">
+				<div className="flex flex-col">
+					<span className="text-sm font-semibold">Collage maker</span>
+					<span className="text-muted-foreground text-xs">Several photos or videos on one screen.</span>
+				</div>
+				<Button variant="secondary" onClick={() => setOpen(true)}>
 					Make a collage
 				</Button>
 			</div>
@@ -97,7 +99,7 @@ export function CollageMaker() {
 	}
 
 	return (
-		<div className="flex flex-col gap-3 rounded-lg border p-3" data-collage-maker>
+		<div className="flex flex-col gap-4 border-b pb-5" data-collage-maker>
 			<div className="flex items-center justify-between">
 				<span className="text-sm font-medium">Collage maker</span>
 				<Button size="sm" variant="text" onClick={() => setOpen(false)}>

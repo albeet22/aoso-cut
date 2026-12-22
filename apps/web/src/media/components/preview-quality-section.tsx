@@ -63,8 +63,8 @@ export function PreviewQualitySection() {
 								className={cn(
 									"rounded-md border px-1 py-1.5 text-xs",
 									current === option.id
-										? "border-primary bg-primary/15 text-primary"
-										: "border-border hover:bg-accent",
+										? "border-transparent bg-foreground text-background font-medium"
+										: "border-transparent bg-accent hover:bg-muted",
 								)}
 							>
 								{option.label}
@@ -78,7 +78,7 @@ export function PreviewQualitySection() {
 					{storage && storage.count > 0 && (
 						<div className="flex items-center justify-between gap-2">
 							<span className="text-xs" dir="ltr">
-								{`${storage.count} optimized · ${formatSize(storage.bytes)}`}
+								{`${storage.count} optimized, ${formatSize(storage.bytes)}`}
 							</span>
 							<Button
 								variant="outline"
@@ -126,7 +126,7 @@ function BatterySaverRow() {
 						onClick={() => setMode(option.id)}
 						className={cn(
 							"rounded-md border px-1 py-1.5 text-xs",
-							mode === option.id ? "border-primary bg-primary/15 text-primary" : "border-border hover:bg-accent",
+							mode === option.id ? "border-transparent bg-foreground text-background font-medium" : "border-transparent bg-accent hover:bg-muted",
 						)}
 					>
 						{option.label}

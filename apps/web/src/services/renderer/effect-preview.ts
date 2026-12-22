@@ -5,22 +5,18 @@ import type { ParamValues } from "@/params";
 import { gpuRenderer } from "./gpu-renderer";
 
 const PREVIEW_SIZE = 160;
-const PREVIEW_IMAGE_PATH = "/effects/preview.jpg";
 
 class EffectPreviewService {
 	private testSourceCanvas: OffscreenCanvas | null = null;
-	private previewImageElement: HTMLImageElement | null = null;
-	private onReadyCallbacks = new Set<() => void>();
+	private picture: HTMLCanvasElement | null = null;
 
 	readonly PREVIEW_SIZE = PREVIEW_SIZE;
 
-	constructor() {
-		this.loadPreviewImage();
-	}
-
-	onPreviewImageReady({ callback }: { callback: () => void }): () => void {
-		this.onReadyCallbacks.add(callback);
-		return () => this.onReadyCallbacks.delete(callback);
+	/** The frame the previews are made from (see preview-art/frames.ts). */
+	setPicture(picture: HTMLCanvasElement): void {
+		if (this.picture === picture) return;
+		this.picture = picture;
+		this.testSourceCanvas = null;
 	}
 
 	renderPreview({
@@ -79,19 +75,6 @@ class EffectPreviewService {
 		}
 	}
 
-	private loadPreviewImage(): void {
-		if (typeof window === "undefined") return;
-		const image = new Image();
-		image.onload = () => {
-			this.testSourceCanvas = null;
-			for (const callback of this.onReadyCallbacks) {
-				callback();
-			}
-		};
-		image.src = PREVIEW_IMAGE_PATH;
-		this.previewImageElement = image;
-	}
-
 	private createTestSource({
 		width,
 		height,
@@ -99,15 +82,21 @@ class EffectPreviewService {
 		width: number;
 		height: number;
 	}): OffscreenCanvas | null {
-		const isImageReady =
-			this.previewImageElement?.complete &&
-			(this.previewImageElement.naturalWidth ?? 0) > 0;
-		if (!isImageReady || !this.previewImageElement) {
-			return null;
-		}
-
+		if (!this.picture) return null;
 		const { canvas, context } = createCanvasSurface({ width, height });
-		context.drawImage(this.previewImageElement, 0, 0, width, height);
+		// The middle square of the frame.
+		const side = Math.min(this.picture.width, this.picture.height);
+		context.drawImage(
+			this.picture,
+			(this.picture.width - side) / 2,
+			(this.picture.height - side) / 2,
+			side,
+			side,
+			0,
+			0,
+			width,
+			height,
+		);
 		return canvas;
 	}
 

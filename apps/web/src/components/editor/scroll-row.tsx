@@ -105,7 +105,7 @@ export function ScrollRow({
 						aria-label="More tools"
 						onClick={() => scroll(side === "left" ? -1 : 1)}
 						className={cn(
-							"text-primary absolute inset-y-px z-10 flex w-8 items-center justify-center",
+							"text-foreground absolute inset-y-px z-10 flex w-8 items-center justify-center",
 							side === "left"
 								? "from-background via-background/90 left-0 bg-gradient-to-r to-transparent pe-1"
 								: "from-background via-background/90 right-0 bg-gradient-to-l to-transparent ps-1",

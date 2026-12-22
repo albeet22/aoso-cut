@@ -19,7 +19,7 @@ type Layout = (id: string, name: string, accent: string) => TitleDefinition;
 const LAYOUTS: Layout[] = [
 	(id, name, accent) => ({
 		id: `x-box-name-${id}`,
-		name: `Name box · ${name}`,
+		name: `Name box, ${name}`,
 		group: "lower",
 		seconds: 5,
 		layers: [
@@ -30,7 +30,7 @@ const LAYOUTS: Layout[] = [
 	}),
 	(id, name, accent) => ({
 		id: `x-side-bar-${id}`,
-		name: `Side bar · ${name}`,
+		name: `Side bar, ${name}`,
 		group: "lower",
 		seconds: 5,
 		layers: [
@@ -41,7 +41,7 @@ const LAYOUTS: Layout[] = [
 	}),
 	(id, name, accent) => ({
 		id: `x-ar-box-${id}`,
-		name: `اسم عربي · ${name}`,
+		name: `اسم عربي, ${name}`,
 		group: "lower",
 		seconds: 5,
 		layers: [
@@ -52,7 +52,7 @@ const LAYOUTS: Layout[] = [
 	}),
 	(id, name, accent) => ({
 		id: `x-handle-${id}`,
-		name: `Handle · ${name}`,
+		name: `Handle, ${name}`,
 		group: "lower",
 		seconds: 4,
 		layers: [
@@ -64,7 +64,7 @@ const LAYOUTS: Layout[] = [
 	}),
 	(id, name, accent) => ({
 		id: `x-breaking-${id}`,
-		name: `Breaking bar · ${name}`,
+		name: `Breaking bar, ${name}`,
 		group: "lower",
 		seconds: 6,
 		layers: [
@@ -76,7 +76,7 @@ const LAYOUTS: Layout[] = [
 	}),
 	(id, name, accent) => ({
 		id: `x-ar-news-${id}`,
-		name: `شريط عاجل · ${name}`,
+		name: `شريط عاجل, ${name}`,
 		group: "lower",
 		seconds: 6,
 		layers: [
@@ -88,7 +88,7 @@ const LAYOUTS: Layout[] = [
 	}),
 	(id, name, accent) => ({
 		id: `x-place-${id}`,
-		name: `Place · ${name}`,
+		name: `Place, ${name}`,
 		group: "lower",
 		seconds: 5,
 		layers: [
@@ -99,7 +99,7 @@ const LAYOUTS: Layout[] = [
 	}),
 	(id, name, accent) => ({
 		id: `x-minimal-${id}`,
-		name: `Minimal intro · ${name}`,
+		name: `Minimal intro, ${name}`,
 		group: "intro",
 		seconds: 4,
 		layers: [
@@ -111,7 +111,7 @@ const LAYOUTS: Layout[] = [
 	}),
 	(id, name, accent) => ({
 		id: `x-split-intro-${id}`,
-		name: `Split intro · ${name}`,
+		name: `Split intro, ${name}`,
 		group: "intro",
 		seconds: 4,
 		layers: [
@@ -123,7 +123,7 @@ const LAYOUTS: Layout[] = [
 	}),
 	(id, name, accent) => ({
 		id: `x-ar-elegant-${id}`,
-		name: `مقدمة أنيقة · ${name}`,
+		name: `مقدمة أنيقة, ${name}`,
 		group: "intro",
 		seconds: 4,
 		layers: [
@@ -135,7 +135,7 @@ const LAYOUTS: Layout[] = [
 	}),
 	(id, name, accent) => ({
 		id: `x-ar-follow-${id}`,
-		name: `تابعنا · ${name}`,
+		name: `تابعنا, ${name}`,
 		group: "outro",
 		seconds: 5,
 		layers: [
@@ -147,7 +147,7 @@ const LAYOUTS: Layout[] = [
 	}),
 	(id, name, accent) => ({
 		id: `x-subscribe-${id}`,
-		name: `Subscribe button · ${name}`,
+		name: `Subscribe button, ${name}`,
 		group: "outro",
 		seconds: 4,
 		layers: [
@@ -158,7 +158,7 @@ const LAYOUTS: Layout[] = [
 	}),
 	(id, name, accent) => ({
 		id: `x-end-card-${id}`,
-		name: `End card · ${name}`,
+		name: `End card, ${name}`,
 		group: "outro",
 		seconds: 8,
 		layers: [
@@ -172,7 +172,7 @@ const LAYOUTS: Layout[] = [
 	}),
 	(id, name, accent) => ({
 		id: `x-quote-${id}`,
-		name: `Quote · ${name}`,
+		name: `Quote, ${name}`,
 		group: "intro",
 		seconds: 5,
 		layers: [

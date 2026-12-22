@@ -61,7 +61,7 @@ export function BeatsSection({
 			const result = analyzeBeats(toMono(buffer), buffer.sampleRate);
 			if (result.beats.length < 2) throw new Error("No steady beat found");
 			patch({ times: result.beats, bpm: result.bpm, step: beats?.step ?? 1 });
-			toast.success(`${Math.round(result.bpm)} BPM · ${result.beats.length} beats`, {
+			toast.success(`${Math.round(result.bpm)} BPM, ${result.beats.length} beats`, {
 				id: toastId,
 				description: "Yellow dots mark the beats. Clips snap to them when you drag.",
 			});
@@ -96,7 +96,7 @@ export function BeatsSection({
 					{beats ? (
 						<>
 							<p className="text-sm">
-								{`${Math.round(beats.bpm)} BPM · ${beats.times.length} beats`}
+								{`${Math.round(beats.bpm)} BPM, ${beats.times.length} beats`}
 							</p>
 							<div className="grid grid-cols-3 gap-1.5">
 								{STEPS.map((step) => (
@@ -108,8 +108,8 @@ export function BeatsSection({
 										className={cn(
 											"rounded-md border px-1 py-1 text-xs",
 											(beats.step ?? 1) === step.value
-												? "border-primary bg-primary/15 text-primary"
-												: "border-border hover:bg-accent",
+												? "border-transparent bg-foreground text-background font-medium"
+												: "border-transparent bg-accent hover:bg-muted",
 										)}
 									>
 										{step.label}

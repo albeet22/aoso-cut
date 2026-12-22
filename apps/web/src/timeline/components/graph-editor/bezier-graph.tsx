@@ -179,7 +179,7 @@ export function BezierGraph({
 				y1={p0.y}
 				x2={c1Clamped.x}
 				y2={c1Clamped.y}
-				className="stroke-primary/30"
+				className="stroke-mark/30"
 				strokeWidth={1}
 			/>
 			<line
@@ -187,13 +187,13 @@ export function BezierGraph({
 				y1={p1.y}
 				x2={c2Clamped.x}
 				y2={c2Clamped.y}
-				className="stroke-primary/30"
+				className="stroke-mark/30"
 				strokeWidth={1}
 			/>
 			<path
 				d={path}
 				fill="none"
-				className="stroke-primary"
+				className="stroke-mark"
 				strokeWidth={2}
 				strokeLinecap="round"
 			/>
@@ -214,7 +214,7 @@ export function BezierGraph({
 				cy={c1Clamped.y}
 				r={HANDLE_RADIUS}
 				className={cn(
-					"fill-primary cursor-grab",
+					"fill-mark cursor-grab",
 					activeHandle === "c1" && "cursor-grabbing",
 				)}
 				onPointerDown={onHandlePointerDown({ handle: "c1" })}
@@ -224,7 +224,7 @@ export function BezierGraph({
 				cy={c2Clamped.y}
 				r={HANDLE_RADIUS}
 				className={cn(
-					"fill-primary cursor-grab",
+					"fill-mark cursor-grab",
 					activeHandle === "c2" && "cursor-grabbing",
 				)}
 				onPointerDown={onHandlePointerDown({ handle: "c2" })}

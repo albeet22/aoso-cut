@@ -29,8 +29,8 @@ const Toaster = ({ ...props }: ToasterProps) => {
 			toastOptions={{
 				classNames: {
 					toast:
-						"group toast group-[.toaster]:bg-background group-[.toaster]:text-foreground group-[.toaster]:border-border group-[.toaster]:shadow-lg",
-					description: "group-[.toast]:text-muted-foreground",
+						"group toast group-[.toaster]:!bg-popover group-[.toaster]:!text-foreground group-[.toaster]:!border-0 group-[.toaster]:!rounded-lg group-[.toaster]:!shadow-xl group-[.toaster]:ring-1 group-[.toaster]:ring-black/10 dark:group-[.toaster]:ring-white/10",
+					description: "group-[.toast]:!text-muted-foreground",
 					actionButton:
 						"group-[.toast]:bg-primary group-[.toast]:text-primary-foreground",
 					cancelButton:
@@ -38,7 +38,6 @@ const Toaster = ({ ...props }: ToasterProps) => {
 				},
 			}}
 			expand={false}
-			richColors
 			{...props}
 		/>
 	);

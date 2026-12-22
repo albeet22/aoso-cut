@@ -20,6 +20,7 @@ import {
 	type ColorAdjust,
 } from "@/filters/definitions";
 import { useGlobalSearch } from "@/search/search-store";
+import { filmLeader } from "@/preview-art/frames";
 import { makeMatcher } from "@/search/catalog";
 import { SearchFilterBanner } from "@/search/search-everything";
 
@@ -61,12 +62,12 @@ const ADJUSTMENTS: Array<{ key: keyof ColorAdjust; label: string; min: number; m
 	{ key: "fade", label: "Fade", min: 0, max: 100 },
 ];
 
-/** A sample picture for clips without a thumbnail. */
-const SAMPLE_IMAGE =
-	"data:image/svg+xml;utf8," +
-	encodeURIComponent(
-		`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 90"><defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5aa9ff"/><stop offset="1" stop-color="#ffd2a1"/></linearGradient></defs><rect width="160" height="90" fill="url(#s)"/><circle cx="118" cy="30" r="13" fill="#ffe37a"/><path d="M0 70 L40 42 L70 62 L105 38 L160 72 L160 90 L0 90Z" fill="#2f8f5b"/><path d="M0 80 L50 62 L95 78 L160 66 L160 90 L0 90Z" fill="#1f6b45"/></svg>`,
-	);
+/** Stands in for clips without a thumbnail. */
+let leaderUrl: string | null = null;
+function sampleImage(): string {
+	leaderUrl ??= filmLeader(3).toDataURL("image/png");
+	return leaderUrl;
+}
 
 export function FiltersView() {
 	const editor = useEditor();
@@ -83,9 +84,9 @@ export function FiltersView() {
 	const first = targets[0]?.element;
 	const filter = readFilter(first);
 	const thumbnail = useMemo(() => {
-		if (!first || !("mediaId" in first)) return SAMPLE_IMAGE;
+		if (!first || !("mediaId" in first)) return sampleImage();
 		const asset = mediaAssets.find((m) => m.id === first.mediaId);
-		return asset?.thumbnailUrl ?? (asset?.type === "image" ? asset.url : undefined) ?? SAMPLE_IMAGE;
+		return asset?.thumbnailUrl ?? (asset?.type === "image" ? asset.url : undefined) ?? sampleImage();
 	}, [first, mediaAssets]);
 
 	// Values at the start of a slider drag, so the drag becomes one undo step.
@@ -259,8 +260,8 @@ function FilterCard({
 			// Offscreen tiles are skipped by the browser until scrolled to.
 			style={{ contentVisibility: "auto", containIntrinsicSize: "auto 72px" }}
 			className={cn(
-				"flex flex-col gap-1 rounded-md p-1 text-left transition-colors hover:bg-accent",
-				active && "bg-primary/10 ring-1 ring-primary",
+				"flex flex-col gap-1 rounded-md p-1 text-start transition-colors hover:bg-accent",
+				active && "bg-accent ring-foreground ring-1",
 			)}
 		>
 			{/* eslint-disable-next-line @next/next/no-img-element */}

@@ -26,12 +26,14 @@ import {
 	getMotionPreset,
 } from "@/motion/definitions";
 import { clampMotionSeconds } from "@/motion/runtime";
+import { usePreviewFrames } from "@/preview-art/frames";
 import { useGlobalSearch } from "@/search/search-store";
 import { makeMatcher } from "@/search/catalog";
 import { SearchFilterBanner } from "@/search/search-everything";
 
 const MOTION_TARGET_TYPES = new Set(["video", "image", "sticker", "graphic", "text"]);
 const KIND_LABELS: Record<MotionKind, string> = { in: "In", out: "Out", loop: "Loop" };
+const NO_MOTION: Record<MotionKind, string> = { in: "No entrance", out: "No exit", loop: "No loop" };
 
 type Target = { track: TimelineTrack; element: TimelineElement };
 
@@ -112,6 +114,7 @@ function updateMotion({
 
 export function AnimationView() {
 	const editor = useEditor();
+	const picture = usePreviewFrames()?.a ?? null;
 	const [kind, setKind] = useState<MotionKind>("in");
 	const dragStart = useRef<number | null>(null);
 
@@ -208,7 +211,7 @@ export function AnimationView() {
 				</TabsList>
 			</Tabs>
 
-			<div className="bg-muted/40 rounded-md border p-3">
+			<div className="border-b pb-4">
 				{targets.length === 0 ? (
 					<p className="text-muted-foreground text-xs">
 						Select a clip, sticker or text on the timeline, then pick an
@@ -225,7 +228,7 @@ export function AnimationView() {
 							<p className="truncate text-sm font-medium">
 								{currentPreset
 									? `${KIND_LABELS[kind]}: ${currentPreset.name}`
-									: `No ${KIND_LABELS[kind].toLowerCase()} animation`}
+									: NO_MOTION[kind]}
 							</p>
 						</div>
 						{slot && family && familyCount > 1 && (
@@ -270,6 +273,7 @@ export function AnimationView() {
 					<MotionCard
 						key={preset.id}
 						preset={preset}
+						picture={picture}
 						isActive={slot?.type === preset.id}
 						onPick={() => pick(preset)}
 					/>
@@ -285,12 +289,14 @@ function NoneCard({ isActive, onPick }: { isActive: boolean; onPick: () => void 
 			type="button"
 			onClick={onPick}
 			className={cn(
-				"flex flex-col gap-1 rounded-md p-1 text-left transition-colors hover:bg-accent",
-				isActive && "bg-primary/10 ring-1 ring-primary",
+				"flex flex-col gap-1 rounded-md p-1 text-start transition-colors hover:bg-accent",
+				isActive && "bg-accent ring-foreground ring-1",
 			)}
 		>
-			<div className="bg-muted text-muted-foreground flex aspect-video w-full items-center justify-center rounded-sm text-lg">
-				⦸
+			<div className="bg-muted text-muted-foreground flex aspect-video w-full items-center justify-center rounded-sm">
+				<svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+					<path d="M4 20 20 4" />
+				</svg>
 			</div>
 			<span className="truncate px-0.5 text-[11px]">None</span>
 		</button>
@@ -299,10 +305,12 @@ function NoneCard({ isActive, onPick }: { isActive: boolean; onPick: () => void 
 
 function MotionCard({
 	preset,
+	picture,
 	isActive,
 	onPick,
 }: {
 	preset: MotionPreset;
+	picture: HTMLCanvasElement | null;
 	isActive: boolean;
 	onPick: () => void;
 }) {
@@ -311,11 +319,11 @@ function MotionCard({
 
 	useEffect(() => {
 		const canvas = canvasRef.current;
-		if (!canvas) return;
+		if (!canvas || !picture) return;
 		const restFrame = (): TransitionFrame =>
 			preset.kind === "in" ? preset.frame(0.55, 0, 1) : preset.kind === "out" ? preset.frame(0.45, 0, 1) : preset.frame(0, 0.4, 1);
 		if (!isHovered) {
-			drawPreview({ canvas, frame: restFrame() });
+			drawPreview({ canvas, frame: restFrame(), picture });
 			return;
 		}
 		let raf = 0;
@@ -330,12 +338,12 @@ function MotionCard({
 				const p = Math.min(1, (elapsed % 1.4) / 0.8);
 				frame = preset.frame(p, elapsed, 1);
 			}
-			drawPreview({ canvas, frame });
+			drawPreview({ canvas, frame, picture });
 			raf = requestAnimationFrame(loop);
 		};
 		raf = requestAnimationFrame(loop);
 		return () => cancelAnimationFrame(raf);
-	}, [preset, isHovered]);
+	}, [preset, isHovered, picture]);
 
 	return (
 		<button
@@ -344,23 +352,23 @@ function MotionCard({
 			onMouseEnter={() => setIsHovered(true)}
 			onMouseLeave={() => setIsHovered(false)}
 			className={cn(
-				"flex flex-col gap-1 rounded-md p-1 text-left transition-colors hover:bg-accent",
-				isActive && "bg-primary/10 ring-1 ring-primary",
+				"flex flex-col gap-1 rounded-md p-1 text-start transition-colors hover:bg-accent",
+				isActive && "bg-accent ring-foreground ring-1",
 			)}
 			title={preset.name}
 		>
-			<canvas ref={canvasRef} width={160} height={90} className="aspect-video w-full rounded-sm bg-[#16161a]" />
+			<canvas ref={canvasRef} width={160} height={90} className="aspect-video w-full rounded-sm bg-[#131313]" />
 			<span className="truncate px-0.5 text-[11px]">{preset.name}</span>
 		</button>
 	);
 }
 
-function drawPreview({ canvas, frame }: { canvas: HTMLCanvasElement; frame: TransitionFrame }) {
+function drawPreview({ canvas, frame, picture }: { canvas: HTMLCanvasElement; frame: TransitionFrame; picture: HTMLCanvasElement }) {
 	const ctx = canvas.getContext("2d");
 	if (!ctx) return;
 	const { width: w, height: h } = canvas;
 	ctx.clearRect(0, 0, w, h);
-	ctx.fillStyle = "#16161a";
+	ctx.fillStyle = "#131313";
 	ctx.fillRect(0, 0, w, h);
 
 	const opacity = frame.opacity ?? 1;
@@ -376,25 +384,10 @@ function drawPreview({ canvas, frame }: { canvas: HTMLCanvasElement; frame: Tran
 	l.rotate(((frame.rotate ?? 0) * Math.PI) / 180);
 	const s = frame.scale ?? 1;
 	l.scale(s * (frame.scaleX ?? 1), s * (frame.scaleY ?? 1));
-	// The sample object: a rounded card with a star.
-	const cw = w * 0.42;
+	// The person's own clip, smaller than the screen so its path can be seen.
+	const cw = w * 0.56;
 	const ch = h * 0.56;
-	const g = l.createLinearGradient(-cw / 2, -ch / 2, cw / 2, ch / 2);
-	g.addColorStop(0, "#2f6bff");
-	g.addColorStop(1, "#ff3d7f");
-	l.fillStyle = g;
-	l.beginPath();
-	l.roundRect(-cw / 2, -ch / 2, cw, ch, 8);
-	l.fill();
-	l.fillStyle = "rgba(255,255,255,0.95)";
-	l.beginPath();
-	for (let i = 0; i < 10; i++) {
-		const r = i % 2 === 0 ? ch * 0.3 : ch * 0.13;
-		const a = -Math.PI / 2 + (i * Math.PI) / 5;
-		l.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-	}
-	l.closePath();
-	l.fill();
+	l.drawImage(picture, -cw / 2, -ch / 2, cw, ch);
 	l.setTransform(1, 0, 0, 1, 0, 0);
 	l.filter = "none";
 	if (frame.mask) {

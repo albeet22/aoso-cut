@@ -19,7 +19,7 @@ export const PLATFORM_PRESETS: PlatformPreset[] = [
 	{
 		id: "youtube",
 		name: "YouTube",
-		hint: "16:9 · 1080p · high quality",
+		hint: "16:9, 1080p, high quality",
 		format: "mp4",
 		quality: "high",
 		resolution: "1080",
@@ -28,7 +28,7 @@ export const PLATFORM_PRESETS: PlatformPreset[] = [
 	{
 		id: "youtube-4k",
 		name: "YouTube 4K",
-		hint: "16:9 · 4K · very high quality",
+		hint: "16:9, 4K, very high quality",
 		format: "mp4",
 		quality: "very_high",
 		resolution: "2160",
@@ -37,7 +37,7 @@ export const PLATFORM_PRESETS: PlatformPreset[] = [
 	{
 		id: "vertical",
 		name: "TikTok / Reels / Shorts",
-		hint: "9:16 · 1080×1920",
+		hint: "9:16, 1080×1920",
 		format: "mp4",
 		quality: "high",
 		resolution: "1080",
@@ -46,7 +46,7 @@ export const PLATFORM_PRESETS: PlatformPreset[] = [
 	{
 		id: "instagram-post",
 		name: "Instagram post",
-		hint: "4:5 · 1080×1350",
+		hint: "4:5, 1080×1350",
 		format: "mp4",
 		quality: "high",
 		resolution: "1080",
@@ -55,7 +55,7 @@ export const PLATFORM_PRESETS: PlatformPreset[] = [
 	{
 		id: "square",
 		name: "Square",
-		hint: "1:1 · 1080×1080",
+		hint: "1:1, 1080×1080",
 		format: "mp4",
 		quality: "high",
 		resolution: "1080",
@@ -64,7 +64,7 @@ export const PLATFORM_PRESETS: PlatformPreset[] = [
 	{
 		id: "whatsapp",
 		name: "WhatsApp",
-		hint: "720p · small file",
+		hint: "720p, small file",
 		format: "mp4",
 		quality: "medium",
 		resolution: "720",

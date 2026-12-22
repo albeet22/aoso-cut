@@ -210,7 +210,7 @@ function SpeedPresets({
 						className={cn(
 							"rounded-md border px-1 py-1 text-xs transition-colors",
 							active
-								? "border-primary bg-primary/15 text-primary"
+								? "border-transparent bg-foreground text-background font-medium"
 								: "hover:bg-accent border-border",
 						)}
 					>
@@ -254,7 +254,7 @@ function VideoTimeTools({
 				disabled={busy !== null}
 				onClick={() => run("reverse")}
 			>
-				{busy === "reverse" ? "Reversing…" : isReversed ? "Reversed ✓" : "Reverse"}
+				{busy === "reverse" ? "Reversing…" : isReversed ? "Reversed" : "Reverse"}
 			</Button>
 			<Button
 				variant="outline"

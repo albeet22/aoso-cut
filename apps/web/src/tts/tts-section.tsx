@@ -234,12 +234,10 @@ export function TextToSpeechSection() {
 	const empty = text.trim().length === 0;
 
 	return (
-		<div className="from-primary/15 flex flex-col gap-3 rounded-xl border bg-gradient-to-br to-transparent p-3" data-tts>
+		<div className="flex flex-col gap-5" data-tts>
 			<div className="flex flex-col gap-0.5">
 				<span className="text-sm font-semibold">Text to speech</span>
-				<span className="text-muted-foreground text-xs">
-					Turns your text into a voice. Works on this device: nothing is uploaded.
-				</span>
+				<span className="text-muted-foreground text-xs">Reads your text aloud, on this device.</span>
 			</div>
 
 			<textarea
@@ -251,7 +249,7 @@ export function TextToSpeechSection() {
 				disabled={busy}
 				placeholder="Write what the voice should say…"
 				aria-label="Text to speak"
-				className="bg-background focus-visible:ring-ring min-h-[96px] w-full resize-y rounded-lg border p-2.5 text-sm focus-visible:ring-2 focus-visible:outline-none"
+				className="bg-input border-border/60 focus-visible:border-foreground/50 min-h-[96px] w-full resize-y rounded-md border p-3 text-sm outline-none"
 				data-tts-text
 			/>
 			{hasSelection && (
@@ -277,7 +275,7 @@ export function TextToSpeechSection() {
 					onChange={(event) => choose({ language: event.target.value as Choices["language"] })}
 					disabled={busy}
 					aria-label="Language"
-					className="bg-background h-9 rounded-lg border px-2 text-sm"
+					className="bg-accent h-9 rounded-md px-2 text-sm outline-none"
 				>
 					<option value="auto">{`Detect (${TTS_LANGUAGES.find((l) => l.id === language)?.label ?? "English"})`}</option>
 					{TTS_LANGUAGES.map((l) => (
@@ -307,14 +305,14 @@ export function TextToSpeechSection() {
 			)}
 
 			{!agreed ? (
-				<div className="bg-muted/60 flex flex-col gap-2 rounded-lg p-2.5 text-xs" data-tts-agreement>
+				<div className="bg-accent flex flex-col gap-2 rounded-lg p-4 text-xs" data-tts-agreement>
 					<span className="font-medium">Before the first use</span>
 					<span className="text-muted-foreground">
 						The voices come from Supertonic 3 by Supertone Inc., under the OpenRAIL-M licence. By using them you agree to its
 						use restrictions: don't use them to impersonate anyone without their consent, or to deceive, harass or harm people,
 						and say that the voice is computer-generated when you publish it.
 					</span>
-					<a href={TTS_LICENSE_URL} target="_blank" rel="noreferrer" className="text-primary self-start underline">
+					<a href={TTS_LICENSE_URL} target="_blank" rel="noreferrer" className="self-start underline">
 						Read the licence
 					</a>
 					<Button
@@ -400,8 +398,8 @@ function Chips<T extends string | number>({
 						aria-pressed={value === option.id}
 						onClick={() => onChange(option.id)}
 						className={cn(
-							"rounded-full border px-3 py-1.5 text-xs disabled:opacity-50",
-							value === option.id ? "border-primary bg-primary/15 text-primary" : "border-border",
+							"rounded-md border border-transparent px-3 py-1.5 text-xs disabled:opacity-50",
+							value === option.id ? "border-transparent bg-foreground text-background font-medium" : "border-transparent bg-accent hover:bg-muted",
 						)}
 					>
 						{option.label}

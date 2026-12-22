@@ -26,7 +26,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Progress } from "@/components/ui/progress";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/utils/ui";
@@ -58,6 +57,7 @@ import {
 	PLATFORM_PRESETS,
 	type PlatformPreset,
 } from "@/export/platform-presets";
+import { DevelopingFrame } from "@/export/components/developing-frame";
 
 const RESOLUTION_OPTIONS = [
 	{ value: "project", label: "Project size" },
@@ -118,29 +118,14 @@ export function ExportButton() {
 			onOpenChange={(open) => handlePopoverOpenChange({ open })}
 		>
 			<PopoverTrigger asChild>
-				<button
-					type="button"
-					className={cn(
-						"flex items-center gap-1.5 rounded-md bg-[#38BDF8] px-[0.12rem] py-[0.12rem] text-white",
-						hasProject ? "cursor-pointer" : "cursor-not-allowed opacity-50",
-					)}
+				<Button
+					variant="mark"
+					className="h-8 px-4 text-sm max-[820px]:h-10 max-[820px]:px-5 max-[820px]:text-base"
 					onClick={hasProject ? () => setIsExportPopoverOpen(true) : undefined}
 					disabled={!hasProject}
-					onKeyDown={(event) => {
-						if (hasProject && (event.key === "Enter" || event.key === " ")) {
-							event.preventDefault();
-							setIsExportPopoverOpen(true);
-						}
-					}}
 				>
-					<div className="relative flex items-center gap-1.5 rounded-[0.6rem] bg-linear-270 from-[#2567EC] to-[#37B6F7] px-4 py-1 shadow-[0_1px_3px_0px_rgba(0,0,0,0.65)]">
-						<HugeiconsIcon icon={TransitionTopIcon} className="z-50 size-3.5" />
-						<span className="z-50 text-[0.875rem]">Export</span>
-						<div className="absolute top-0 left-0 z-10 flex size-full items-center justify-center rounded-[0.6rem] bg-linear-to-t from-white/0 to-white/50">
-							<div className="absolute top-[0.08rem] z-50 h-[calc(100%-2px)] w-[calc(100%-2px)] rounded-[0.6rem] bg-linear-270 from-[#2567EC] to-[#37B6F7]"></div>
-						</div>
-					</div>
-				</button>
+					Export
+				</Button>
 			</PopoverTrigger>
 			{hasProject && <ExportPopover onOpenChange={setIsExportPopoverOpen} onCover={() => setCoverOpen(true)} onChapters={() => setChaptersOpen(true)} />}
 			{coverOpen && <CoverDialog isOpen={coverOpen} onOpenChange={setCoverOpen} />}
@@ -216,7 +201,7 @@ function ExportPopover({
 		setShouldIncludeAudio(true);
 	};
 
-	const [reviewWatermark, setReviewWatermark] = useState("DRAFT · FOR REVIEW");
+	const [reviewWatermark, setReviewWatermark] = useState("DRAFT FOR REVIEW");
 	const [reviewTimecode, setReviewTimecode] = useState(true);
 
 	/** Queues a light 720p MP4 with timecode and watermark. */
@@ -460,16 +445,18 @@ function ExportPopover({
 			if (saved.length > 0) state.setBatch({ index: saved.length - 1, total: saved.length });
 			if (saved.length === 0) state.close();
 			// The Android app reports each video's saving itself; a phone's browser downloads them.
-			else if (!getAndroid()) state.finish({ name: saved.join(" · "), where: "Downloads" });
+			else if (!getAndroid()) state.finish({ name: saved.join(", "), where: "Downloads" });
 		}
 		if (saved.length > 0) {
-			toast.success(`${saved.length} videos exported`, { description: saved.join(" · ") });
+			toast.success(`${saved.length} videos exported`, { description: saved.join(", ") });
 			onOpenChange(false);
 		}
 	};
 
 	return (
-		<PopoverContent className="bg-background mr-4 flex max-h-[calc(100dvh-5rem)] w-80 max-w-[calc(100vw-1rem)] flex-col overflow-y-auto p-0">
+		<PopoverContent
+			onOpenAutoFocus={(event) => event.preventDefault()}
+			className="mr-4 flex max-h-[calc(100dvh-5rem)] w-[23rem] max-w-[calc(100vw-1rem)] flex-col overflow-y-auto p-0">
 			{exportResult && !exportResult.success ? (
 				<ExportError
 					error={exportResult.error || "Unknown error occurred"}
@@ -477,8 +464,8 @@ function ExportPopover({
 				/>
 			) : (
 				<>
-					<div className="flex items-center justify-between p-3 border-b">
-						<h3 className="font-medium text-sm">
+					<div className="flex items-center justify-between px-4 pt-4 pb-2">
+						<h3 className="text-base font-semibold">
 							{isExporting ? "Exporting project" : "Export project"}
 						</h3>
 						{!isExporting && !batch && (
@@ -511,7 +498,7 @@ function ExportPopover({
 						{!isExporting && !batch && (
 							<>
 								<div className="flex flex-col">
-									<div className="flex flex-col gap-2 p-3 pb-1">
+									<div className="flex flex-col gap-2 px-4 pt-1 pb-2">
 										<span className="text-muted-foreground text-xs">Ready for</span>
 										<div className="grid grid-cols-2 gap-1.5">
 											{PLATFORM_PRESETS.map((preset) => (
@@ -522,10 +509,10 @@ function ExportPopover({
 													aria-pressed={platform === preset.id}
 													onClick={() => applyPlatform(preset)}
 													className={cn(
-														"rounded-md border px-1.5 py-1 text-left text-xs",
+														"min-h-8 rounded-md px-2.5 py-1 text-start text-sm leading-tight",
 														platform === preset.id
-															? "border-primary bg-primary/15 text-primary"
-															: "border-border hover:bg-accent",
+															? "bg-foreground text-background font-medium"
+															: "bg-accent hover:bg-muted",
 													)}
 												>
 													{preset.name}
@@ -540,7 +527,7 @@ function ExportPopover({
 										{platformPreset &&
 											activeProject &&
 											!matchesAspect(activeProject.settings.canvasSize, platformPreset) && (
-												<div className="flex flex-col gap-1.5 rounded-md border border-amber-500/40 bg-amber-500/10 p-2">
+												<div className="flex flex-col gap-1.5 border-mark bg-accent border-s-2 p-2.5">
 													<span className="text-xs">
 														{`The project is not ${platformPreset.aspect.width}:${platformPreset.aspect.height}; the video keeps the project shape.`}
 													</span>
@@ -770,10 +757,10 @@ function ExportPopover({
 																		)
 																	}
 																	className={cn(
-																		"rounded-md border px-2 py-1 text-xs",
+																		"h-8 rounded-md px-3 text-sm",
 																		active
-																			? "border-primary bg-primary/15 text-primary"
-																			: "border-border hover:bg-accent",
+																			? "bg-foreground text-background font-medium"
+																			: "bg-accent hover:bg-muted",
 																	)}
 																>
 																	<span dir="ltr">{shape.id}</span>
@@ -806,13 +793,12 @@ function ExportPopover({
 									)}
 								</div>
 
-								<div className="flex flex-col gap-2 p-3 pt-0">
-									<Button onClick={handleExport} className="w-full gap-2" disabled={queueRunning}>
-										<Download className="size-4" />
+								<div className="flex flex-col gap-2 p-4 pt-0">
+									<Button variant="mark" onClick={handleExport} className="h-10 w-full text-sm" disabled={queueRunning}>
 										Export
 									</Button>
 									{/* A computer feature: on a phone it would run with nothing to show how far it is. */}
-									<Button variant="outline" onClick={() => void handleBackgroundExport()} className="w-full max-[820px]:hidden">
+									<Button variant="outline" onClick={() => void handleBackgroundExport()} className="h-9 w-full max-[820px]:hidden">
 										Export in background
 									</Button>
 								</div>
@@ -820,7 +806,7 @@ function ExportPopover({
 						)}
 
 						{(isExporting || batch) && (
-							<div className="space-y-4 p-3">
+							<div className="space-y-4 p-4">
 								{batch && (
 									<p className="text-sm font-medium">
 										{`Video ${batch.index + 1} of ${batch.total}`}
@@ -829,14 +815,9 @@ function ExportPopover({
 										</span>
 									</p>
 								)}
-								<div className="flex flex-col gap-2">
-									<div className="flex items-center justify-between text-center">
-										<p className="text-muted-foreground text-sm">
-											{Math.round(progress * 100)}%
-										</p>
-										<p className="text-muted-foreground text-sm">100%</p>
-									</div>
-									<Progress value={progress * 100} className="w-full" />
+								<div className="flex flex-col gap-3">
+									<DevelopingFrame progress={progress} thumbnail={activeProject?.metadata.thumbnail ?? null} className="max-h-44" />
+									<p className="text-3xl font-semibold tabular-nums" dir="ltr">{Math.round(progress * 100)}%</p>
 									<ExportTiming isExporting={isExporting} progress={progress} />
 								</div>
 
@@ -902,25 +883,24 @@ function QuickSize({
 		{ value: "project", label: "Original" },
 	];
 	return (
-		<div className="flex flex-col gap-2 px-4 pt-1 pb-3" data-quick-size>
-			<div className="grid grid-cols-4 gap-1.5">
+		<div className="flex flex-col gap-2 px-4 py-3" data-quick-size>
+			<div className="grid grid-cols-4 gap-px overflow-hidden rounded-md">
 				{choices.map((choice) => (
 					<button
 						key={choice.value}
 						type="button"
 						onClick={() => onResolution(choice.value)}
 						className={cn(
-							"rounded-lg border py-2 text-sm font-medium",
-							resolution === choice.value ? "border-primary bg-primary/10 text-primary" : "border-border",
+							"h-10 text-sm",
+							resolution === choice.value ? "bg-foreground text-background font-semibold" : "bg-accent hover:bg-muted",
 						)}
 					>
 						{choice.label}
 					</button>
 				))}
 			</div>
-			<p className="text-muted-foreground text-xs" dir="auto">
+			<p className="text-muted-foreground flex justify-between text-xs">
 				<span dir="ltr">{`${size.width}×${size.height}`}</span>
-				{" · "}
 				<span>{seconds > 0 ? sizeText : "The timeline is empty"}</span>
 			</p>
 		</div>
@@ -955,7 +935,7 @@ function ExportTiming({
 
 	return (
 		<div className="text-muted-foreground flex justify-between text-xs">
-			<span>Elapsed {formatDuration(elapsed)}</span>
+			<span>{`Elapsed ${formatDuration(elapsed)}`}</span>
 			<span>
 				{remaining === null ? "Estimating…" : `About ${formatDuration(remaining)} left`}
 			</span>

@@ -198,7 +198,7 @@ export function SmartAudioSection({ element, trackId }: { element: AudioClip; tr
 										onClick={() => setEq(active ? FLAT : preset.eq)}
 										className={cn(
 											"rounded-md border px-1 py-1 text-xs",
-											active ? "border-primary bg-primary/15 text-primary" : "border-border hover:bg-accent",
+											active ? "border-transparent bg-foreground text-background font-medium" : "border-transparent bg-accent hover:bg-muted",
 										)}
 									>
 										{preset.name}

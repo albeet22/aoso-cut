@@ -153,11 +153,11 @@ export function EditByText() {
 	return (
 		<div className="flex flex-col gap-3" data-edit-by-text>
 			<p className="text-muted-foreground text-xs">
-				Tap the words you don't want, then cut: they go from the video too. Works on this device: nothing is uploaded.
+				Tap the words you don't want, then cut. They leave the video too.
 			</p>
 
 			{(!hasText || isUnheard) && !status && (
-				<div className="from-primary/15 flex flex-col gap-3 rounded-xl border bg-gradient-to-br to-transparent p-3">
+				<div className="flex flex-col gap-5">
 					<Chips
 						label="Spoken language"
 						value={choices.language}
@@ -167,7 +167,7 @@ export function EditByText() {
 					<Chips
 						label="Speech model"
 						value={choices.model}
-						options={CAPTION_MODELS.map((m) => ({ id: m.id, label: `${m.label} · ${hasGpu && choices.gpu ? m.gpuSize : m.size} MB` }))}
+						options={CAPTION_MODELS.map((m) => ({ id: m.id, label: `${m.label}, ${hasGpu && choices.gpu ? m.gpuSize : m.size} MB` }))}
 						onChange={(model) => setChoices(rememberSpeechChoices({ model }))}
 					/>
 					<Button className="h-11 w-full text-base" onClick={() => void listen()} data-text-edit-listen>
@@ -177,7 +177,7 @@ export function EditByText() {
 			)}
 
 			{status && (
-				<div className="flex flex-col gap-2 rounded-xl border p-3" data-text-edit-progress>
+				<div className="flex flex-col gap-2" data-text-edit-progress>
 					<span className="text-xs">{status.text}</span>
 					{status.value !== null ? <Progress value={status.value} /> : <Progress value={100} className="animate-pulse" />}
 					<Button
@@ -200,7 +200,7 @@ export function EditByText() {
 						<QuickMark label={`Filler words (${fillers.length})`} list={fillers} live={live} onClick={() => toggleAll(fillers)} />
 						<QuickMark label={`Pauses (${pauses.length})`} list={pauses} live={live} onClick={() => toggleAll(pauses)} />
 						{live.size > 0 && (
-							<button type="button" className="rounded-full border px-3 py-1.5 text-xs" onClick={() => setMarked(new Set())}>
+							<button type="button" className="rounded-md border border-transparent px-3 py-1.5 text-xs" onClick={() => setMarked(new Set())}>
 								Clear marks
 							</button>
 						)}
@@ -209,7 +209,7 @@ export function EditByText() {
 					<Transcript sentences={sentences} live={live} onMark={mark} onPlay={playFrom} />
 
 					{live.size > 0 && (
-						<div className="bg-background/95 sticky bottom-0 -mx-1 px-1 py-2 backdrop-blur">
+						<div className="bg-background sticky bottom-0 -mx-1 px-1 py-2">
 							<Button className="h-11 w-full gap-2 text-base" onClick={cut} disabled={cuts.length === 0} data-text-edit-cut>
 								<HugeiconsIcon icon={Scissor01Icon} className="size-5" />
 								<span>{`Cut ${secondsOf(cuts).toFixed(1)}s from the video`}</span>
@@ -241,7 +241,7 @@ function QuickMark({ label, list, live, onClick }: { label: string; list: Token[
 			disabled={list.length === 0}
 			aria-pressed={on}
 			onClick={onClick}
-			className={cn("rounded-full border px-3 py-1.5 text-xs disabled:opacity-50", on && "border-primary bg-primary/15 text-primary")}
+			className={cn("rounded-md border border-transparent px-3 py-1.5 text-xs disabled:opacity-50", on ? "border-transparent bg-foreground text-background font-medium" : "border-transparent bg-accent hover:bg-muted")}
 		>
 			{label}
 		</button>
@@ -325,7 +325,7 @@ function Transcript({
 										}}
 										onDoubleClick={() => onPlay(token.start)}
 										className={cn(
-											"rounded px-1 py-0.5 data-[spoken]:bg-primary/25",
+											"rounded px-1 py-0.5 data-[spoken]:bg-mark/35",
 											token.kind === "pause" && "text-muted-foreground bg-muted mx-0.5 text-xs",
 											token.filler && !live.has(token.id) && "underline decoration-amber-500 decoration-wavy underline-offset-4",
 											live.has(token.id) && "bg-destructive/15 text-destructive line-through",

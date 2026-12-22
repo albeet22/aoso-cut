@@ -182,17 +182,17 @@ export function ShortcutsDialog({
 									type="button"
 									title={preset.hint}
 									onClick={() => applyPreset(preset.id)}
-									className="hover:bg-accent rounded-md border px-2.5 py-1 text-xs"
+									className="bg-accent hover:bg-muted rounded-md px-3 py-1.5 text-xs"
 								>
 									{preset.name}
 								</button>
 							))}
 						</div>
 					</div>
-					<Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search shortcuts…" />
+					<Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search shortcuts" />
 
 					{conflict && (
-						<div className="flex flex-wrap items-center gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-sm">
+						<div className="flex flex-wrap items-center gap-2 bg-accent border-mark rounded-sm border-s-2 p-2 text-sm">
 							<span className="flex-1">
 								{`${keyParts(conflict.key).join("+")} is used by “${describe(conflict.existing)}”. Use it for “${describe(conflict.action)}” instead?`}
 							</span>
@@ -215,7 +215,7 @@ export function ShortcutsDialog({
 					<div className="flex flex-col gap-5">
 						{categories.map((category) => (
 							<div key={category} className="flex flex-col gap-1">
-								<h3 className="text-muted-foreground text-xs font-medium tracking-wide uppercase">{category}</h3>
+								<h3 className="text-sm font-semibold">{category.charAt(0).toUpperCase() + category.slice(1)}</h3>
 								{visible
 									.filter((item) => item.category === category)
 									.map((item) => {
@@ -226,7 +226,7 @@ export function ShortcutsDialog({
 												<span className="text-sm">{item.description}</span>
 												<div className="flex flex-wrap items-center justify-end gap-1.5">
 													{isRecording ? (
-														<span className="border-primary text-primary rounded-md border border-dashed px-2 py-1 text-xs">
+														<span className="border-foreground rounded-md border border-dashed px-2 py-1 text-xs">
 															Press keys… (Esc to stop)
 														</span>
 													) : keys.length === 0 ? (
@@ -240,7 +240,7 @@ export function ShortcutsDialog({
 																	type="button"
 																	title="Click to change"
 																	onClick={() => startRecording(item.action, "replace")}
-																	className="bg-muted hover:bg-accent flex items-center gap-0.5 rounded-md border px-1.5 py-0.5 font-mono text-xs"
+																	className="bg-accent hover:bg-muted flex items-center gap-0.5 rounded-[3px] px-2 py-0.5 font-mono text-xs"
 																	dir="ltr"
 																>
 																	{keyParts(key).join(" + ")}
@@ -296,7 +296,7 @@ export function ShortcutsDialog({
 					<Button variant="outline" onClick={exportFile}>
 						Save to file
 					</Button>
-					<Button variant="destructive" onClick={resetToDefaults}>
+					<Button variant="ghost" onClick={resetToDefaults}>
 						Reset to default
 					</Button>
 				</DialogFooter>

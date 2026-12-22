@@ -84,7 +84,7 @@ export function TimelineToolbar({
 
 	return (
 		<ScrollArea className="scrollbar-hidden">
-			<div className="flex h-10 items-center justify-between border-b px-2 py-1">
+			<div className="flex h-11 items-center justify-between border-b px-2">
 				<ToolbarLeftSection />
 
 				<SceneSelector />
@@ -342,7 +342,7 @@ function SceneSelector() {
 
 	return (
 		<div>
-			<SplitButton className="border-foreground/10 border">
+			<SplitButton >
 				<SplitButtonLeft>{currentScene?.name || "No Scene"}</SplitButtonLeft>
 				<SplitButtonSeparator />
 				<ScenesView>

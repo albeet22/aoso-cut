@@ -67,7 +67,7 @@ SCRIPT_FONTS.forEach((font, i) => {
 	});
 	out.push({
 		id: `x-script-gold-${slugOf(font)}`,
-		name: `Gold · ${font}`,
+		name: `Gold, ${font}`,
 		group: "elegant",
 		sample: "Celebration",
 		params: { fontFamily: font, fontSize: 16, color: "#fff1b8", "gradient.enabled": true, "gradient.color": "#c8901e", "gradient.angle": 180, "stroke.width": 0, ...NO_BOX, ...shadow("#00000099", 10, 0, 4) },
@@ -76,7 +76,7 @@ SCRIPT_FONTS.forEach((font, i) => {
 HAND_FONTS.forEach((font, i) => {
 	out.push({
 		id: `x-note-${slugOf(font)}`,
-		name: `Note · ${font}`,
+		name: `Note, ${font}`,
 		group: "fun",
 		sample: "Don't forget!",
 		params: { fontFamily: font, fontSize: 11, color: "#1f1f1f", "stroke.width": 0, ...NO_SHADOW, ...box("#fff8d6", 6, 26, 14) },
@@ -108,7 +108,7 @@ TECH_FONTS.forEach((font, i) => {
 		const [pairName, glowColour] = PAIRS[(i * 3 + k * 4) % PAIRS.length];
 		out.push({
 			id: `x-neon-${slugOf(font)}-${k}`,
-			name: `Neon ${pairName.toLowerCase()} · ${font}`,
+			name: `Neon ${pairName.toLowerCase()}, ${font}`,
 			group: "neon",
 			sample: k ? "GAME ON" : "SYSTEM READY",
 			params: { fontFamily: font, fontSize: 14, color: "#ffffff", "glow.enabled": true, "glow.color": glowColour, "glow.size": 28, "stroke.width": 0, ...NO_BOX, ...NO_SHADOW },
@@ -119,7 +119,7 @@ SANS_FONTS.forEach((font, i) => {
 	const [pairName, bg, fg] = PAIRS[(i + 4) % PAIRS.length];
 	out.push({
 		id: `x-label-${slugOf(font)}`,
-		name: `${pairName} label · ${font}`,
+		name: `${pairName} label, ${font}`,
 		group: "labels",
 		sample: "Learn more",
 		params: { fontFamily: font, fontSize: 10, color: fg, "stroke.width": 0, ...NO_SHADOW, ...box(bg, [100, 20, 0][i % 3], 28, 12) },
@@ -127,7 +127,7 @@ SANS_FONTS.forEach((font, i) => {
 	const [capName, capBg] = PAIRS[(i + 9) % PAIRS.length];
 	out.push({
 		id: `x-caption-${slugOf(font)}`,
-		name: `Caption ${capName.toLowerCase()} · ${font}`,
+		name: `Caption ${capName.toLowerCase()}, ${font}`,
 		group: "captions",
 		sample: "This is a caption",
 		params: { fontFamily: font, fontSize: 8, color: "#ffffff", "stroke.width": 0, ...NO_SHADOW, ...box(`${capBg}d9`, 16, 22, 10) },
@@ -144,7 +144,7 @@ SERIF_FONTS.forEach((font, i) => {
 	});
 	out.push({
 		id: `x-serif-gold-${slugOf(font)}`,
-		name: `Gold · ${font}`,
+		name: `Gold, ${font}`,
 		group: "elegant",
 		sample: "Gala Night",
 		params: { fontFamily: font, fontSize: 15, color: "#fff1b8", "gradient.enabled": true, "gradient.color": "#b8860b", "gradient.angle": 170, "stroke.width": 0, ...NO_BOX, ...shadow("#00000099", 10, 0, 4) },
@@ -191,7 +191,7 @@ ARABIC_ALL.forEach((font, i) => {
 	const [pairName, bg, fg] = PAIRS[(i + 6) % PAIRS.length];
 	out.push({
 		id: `x-ar-label-${slugOf(font)}`,
-		name: `${pairName} label · ${font}`,
+		name: `${pairName} label, ${font}`,
 		group: "arabic",
 		sample: AR_SAMPLES[(i + 1) % AR_SAMPLES.length],
 		params: { fontFamily: font, fontSize: 11, color: fg, "stroke.width": 0, ...NO_SHADOW, ...box(bg, [100, 20, 0][i % 3], 28, 12) },
@@ -199,7 +199,7 @@ ARABIC_ALL.forEach((font, i) => {
 	const [glowName, glowColour] = PAIRS[(i * 5 + 2) % PAIRS.length];
 	out.push({
 		id: `x-ar-neon-${slugOf(font)}`,
-		name: `Neon ${glowName.toLowerCase()} · ${font}`,
+		name: `Neon ${glowName.toLowerCase()}, ${font}`,
 		group: "arabic",
 		sample: AR_SAMPLES[(i + 2) % AR_SAMPLES.length],
 		params: { fontFamily: font, fontSize: 15, color: "#ffffff", "glow.enabled": true, "glow.color": glowColour, "glow.size": 28, "stroke.width": 0, ...NO_BOX, ...NO_SHADOW },
@@ -207,7 +207,7 @@ ARABIC_ALL.forEach((font, i) => {
 	const [gName, g1, g2] = GRADIENTS[i % GRADIENTS.length];
 	out.push({
 		id: `x-ar-gradient-${slugOf(font)}`,
-		name: `${gName} gradient · ${font}`,
+		name: `${gName} gradient, ${font}`,
 		group: "arabic",
 		sample: AR_SAMPLES[(i + 5) % AR_SAMPLES.length],
 		params: { fontFamily: font, fontSize: 17, color: g1, "gradient.enabled": true, "gradient.color": g2, "gradient.angle": 180, "stroke.width": 0, ...NO_BOX, ...shadow("#00000099", 8, 0, 4) },
@@ -218,7 +218,7 @@ GRADIENTS.forEach(([name, a, b], i) => {
 		if (!font) continue;
 		out.push({
 			id: `x-gradient-${slugOf(name)}-${slugOf(font)}`,
-			name: `${name} gradient · ${font}`,
+			name: `${name} gradient, ${font}`,
 			group: "styled",
 			sample: "COLOURFUL",
 			params: { fontFamily: font, fontSize: 17, color: a, "gradient.enabled": true, "gradient.color": b, "gradient.angle": 180, "stroke.width": 0, ...NO_BOX, ...shadow("#00000088", 8, 0, 4) },

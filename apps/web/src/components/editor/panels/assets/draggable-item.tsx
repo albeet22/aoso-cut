@@ -33,6 +33,11 @@ export interface DraggableItemProps {
 	isDraggable?: boolean;
 }
 
+/** Long names lose their middle, so "clip-01.mp4" and "clip-02.mp4" stay apart. */
+export function shortFileName(name: string, limit = 22): string {
+	return name.length > limit ? `${name.slice(0, limit - 9)}…${name.slice(-8)}` : name;
+}
+
 export function DraggableItem({
 	name,
 	preview,
@@ -104,7 +109,7 @@ export function DraggableItem({
 				>
 					<div
 						className={cn(
-							"relative flex h-auto w-full cursor-default flex-col gap-1 p-",
+							"relative flex h-auto w-full cursor-default flex-col gap-1.5",
 							className,
 						)}
 					>
@@ -133,15 +138,11 @@ export function DraggableItem({
 						</AspectRatio>
 						{shouldShowLabel && (
 							<span
-								className="text-muted-foreground w-full truncate text-left text-[0.7rem]"
+								className="text-muted-foreground w-full truncate text-start text-[0.7rem]"
 								title={name}
 							>
 								<span className="sr-only">{name}</span>
-								<span aria-hidden="true">
-									{name.length > 8
-										? `${name.slice(0, 16)}...${name.slice(-3)}`
-										: name}
-								</span>
+								<span aria-hidden="true">{shortFileName(name)}</span>
 							</span>
 						)}
 					</div>
@@ -165,7 +166,7 @@ export function DraggableItem({
 						<div className="size-6 shrink-0 overflow-hidden rounded-sm">
 							{preview}
 						</div>
-						<span className="w-full flex-1 truncate text-sm text-left">
+						<span className="w-full flex-1 truncate text-sm text-start">
 							{name}
 						</span>
 					</button>
@@ -186,7 +187,7 @@ export function DraggableItem({
 						<div className="w-[80px]">
 							<AspectRatio
 								ratio={1}
-								className="ring-primary relative overflow-hidden rounded-md shadow-2xl ring-3"
+								className="ring-foreground relative overflow-hidden rounded-sm shadow-2xl ring-2"
 							>
 								<div className="size-full [&_img]:size-full [&_img]:rounded-none [&_img]:object-cover">
 									{preview}
@@ -219,7 +220,7 @@ function PlusButton({
 		<Button
 			size="icon"
 			className={cn(
-				"bg-background hover:bg-background text-foreground absolute right-2 bottom-2 size-5 [@media(hover:none)]:size-8",
+				"bg-background hover:bg-background text-foreground absolute right-2 bottom-2 size-6 [@media(hover:none)]:size-7 [&_svg]:size-3.5",
 				className,
 			)}
 			onClick={(e) => {

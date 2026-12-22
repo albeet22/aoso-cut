@@ -21,8 +21,8 @@ import { cn } from "@/utils/ui";
 import { PanSlider } from "./pan-section";
 
 const TARGETS = [
-	{ id: "-14", label: "YouTube · Spotify", value: -14 },
-	{ id: "-16", label: "Podcasts · Apple", value: -16 },
+	{ id: "-14", label: "YouTube, Spotify", value: -14 },
+	{ id: "-16", label: "Podcasts, Apple", value: -16 },
 	{ id: "-23", label: "TV (EBU R128)", value: -23 },
 ];
 
@@ -56,7 +56,7 @@ function LoudnessPanel() {
 		diff === null ? "Play the video from the start to measure." : Math.abs(diff) <= 1 ? "On target" : diff > 0 ? "Too loud" : "Too quiet";
 	const bar = (value: number) => `${Math.max(0, Math.min(100, ((value + 40) / 40) * 100))}%`;
 	return (
-		<div className="flex flex-col gap-2 rounded-md border p-2" data-loudness>
+		<div className="flex flex-col gap-2" data-loudness>
 			<div className="flex items-center justify-between">
 				<span className="text-sm font-medium">Loudness (LUFS)</span>
 				<button
@@ -83,7 +83,7 @@ function LoudnessPanel() {
 				))}
 			</div>
 			<div className="bg-muted relative h-2 overflow-hidden rounded" dir="ltr">
-				<div className="h-full rounded bg-sky-500 transition-[width] duration-150" style={{ width: Number.isFinite(values.s) ? bar(values.s) : "0%" }} />
+				<div className="h-full bg-clip-audio transition-[width] duration-150" style={{ width: Number.isFinite(values.s) ? bar(values.s) : "0%" }} />
 				<div className="absolute top-0 h-full w-0.5 bg-amber-400" style={{ left: bar(target) }} />
 			</div>
 			<div className="flex flex-wrap items-center gap-1.5">
@@ -95,7 +95,7 @@ function LoudnessPanel() {
 						onClick={() => setTarget(t.value)}
 						className={cn(
 							"rounded-md border px-2 py-0.5 text-[0.7rem]",
-							target === t.value ? "border-primary bg-primary/15 text-primary" : "border-border hover:bg-accent",
+							target === t.value ? "border-transparent bg-foreground text-background font-medium" : "border-transparent bg-accent hover:bg-muted",
 						)}
 					>
 						<span dir="ltr">{`${t.value}`}</span> {t.label}
@@ -172,7 +172,7 @@ export function MixerDialog({ onClose }: { onClose: () => void }) {
 							const volume = track.volume ?? 1;
 							const silenced = track.muted || (anySolo && !track.solo);
 							return (
-								<div key={track.id} className={cn("flex flex-col gap-1.5 rounded-md border p-2", silenced && "opacity-60")}>
+								<div key={track.id} className={cn("flex flex-col gap-1.5 border-t pt-2.5", silenced && "opacity-60")}>
 									<div className="flex items-center gap-2">
 										<span className="size-2.5 rounded-full" style={{ background: track.color ?? "transparent", border: track.color ? "none" : "1px solid currentColor" }} />
 										<span className="flex-1 truncate text-sm">{trackLabel(track, i, tracks.main.id)}</span>

@@ -35,7 +35,7 @@ const ContextMenuSub = ContextMenuPrimitive.Sub;
 const ContextMenuRadioGroup = ContextMenuPrimitive.RadioGroup;
 
 const contextMenuItemVariants = cva(
-	"relative flex cursor-pointer select-none items-center gap-2 rounded-sm px-3 py-1.5 text-sm text-foreground/85 outline-hidden data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:size-3.5 [&_svg]:shrink-0",
+	"relative flex cursor-pointer select-none items-center gap-2 rounded-sm px-2.5 py-2 text-sm text-foreground outline-hidden data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:size-3.5 [&_svg]:shrink-0",
 	{
 		variants: {
 			variant: {
@@ -93,7 +93,7 @@ const ContextMenuSubContent = React.forwardRef<
 	<ContextMenuPrimitive.SubContent
 		ref={ref}
 		className={cn(
-			"bg-popover text-popover-foreground z-50 min-w-48 overflow-hidden rounded-md border shadow-xl p-1",
+			"bg-popover text-popover-foreground z-50 min-w-48 overflow-hidden rounded-lg p-1.5 shadow-xl ring-1 ring-black/10 dark:ring-white/10",
 			className,
 		)}
 		{...props}
@@ -111,7 +111,7 @@ const ContextMenuContent = React.forwardRef<
 		<ContextMenuPrimitive.Content
 			ref={ref}
 			className={cn(
-				"bg-popover text-popover-foreground z-50 min-w-48 overflow-hidden rounded-md border shadow-xl p-1",
+				"bg-popover text-popover-foreground z-50 min-w-48 overflow-hidden rounded-lg p-1.5 shadow-xl ring-1 ring-black/10 dark:ring-white/10",
 				className,
 			)}
 			{...props}
@@ -274,7 +274,7 @@ const ContextMenuShortcut = ({
 	return (
 		<span
 			className={cn(
-				"ml-auto text-xs tracking-widest text-muted-foreground opacity-60",
+				"ms-auto ps-6 text-xs text-muted-foreground",
 				className,
 			)}
 			{...props}

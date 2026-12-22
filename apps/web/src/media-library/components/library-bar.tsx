@@ -18,7 +18,7 @@ const FILTERS: Array<{ id: MediaFilter; label: string }> = [
 	{ id: "video", label: "Videos" },
 	{ id: "audio", label: "Audio" },
 	{ id: "image", label: "Images" },
-	{ id: "favourites", label: "★ Favourites" },
+	{ id: "favourites", label: "Favourites" },
 	{ id: "unused", label: "Not used" },
 ];
 
@@ -29,8 +29,8 @@ function Chip({ active, onClick, children }: { active: boolean; onClick: () => v
 			aria-pressed={active}
 			onClick={onClick}
 			className={cn(
-				"shrink-0 rounded-full border px-2 py-0.5 text-xs",
-				active ? "border-primary bg-primary/15 text-primary" : "border-border hover:bg-accent",
+				"shrink-0 rounded-md border border-transparent px-2.5 py-1 text-xs",
+				active ? "border-transparent bg-foreground text-background font-medium" : "border-transparent bg-accent hover:bg-muted",
 			)}
 		>
 			{children}
@@ -64,7 +64,7 @@ export function LibraryBar({
 
 	return (
 		<div className="flex flex-col gap-2 pb-3" data-library-bar>
-			<Input value={query} onChange={(e) => onQuery(e.target.value)} placeholder="Search media…" className="h-8" />
+			<Input value={query} onChange={(e) => onQuery(e.target.value)} placeholder="Search media" className="h-9" />
 			<div className="flex flex-wrap gap-1">
 				{FILTERS.map((f) => (
 					<Chip key={f.id} active={filter === f.id} onClick={() => onFilter(f.id)}>
@@ -73,10 +73,14 @@ export function LibraryBar({
 				))}
 			</div>
 			<div className="flex flex-wrap items-center gap-1">
-				<span className="text-muted-foreground me-1 text-xs">Bins</span>
-				<Chip active={bin === null} onClick={() => onBin(null)}>
-					Everything
-				</Chip>
+				{bins.length > 0 && (
+					<>
+						<span className="text-muted-foreground me-1 text-xs">Bins</span>
+						<Chip active={bin === null} onClick={() => onBin(null)}>
+							Everything
+						</Chip>
+					</>
+				)}
 				{bins.map((b) => (
 					<span key={b.id} className="group/bin flex items-center">
 						<Chip active={bin === b.id} onClick={() => onBin(b.id)}>
@@ -144,7 +148,7 @@ export function MissingMediaBanner() {
 	const target = useRef<string | null>(null);
 	if (missing.length === 0) return null;
 	return (
-		<div className="mb-3 flex flex-col gap-1.5 rounded-md border border-amber-500/40 bg-amber-500/10 p-2" data-missing-media>
+		<div className="mb-3 flex flex-col gap-1.5 rounded-md border border-s-mark border-transparent bg-accent border-s-2 p-3" data-missing-media>
 			<input
 				ref={input}
 				type="file"
@@ -164,7 +168,7 @@ export function MissingMediaBanner() {
 			</span>
 			{missing.map((m) => (
 				<div key={m.mediaId} className="flex items-center justify-between gap-2 text-xs">
-					<span className="truncate">{`${m.name} · ${m.clips} clips`}</span>
+					<span className="truncate">{`${m.name}, ${m.clips} clips`}</span>
 					<Button
 						size="sm"
 						variant="outline"

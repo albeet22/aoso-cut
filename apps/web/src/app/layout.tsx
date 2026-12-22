@@ -6,13 +6,16 @@ import "./globals.css";
 import { Toaster } from "../components/ui/sonner";
 import { LanguageSync } from "@/i18n/language-sync";
 import { UpdateNotifier } from "@/desktop/components/updates-section";
-import { ChangelogNotification } from "@/changelog/components/changelog-notification";
 import { TooltipProvider } from "../components/ui/tooltip";
 import { baseMetaData } from "./metadata";
-import { webEnv } from "@/env/web";
-import { Inter } from "next/font/google";
+import { IBM_Plex_Sans_Arabic } from "next/font/google";
 
-const siteFont = Inter({ subsets: ["latin"] });
+/** Arabic and Latin drawn as one family, so mixed lines keep one voice. */
+const uiFont = IBM_Plex_Sans_Arabic({
+	subsets: ["arabic", "latin"],
+	weight: ["400", "500", "600", "700"],
+	variable: "--font-ui",
+});
 
 export const metadata = baseMetaData;
 
@@ -43,10 +46,10 @@ export default function RootLayout({
 					</>
 				)}
 			</head>
-			<body className={`${siteFont.className} font-sans antialiased`}>
+			<body className={`${uiFont.variable} font-sans antialiased`}>
 				<ThemeProvider
 					attribute="class"
-					defaultTheme="system"
+					defaultTheme="dark"
 					disableTransitionOnChange={true}
 				>
 					<TooltipProvider>

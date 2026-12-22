@@ -133,7 +133,7 @@ export function SilenceSection({ element, trackId }: { element: AudioElement | V
 									onValueChange={([v]) => setPadding(v / 100)}
 								/>
 							</Field>
-							<p className="text-sm">{`${ranges.length} pauses · ${total.toFixed(1)}s`}</p>
+							<p className="text-sm">{`${ranges.length} pauses, ${total.toFixed(1)}s`}</p>
 							<Button size="sm" disabled={ranges.length === 0} onClick={remove}>
 								Remove pauses
 							</Button>

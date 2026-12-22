@@ -137,12 +137,12 @@ export function MusicView() {
 								setMood(m.id);
 							}}
 							className={cn(
-								"flex flex-col items-start rounded-md border px-2.5 py-2 text-left",
-								mood === m.id ? "border-primary bg-primary/10" : "border-border hover:bg-accent",
+								"flex flex-col items-start rounded-md border px-2.5 py-2 text-start",
+								mood === m.id ? "border-transparent bg-foreground text-background font-medium" : "border-transparent bg-accent hover:bg-muted",
 							)}
 						>
 							<span className="text-sm">{m.name}</span>
-							<span className="text-muted-foreground text-xs">{m.hint}</span>
+							<span className="text-xs font-normal opacity-65">{m.hint}</span>
 						</button>
 					))}
 				</div>

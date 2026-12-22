@@ -222,13 +222,19 @@ export function PresetCard({ preset, onPick }: { preset: TextPreset; onPick: () 
 		<button
 			type="button"
 			onClick={onPick}
-			className={cn("flex flex-col gap-1 rounded-md p-1 text-left transition-colors hover:bg-accent")}
+			className={cn("flex flex-col gap-1 rounded-md p-1 text-start transition-colors hover:bg-accent")}
 			title={preset.name}
 		>
 			<canvas ref={canvasRef} width={240} height={120} className="aspect-[2/1] w-full rounded-sm" />
-			<span className="truncate px-0.5 text-[11px]">{preset.name}</span>
+			<span className="text-muted-foreground truncate px-0.5 text-[11px]">{shortName(preset)}</span>
 		</button>
 	);
+}
+
+/** The name without the font, which the card already shows. */
+function shortName(preset: TextPreset): string {
+	const ending = `, ${String(preset.params.fontFamily ?? "")}`;
+	return preset.name.endsWith(ending) && ending.length > 2 ? preset.name.slice(0, -ending.length) : preset.name;
 }
 
 function drawPresetPreview({
@@ -243,10 +249,7 @@ function drawPresetPreview({
 	const ctx = canvas.getContext("2d");
 	if (!ctx) return;
 	const { width: w, height: h } = canvas;
-	const g = ctx.createLinearGradient(0, 0, w, h);
-	g.addColorStop(0, "#2a2f45");
-	g.addColorStop(1, "#4a3b5c");
-	ctx.fillStyle = g;
+	ctx.fillStyle = "#2f2f2d";
 	ctx.fillRect(0, 0, w, h);
 
 	const family = String(style.fontFamily ?? "Arial");

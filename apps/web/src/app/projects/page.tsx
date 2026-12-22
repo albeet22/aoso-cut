@@ -1,6 +1,5 @@
 "use client";
 
-import { getLanguage } from "@/i18n/language";
 // Defines the phone's Back button handling (closes open dialogs here).
 import "@/android/back";
 import { IS_ANDROID_APP, editorHref } from "@/app-target";
@@ -9,7 +8,6 @@ import { getDesktop } from "@/desktop/bridge";
 import { ProjectPhoneShareDialog, useProjectPhoneShare } from "@/project/components/project-phone-share";
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import type { KeyboardEvent, MouseEvent } from "react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -17,7 +15,6 @@ import type { EditorCore } from "@/core";
 import { MigrationDialog } from "@/project/components/migration-dialog";
 import { StoragePersistenceDialog } from "@/services/storage/components/storage-persistence-dialog";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -34,20 +31,9 @@ import { formatTimecode, mediaTimeToSeconds } from "opencut-wasm";
 import { formatDate } from "@/utils/date";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
-	Breadcrumb,
-	BreadcrumbItem,
-	BreadcrumbLink,
-	BreadcrumbList,
-	BreadcrumbPage,
-	BreadcrumbSeparator,
-} from "@/components/ui/breadcrumb";
-import {
-	Calendar04Icon,
 	GridViewIcon,
 	LeftToRightListDashIcon,
-	PlusSignIcon,
 	Search01Icon,
-	Video01Icon,
 	MoreHorizontalIcon,
 	Delete02Icon,
 	Copy01Icon,
@@ -63,7 +49,10 @@ import {
 	restoreProjectBackup,
 	saveProjectBackup,
 } from "@/project/backup";
-import { OcVideoIcon } from "@/components/icons";
+import { MediaToolIcon } from "@/components/editor/tool-icons";
+import { LogoMark } from "@/components/logo-mark";
+import { AboutDialog, PreferenceItems } from "@/components/app-preferences";
+import { NewProjectFrames } from "@/project/components/new-project-frames";
 import { Label } from "@/components/ui/label";
 import {
 	ContextMenu,
@@ -83,8 +72,6 @@ import { DeleteProjectDialog } from "@/project/components/delete-project-dialog"
 import { ProjectInfoDialog } from "@/project/components/project-info-dialog";
 import { RenameProjectDialog } from "@/project/components/rename-project-dialog";
 import { cn } from "@/utils/ui";
-import { LanguageSwitch } from "@/i18n/language-switch";
-import { ChangelogNotification } from "@/changelog/components/changelog-notification";
 const formatProjectDuration = ({
 	duration,
 }: {
@@ -131,111 +118,84 @@ export default function ProjectsPage() {
 		}
 	}, [editor.project]);
 
+	const hasAny = filteredProjects.length > 0 || folders.length > 0;
+	const isReady = isInitialized && !isLoading;
+	const isEmpty = isReady && !searchQuery && !hasAny;
+
 	return (
 		<div
-			className="bg-background min-h-screen"
+			className="bg-background flex min-h-screen flex-col"
 			style={{ paddingTop: "var(--app-top)", paddingBottom: "var(--app-bottom)" }}
 			data-rtl-region
 		>
 			<MigrationDialog />
 			<StoragePersistenceDialog />
 			<ProjectPhoneShareDialog />
-			<ChangelogNotification />
-			<ProjectsHeader />
-			<ProjectsToolbar projectIds={projectsToDisplay.map((p) => p.id)} />
-			<main className="mx-auto px-4 pt-2 pb-6 flex flex-col gap-4">
-				{isInitialized && (filteredProjects.length > 0 || folders.length > 0) && <FolderBar counts={folderCounts} />}
-				{isLoading || !isInitialized ? (
-					<ProjectsSkeleton />
-				) : projectsToDisplay.length === 0 && filteredProjects.length > 0 ? (
-					<p className="text-muted-foreground py-16 text-center text-sm">
-						{view === "pinned"
-							? "No pinned projects. Use a project's ⋯ menu to pin it."
-							: view === "templates"
-								? "No templates yet. Use a project's ⋯ menu → Save as template."
-								: "This folder is empty. Use a project's ⋯ menu → Move to folder."}
-					</p>
-				) : projectsToDisplay.length === 0 ? (
-					<EmptyState />
-				) : (
-					<div
-						className={
-							viewMode === "grid"
-								? "xs:grid-cols-2 grid grid-cols-1 gap-6 sm:grid-cols-3 lg:grid-cols-4 px-4"
-								: "flex flex-col"
-						}
-					>
-						{projectsToDisplay.map((project) => (
-							<ProjectItem
-								key={project.id}
-								project={project}
-								allProjectIds={projectsToDisplay.map((p) => p.id)}
-							/>
-						))}
+			<ProjectsHeader showSearch={!isEmpty} />
+			<div className={cn("bg-well px-8 py-7 max-[820px]:px-4 max-[820px]:py-5", isEmpty && "flex flex-1 flex-col justify-center pb-[18vh]")}>
+				<NewProjectFrames first={isEmpty} />
+			</div>
+			{!isEmpty && (
+				<main className="flex flex-col gap-5 px-8 pt-5 pb-10 max-[820px]:px-4">
+					<div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+						{isReady && hasAny ? <FolderBar counts={folderCounts} /> : <span className="h-8" />}
+						<ProjectsToolbar projectIds={projectsToDisplay.map((p) => p.id)} />
 					</div>
-				)}
-			</main>
-			<footer className="text-muted-foreground px-8 pb-6 text-center text-xs">
-				AOSO CUT · © 2026 AWS ALRAMMAHI · Licensed under LGPL-3.0-or-later ·
-				Based on OpenCut (MIT)
-			</footer>
+					{!isReady ? (
+						<ProjectsSkeleton />
+					) : projectsToDisplay.length === 0 && filteredProjects.length > 0 ? (
+						<p className="text-muted-foreground py-10 text-sm">
+							{view === "pinned"
+								? "Nothing pinned yet. Open a project's menu and choose Pin to top."
+								: view === "templates"
+									? "No templates yet. Open a project's menu and choose Save as template."
+									: "This folder is empty. Open a project's menu and choose Move to folder."}
+						</p>
+					) : projectsToDisplay.length === 0 ? (
+						<NothingFound />
+					) : (
+						<div
+							className={
+								viewMode === "grid"
+									? "grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-x-5 gap-y-7 max-[820px]:grid-cols-2 max-[820px]:gap-x-3 max-[820px]:gap-y-5"
+									: "flex flex-col"
+							}
+						>
+							{projectsToDisplay.map((project) => (
+								<ProjectItem
+									key={project.id}
+									project={project}
+									allProjectIds={projectsToDisplay.map((p) => p.id)}
+								/>
+							))}
+						</div>
+					)}
+				</main>
+			)}
 		</div>
 	);
 }
 
-function ProjectsHeader() {
-	const { viewMode, isHydrated, setViewMode } = useProjectsStore();
-
+function ProjectsHeader({ showSearch }: { showSearch: boolean }) {
+	const [aboutOpen, setAboutOpen] = useState(false);
 	return (
-		<header className="sticky top-0 z-20 px-8 bg-background flex flex-col gap-2">
-			<div className="flex items-center justify-between h-16 pt-2">
-				<div className="flex items-center gap-5">
-					<Breadcrumb>
-						<BreadcrumbList>
-							<BreadcrumbItem>
-								<BreadcrumbLink asChild>
-									<Link href="/" className="text-sm sm:text-base">
-										Home
-									</Link>
-								</BreadcrumbLink>
-							</BreadcrumbItem>
-							<BreadcrumbSeparator />
-							<BreadcrumbItem>
-								<BreadcrumbPage className="text-sm sm:text-base font-medium">
-									All projects
-								</BreadcrumbPage>
-							</BreadcrumbItem>
-						</BreadcrumbList>
-					</Breadcrumb>
-
-					<div className="hidden md:flex items-center rounded-md border p-1 px-1.5 h-10">
-						{VIEW_MODE_OPTIONS.map(({ mode, icon, label }) => (
-							<Button
-								key={mode}
-								variant="ghost"
-								size="icon"
-								className={cn(
-									"rounded-sm hover:bg-background",
-									isHydrated && viewMode === mode && "!bg-accent",
-								)}
-								onClick={() => setViewMode({ viewMode: mode })}
-								aria-label={label}
-								aria-pressed={isHydrated && viewMode === mode}
-							>
-								<HugeiconsIcon icon={icon} className="size-4" />
-							</Button>
-						))}
-					</div>
-				</div>
-
-				<div className="flex items-center gap-3 md:gap-4">
-					<SearchBar className="hidden md:block" />
-					<LanguageSwitch />
-					<OpenBackupButton />
-					<NewProjectButton />
-				</div>
+		<header className="bg-background sticky top-0 z-20 flex h-14 items-center justify-between gap-3 px-5 max-[820px]:px-1.5">
+			<DropdownMenu>
+				<DropdownMenuTrigger asChild>
+					<Button variant="ghost" className="h-10 gap-2.5 rounded-md px-3 text-base font-semibold" aria-label="AOSO CUT menu" data-app-menu>
+						<LogoMark className="!size-6" />
+						<span translate="no" data-no-translate className={cn(showSearch && "max-[480px]:hidden")}>AOSO CUT</span>
+					</Button>
+				</DropdownMenuTrigger>
+				<DropdownMenuContent align="start" className="w-56" data-rtl-region>
+					<PreferenceItems onAbout={() => setAboutOpen(true)} />
+				</DropdownMenuContent>
+			</DropdownMenu>
+			<AboutDialog open={aboutOpen} onOpenChange={setAboutOpen} />
+			<div className="flex min-w-0 items-center gap-2">
+				{showSearch && <SearchBar />}
+				<OpenBackupButton />
 			</div>
-			<SearchBar className="block md:hidden mb-4" />
 		</header>
 	);
 }
@@ -257,6 +217,7 @@ function ProjectsToolbar({ projectIds }: { projectIds: string[] }) {
 		clearSelectedProjects,
 		viewMode,
 		setViewMode,
+		isHydrated,
 	} = useProjectsStore();
 
 	const selectedProjectCount = selectedProjectIds.length;
@@ -274,120 +235,79 @@ function ProjectsToolbar({ projectIds }: { projectIds: string[] }) {
 	};
 
 	return (
-		<div className="sticky top-16 z-10 flex items-center justify-between px-6 h-14 pt-2 bg-background">
-			<div className="flex items-center gap-2">
-				<Label
-					className="flex items-center gap-3 cursor-pointer px-2"
-					htmlFor="select-all-projects"
-				>
-					<Checkbox
-						className="size-5"
-						id="select-all-projects"
-						checked={
-							isAllSelected ? true : hasSomeSelected ? "indeterminate" : false
-						}
-						onCheckedChange={(checked) =>
-							handleSelectAll({ checked: checked === true })
-						}
-					/>
-					<span className="text-muted-foreground hidden md:block">
-						Select all
-					</span>
-				</Label>
-
-				<div className="h-4 w-px bg-border/50" />
-
-				<SortDropdown>
-					<Button variant="text" className="text-muted-foreground pl-2">
-						{SORT_LABELS[sortKey]}
-					</Button>
-				</SortDropdown>
-				<Button
-					variant="text"
-					className="text-muted-foreground"
-					onClick={() =>
-						setSortOrder({
-							sortOrder: sortOrder === "asc" ? "desc" : "asc",
-						})
-					}
-					onKeyDown={(event) => {
-						if (event.key === "Enter" || event.key === " ") {
-							setSortOrder({
-								sortOrder: sortOrder === "asc" ? "desc" : "asc",
-							});
-						}
-					}}
-					aria-label={`Sort ${sortOrder === "asc" ? "ascending" : "descending"}`}
-				>
-					<HugeiconsIcon
-						icon={ArrowDown02Icon}
-						className={sortOrder === "asc" ? "rotate-180" : ""}
-					/>
-				</Button>
-
-				<div className="h-4 w-px bg-border/50 block md:hidden" />
-
-				<div className="flex md:hidden items-center gap-4">
-					{VIEW_MODE_OPTIONS.map(({ mode, icon, label }) => (
-						<Button
-							key={mode}
-							variant="text"
-							onClick={() => setViewMode({ viewMode: mode })}
-							aria-label={label}
-						>
-							<HugeiconsIcon
-								icon={icon}
-								className={cn(
-									viewMode === mode ? "text-primary" : "text-muted-foreground",
-								)}
-							/>
-						</Button>
-					))}
-				</div>
-			</div>
+		<div className="flex items-center gap-1">
 			{selectedProjectCount > 0 ? <ProjectActions /> : null}
+			<Label
+				className="text-muted-foreground me-1 flex cursor-pointer items-center gap-2 px-2"
+				htmlFor="select-all-projects"
+			>
+				<Checkbox
+					className="size-4"
+					id="select-all-projects"
+					checked={
+						isAllSelected ? true : hasSomeSelected ? "indeterminate" : false
+					}
+					onCheckedChange={(checked) =>
+						handleSelectAll({ checked: checked === true })
+					}
+				/>
+				<span className="max-[820px]:hidden">Select all</span>
+			</Label>
+			<SortDropdown>
+				<Button variant="ghost" className="text-muted-foreground px-2">
+					{SORT_LABELS[sortKey]}
+				</Button>
+			</SortDropdown>
+			<Button
+				variant="ghost"
+				size="icon"
+				className="text-muted-foreground"
+				onClick={() =>
+					setSortOrder({
+						sortOrder: sortOrder === "asc" ? "desc" : "asc",
+					})
+				}
+				aria-label={`Sort ${sortOrder === "asc" ? "ascending" : "descending"}`}
+			>
+				<HugeiconsIcon
+					icon={ArrowDown02Icon}
+					className={sortOrder === "asc" ? "rotate-180" : ""}
+				/>
+			</Button>
+			{VIEW_MODE_OPTIONS.map(({ mode, icon, label }) => (
+				<Button
+					key={mode}
+					variant="ghost"
+					size="icon"
+					className={cn(isHydrated && viewMode === mode ? "bg-accent" : "text-muted-foreground")}
+					onClick={() => setViewMode({ viewMode: mode })}
+					aria-label={label}
+					aria-pressed={isHydrated && viewMode === mode}
+				>
+					<HugeiconsIcon icon={icon} />
+				</Button>
+			))}
 		</div>
 	);
 }
 
-function SearchBar({
-	className,
-	collapsed,
-}: {
-	className?: string;
-	collapsed?: boolean;
-}) {
+function SearchBar() {
 	const { searchQuery, setSearchQuery } = useProjectsStore();
 
 	return (
-		<>
-			{collapsed ? (
-				<div className="block md:hidden">
-					<Button
-						size="icon"
-						variant="outline"
-						className="size-10.5 rounded-full"
-					>
-						<HugeiconsIcon icon={Search01Icon} />
-					</Button>
-				</div>
-			) : (
-				<div className={cn("relative", className)}>
-					<HugeiconsIcon
-						icon={Search01Icon}
-						className="text-muted-foreground pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2"
-						aria-hidden="true"
-					/>
-					<Input
-						placeholder="Search..."
-						value={searchQuery}
-						onChange={(event) => setSearchQuery({ query: event.target.value })}
-						size="lg"
-						className="pl-9"
-					/>
-				</div>
-			)}
-		</>
+		<div className="relative min-w-0">
+			<HugeiconsIcon
+				icon={Search01Icon}
+				className="text-muted-foreground pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2"
+				aria-hidden="true"
+			/>
+			<Input
+				placeholder="Search projects"
+				value={searchQuery}
+				onChange={(event) => setSearchQuery({ query: event.target.value })}
+				className="h-9 w-64 ps-9 max-[820px]:w-full"
+			/>
+		</div>
 	);
 }
 
@@ -470,14 +390,16 @@ function ProjectActions() {
 
 	return (
 		<>
-			<div className="flex items-center gap-2.5 px-3">
-				<div className="hidden sm:flex items-center gap-2.5">
+			<div className="flex items-center gap-1 pe-2">
+				<div className="hidden items-center gap-1 sm:flex">
 					{PROJECT_ACTIONS.map((action) => (
 						<Button
 							key={action.id}
 							size="icon"
 							variant={action.variant}
-							className="size-9"
+							className="size-8"
+							aria-label={action.label}
+							title={action.label}
 							onClick={actionHandlers[action.id]}
 						>
 							<HugeiconsIcon icon={action.icon} />
@@ -487,7 +409,7 @@ function ProjectActions() {
 
 				<DropdownMenu>
 					<DropdownMenuTrigger asChild className="sm:hidden">
-						<Button size="icon" variant="outline" className="size-9">
+						<Button size="icon" variant="outline" className="size-8" aria-label="More">
 							<HugeiconsIcon icon={MoreHorizontalIcon} />
 						</Button>
 					</DropdownMenuTrigger>
@@ -626,10 +548,10 @@ function OpenBackupButton() {
 	};
 
 	return (
-		<Button asChild size="lg" variant="outline" className="flex gap-2 px-4" disabled={isBusy}>
-			<label className="cursor-pointer">
+		<Button asChild variant="ghost" className="h-9 shrink-0 gap-2 px-3" disabled={isBusy}>
+			<label className="cursor-pointer" title="Open backup">
 				<HugeiconsIcon icon={FolderOpenIcon} className="size-4" />
-				<span className="hidden text-sm font-medium md:block">Open backup</span>
+				<span className="hidden text-sm md:block">Open backup</span>
 				<input
 					type="file"
 					// Phones often don't know the .aosocut type, so every file is offered there.
@@ -642,29 +564,6 @@ function OpenBackupButton() {
 					}}
 				/>
 			</label>
-		</Button>
-	);
-}
-
-function NewProjectButton() {
-	const editor = useEditor();
-	const router = useRouter();
-
-	const handleCreateProject = async () => {
-		const projectId = await editor.project.createNewProject({
-			name: defaultProjectName(),
-		});
-		router.push(editorHref(projectId));
-	};
-
-	return (
-		<Button
-			size="lg"
-			className="flex px-5 md:px-6"
-			onClick={handleCreateProject}
-		>
-			<span className="text-sm font-medium hidden md:block">New project</span>
-			<span className="text-sm font-medium block md:hidden">New</span>
 		</Button>
 	);
 }
@@ -723,60 +622,45 @@ function ProjectItem({
 	};
 
 	const gridContent = (
-		<Card className="bg-background overflow-hidden border-none p-0">
-			<div className="bg-muted relative aspect-video">
-				<div className="absolute inset-0">
-					{project.thumbnail ? (
-						<Image
-							src={project.thumbnail}
-							alt="Project thumbnail"
-							fill
-							className="object-cover"
-						/>
-					) : (
-						<div className="flex size-full items-center justify-center">
-							<OcVideoIcon className="text-muted-foreground size-12 shrink-0" />
-						</div>
-					)}
-				</div>
-
+		<div className="flex flex-col gap-2.5">
+			<div className={cn("bg-well relative aspect-video overflow-hidden rounded-sm", isSelected && "outline-foreground outline-2 outline-offset-2")}>
+				{project.thumbnail ? (
+					// Whole, not cropped: a vertical video looks vertical.
+					<Image src={project.thumbnail} alt="Project thumbnail" fill className="object-contain" />
+				) : (
+					<div className="flex size-full items-center justify-center">
+						<MediaToolIcon className="text-muted-foreground/60 size-9 shrink-0" />
+					</div>
+				)}
 				{isPinned && (
-					<div className="absolute bottom-2 left-2 rounded-sm bg-black/60 px-1.5 py-1 text-white" title="Pinned">
+					<div className="absolute start-2 bottom-2 rounded-[3px] bg-black/70 p-1 text-white" title="Pinned">
 						<HugeiconsIcon icon={PinIcon} className="size-3.5" />
 					</div>
 				)}
-				{durationLabel && (
-					<div className="absolute bottom-2 right-2 bg-black/60 text-white text-xs font-semibold px-2 py-1 rounded-sm">
-						{durationLabel}
-					</div>
-				)}
 			</div>
-
-			<CardContent className="flex flex-col gap-2 px-0 pt-4">
-				<h3 className="group-hover:text-foreground/90 line-clamp-2 text-sm leading-snug font-medium">
-					{project.name}
-				</h3>
-				<div className="text-muted-foreground flex items-center gap-1.5 text-sm">
-					<HugeiconsIcon icon={Calendar04Icon} className="size-4" />
-					<span>Created {formatDate({ date: project.createdAt })}</span>
+			<div className="flex flex-col">
+				<h3 className="truncate text-sm font-semibold">{project.name}</h3>
+				<div className="text-muted-foreground flex items-center justify-between gap-2 text-xs">
+					<span className="truncate">{formatDate({ date: project.createdAt })}</span>
+					{durationLabel && <span className="tabular-nums" dir="ltr">{durationLabel}</span>}
 				</div>
-			</CardContent>
-		</Card>
+			</div>
+		</div>
 	);
 
 	const listRowContent = (
 		<div className="flex items-center gap-3 flex-1 min-w-0">
-			<div className="bg-muted relative size-10 rounded overflow-hidden shrink-0">
+			<div className="bg-well relative h-10 w-[4.5rem] rounded-[3px] overflow-hidden shrink-0">
 				{project.thumbnail ? (
 					<Image
 						src={project.thumbnail}
 						alt="Project thumbnail"
 						fill
-						className="object-cover"
+						className="object-contain"
 					/>
 				) : (
 					<div className="flex size-full items-center justify-center">
-						<OcVideoIcon className="text-muted-foreground size-5 shrink-0" />
+						<MediaToolIcon className="text-muted-foreground size-5 shrink-0" />
 					</div>
 				)}
 			</div>
@@ -787,7 +671,7 @@ function ProjectItem({
 			</h3>
 
 			<span className="text-muted-foreground text-sm shrink-0 hidden sm:block">
-				{durationLabel ?? "—"}
+				{durationLabel}
 			</span>
 
 			<span className="text-muted-foreground text-sm shrink-0 w-auto pl-8 text-right hidden xs:block">
@@ -798,8 +682,8 @@ function ProjectItem({
 
 	const listContent = (
 		<div
-			className={`flex items-center gap-4 py-2 px-4 border-b border-border/50 ${
-				isSelected ? "bg-primary/5" : ""
+			className={`flex items-center gap-4 py-2.5 px-2 border-b ${
+				isSelected ? "bg-accent" : ""
 			}`}
 		>
 			<Checkbox
@@ -857,7 +741,7 @@ function ProjectItem({
 										});
 									}}
 									onCheckedChange={() => {}}
-									className={`absolute z-10 size-5 top-3 left-3 ${
+									className={`absolute z-10 size-5 top-2 left-2 bg-background ${
 										isSelected || isDropdownOpen
 											? "opacity-100"
 											: "opacity-0 group-hover:opacity-100"
@@ -1056,7 +940,7 @@ function ProjectMenu({
 					variant="background"
 					className={
 						isGrid
-							? `absolute z-10 top-3 right-3 ${isOpen ? "opacity-100" : "opacity-0 group-hover:opacity-100"}`
+							? `absolute z-10 top-2 right-2 ${isOpen ? "opacity-100" : "opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"}`
 							: "!bg-transparent !shadow-none"
 					}
 					size="icon"
@@ -1119,106 +1003,26 @@ function ProjectMenu({
 }
 
 function ProjectsSkeleton() {
-	const skeletonIds = Array.from(
-		{ length: 24 },
-		(_, index) => `skeleton-${index}`,
-	);
-
 	return (
-		<div className="px-4 xs:grid-cols-2 grid grid-cols-1 gap-6 sm:grid-cols-3 lg:grid-cols-4">
-			{skeletonIds.map((skeletonId) => (
-				<Card
-					key={skeletonId}
-					className="bg-background overflow-hidden border-none p-0"
-				>
-					<div className="bg-muted relative aspect-video">
-						<div className="absolute inset-0">
-							<Skeleton className="bg-muted/50 size-full" />
-						</div>
-					</div>
-					<CardContent className="flex flex-col gap-2 px-0 pt-4">
-						<Skeleton className="bg-muted/50 h-4 w-3/4" />
-						<div className="text-muted-foreground flex items-center gap-1.5">
-							<Skeleton className="bg-muted/50 size-4" />
-							<Skeleton className="bg-muted/50 h-4 w-24" />
-						</div>
-					</CardContent>
-				</Card>
+		<div className="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-x-5 gap-y-7 max-[820px]:grid-cols-2 max-[820px]:gap-x-3">
+			{Array.from({ length: 8 }, (_, index) => (
+				<div key={index} className="flex flex-col gap-2.5">
+					<Skeleton className="bg-accent aspect-video rounded-sm" />
+					<Skeleton className="bg-accent h-4 w-1/2 rounded-sm" />
+				</div>
 			))}
 		</div>
 	);
 }
 
-function EmptyState() {
+function NothingFound() {
 	const { searchQuery, setSearchQuery } = useProjectsStore();
-	const router = useRouter();
-	const editor = useEditor();
-	const savedProjects = editor.project.getSavedProjects();
-
-	const handleCreateProject = async () => {
-		try {
-			const projectId = await editor.project.createNewProject({
-				name: defaultProjectName(),
-			});
-			router.push(editorHref(projectId));
-		} catch (error) {
-			toast.error("Failed to create project", {
-				description:
-					error instanceof Error ? error.message : "Please try again",
-			});
-		}
-	};
-
-	if (savedProjects.length > 0) {
-		return (
-			<div className="flex flex-col items-center justify-center gap-5 py-16 text-center">
-				<div className="flex flex-col items-center gap-8">
-					<HugeiconsIcon
-						icon={Search01Icon}
-						className="text-muted-foreground size-16 bg-accent/35 border rounded-md p-4"
-					/>
-					<div className="flex flex-col items-center gap-3">
-						<h3 className="text-lg font-medium">No results found</h3>
-						<p className="text-muted-foreground max-w-md">
-							Your search for "{searchQuery}" did not return any results.
-						</p>
-					</div>
-				</div>
-				<Button
-					onClick={() => setSearchQuery({ query: "" })}
-					variant="outline"
-					size="lg"
-				>
-					Clear search
-				</Button>
-			</div>
-		);
-	}
-
 	return (
-		<div className="flex flex-col items-center justify-center gap-6 py-16 text-center">
-			<div className="flex flex-col items-center gap-2">
-				<div className="bg-muted/30 flex size-16 items-center justify-center rounded-full">
-					<HugeiconsIcon
-						icon={Video01Icon}
-						className="text-muted-foreground size-8"
-					/>
-				</div>
-				<h3 className="text-lg font-medium">No projects yet</h3>
-				<p className="text-muted-foreground max-w-md">
-					Start creating your first project. Import media, edit, and export your
-					videos. All privately.
-				</p>
-			</div>
-			<Button size="lg" className="gap-2" onClick={handleCreateProject}>
-				<HugeiconsIcon icon={PlusSignIcon} />
-				Create your first project
+		<div className="flex flex-col items-start gap-3 py-10">
+			<p className="text-sm">{`No project is called "${searchQuery}".`}</p>
+			<Button onClick={() => setSearchQuery({ query: "" })} variant="secondary">
+				Clear search
 			</Button>
 		</div>
 	);
-}
-
-/** New projects are named in the interface's language (the name is data, not translated later). */
-function defaultProjectName(): string {
-	return getLanguage() === "ar" ? "مشروع جديد" : "New project";
 }

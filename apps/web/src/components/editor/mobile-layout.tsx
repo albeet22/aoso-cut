@@ -6,25 +6,19 @@ import {
 	Add01Icon,
 	Cancel01Icon,
 	ColorsIcon,
-	ClosedCaptionIcon,
 	TextSelectionIcon,
 	Copy01Icon,
 	UserIcon,
 	DashboardSpeed01Icon,
 	Delete02Icon,
 	Edit02Icon,
-	MagicWand01Icon,
 	Mic01Icon,
-	MusicNote03Icon,
 	StopIcon,
 	Scissor01Icon,
-	TextFontIcon,
 	Tick02Icon,
 	VolumeHighIcon,
 	VoiceIcon,
 	TransparencyIcon,
-	Motion02Icon,
-	ArrowRightDoubleIcon,
 } from "@hugeicons/core-free-icons";
 import { invokeAction } from "@/actions";
 import { fitClipsToBeatsWithToast } from "@/beat-sync";
@@ -43,6 +37,7 @@ import { useEditor } from "@/editor/use-editor";
 import { importFilesToTimeline } from "@/media/quick-import";
 import { useTtsDraft } from "@/tts/draft";
 import { ScrollRow } from "./scroll-row";
+import { AnimationToolIcon, CaptionsToolIcon, EffectsToolIcon, SoundsToolIcon, TextToolIcon, TransitionsToolIcon } from "./tool-icons";
 import { useBackButton } from "@/android/back";
 import { useTranscripts } from "@/text-edit/store";
 import { useGlobalSearch } from "@/search/search-store";
@@ -126,12 +121,12 @@ export function MobileEditorLayout({ preview }: { preview: React.ComponentProps<
 							type="button"
 							onClick={quickAdd.open}
 							disabled={quickAdd.busy}
-							className="bg-primary text-primary-foreground flex items-center gap-2 rounded-2xl px-6 py-4 text-base font-semibold shadow-lg active:scale-95"
+							className="bg-primary text-primary-foreground flex h-14 items-center gap-2.5 rounded-lg px-6 text-base font-semibold active:opacity-80"
 						>
-							<HugeiconsIcon icon={Add01Icon} className="size-6" />
+							<HugeiconsIcon icon={Add01Icon} className="size-5" />
 							<span>Add videos and photos</span>
 						</button>
-						<p className="text-muted-foreground text-sm">Or choose text, stickers, sounds and more from the tools below</p>
+						<p className="text-muted-foreground text-sm">Or start with a tool below</p>
 					</div>
 				) : (
 					<button
@@ -139,9 +134,9 @@ export function MobileEditorLayout({ preview }: { preview: React.ComponentProps<
 						aria-label="Add videos and photos"
 						onClick={quickAdd.open}
 						disabled={quickAdd.busy}
-						className="bg-primary text-primary-foreground absolute end-3 bottom-3 z-20 flex size-14 items-center justify-center rounded-full shadow-lg active:scale-95"
+						className="bg-primary text-primary-foreground absolute end-3 bottom-3 z-20 flex size-12 items-center justify-center rounded-lg shadow-lg active:opacity-80"
 					>
-						<HugeiconsIcon icon={Add01Icon} className="size-7" />
+						<HugeiconsIcon icon={Add01Icon} className="size-6" />
 					</button>
 				)}
 				<input
@@ -168,7 +163,7 @@ export function MobileEditorLayout({ preview }: { preview: React.ComponentProps<
 				/>
 			) : (
 			<ScrollRow
-				className="bg-background flex h-[76px] shrink-0 items-stretch gap-0.5 overflow-x-auto border-t px-1 py-1 [scrollbar-width:none]"
+				className="bg-background flex h-[72px] shrink-0 items-stretch overflow-x-auto border-t px-1 [scrollbar-width:none]"
 				label="Tools"
 				nudgeKey="aoso-tools-nudged"
 				data-phone-tools
@@ -181,7 +176,7 @@ export function MobileEditorLayout({ preview }: { preview: React.ComponentProps<
 						<ToolButton
 							key={key}
 							label={tabs[key].label}
-							icon={<Icon className="size-7" />}
+							icon={<Icon className="size-6" />}
 							active={sheet?.kind === "tool" && sheet.tab === key}
 							onClick={() => openTool(key)}
 						/>
@@ -191,15 +186,15 @@ export function MobileEditorLayout({ preview }: { preview: React.ComponentProps<
 			)}
 			{sheet && (
 				<div
-					className="bg-background absolute inset-x-0 bottom-[76px] z-40 flex h-[58%] flex-col rounded-t-2xl border-t shadow-[0_-8px_30px_rgba(0,0,0,0.25)]"
+					className="bg-background absolute inset-x-0 bottom-[72px] z-40 flex h-[58%] flex-col rounded-t-xl border-t shadow-[0_-12px_32px_rgba(0,0,0,0.35)]"
 					data-mobile-sheet
 				>
-					<div className="flex h-11 shrink-0 items-center justify-between px-3" data-rtl-region>
-						<span className="text-sm font-semibold">{title}</span>
+					<div className="flex h-12 shrink-0 items-center justify-between ps-4 pe-2" data-rtl-region>
+						<span className="text-base font-semibold">{title}</span>
 						<button
 							type="button"
 							aria-label="Close"
-							className="hover:bg-accent flex size-9 items-center justify-center rounded-full"
+							className="hover:bg-accent flex size-10 items-center justify-center rounded-md"
 							onClick={() => setSheet(null)}
 						>
 							<HugeiconsIcon icon={Cancel01Icon} className="size-5" />
@@ -224,14 +219,14 @@ function VoiceButton() {
 			disabled={voice.state === "starting" || voice.state === "saving"}
 			onClick={() => void (recording ? voice.stop() : voice.start())}
 			className={cn(
-				"flex min-w-[62px] shrink-0 flex-col items-center justify-center gap-1 rounded-xl px-1 text-xs font-medium",
+				"flex min-w-[4.25rem] shrink-0 flex-col items-center justify-center gap-1.5 px-1 text-xs",
 				recording ? "bg-destructive text-white" : "text-foreground",
 			)}
 		>
 			<HugeiconsIcon icon={recording ? StopIcon : Mic01Icon} className="size-6" />
 			<span dir="ltr">{recording ? formatSeconds(voice.elapsed) : "Voice"}</span>
 			{recording && (
-				<span className="bg-white/30 relative -mt-0.5 h-1 w-10 overflow-hidden rounded-full">
+				<span className="bg-white/30 relative -mt-0.5 h-0.5 w-10 overflow-hidden">
 					<span className="absolute inset-y-0 left-0 bg-white" style={{ width: `${Math.round(voice.level * 100)}%` }} />
 				</span>
 			)}
@@ -239,7 +234,12 @@ function VoiceButton() {
 	);
 }
 
-type ClipAction = { id: string; label: string; icon: typeof Add01Icon; run: () => void; danger?: boolean };
+/** One of our own drawings, or one from the icon library. */
+function ActionIcon({ icon: Icon, className }: { icon: ClipAction["icon"]; className?: string }) {
+	return typeof Icon === "function" ? <Icon className={className} /> : <HugeiconsIcon icon={Icon} className={className} />;
+}
+
+type ClipAction = { id: string; label: string; icon: typeof Add01Icon | typeof EffectsToolIcon; run: () => void; danger?: boolean };
 
 /**
  * The row of quick actions shown while a clip is selected, like phone
@@ -271,14 +271,14 @@ function ClipActions({ onEdit, onTool, onDone }: { onEdit: (tab?: string) => voi
 	};
 	const actions: ClipAction[] = [
 		{ id: "split", label: "Split", icon: Scissor01Icon, run: () => invokeAction("split") },
-		...(type !== "audio" && type !== null ? [{ id: "animation", label: "Animation", icon: Motion02Icon, run: () => onTool("animation") }] : []),
+		...(type !== "audio" && type !== null ? [{ id: "animation", label: "Animation", icon: AnimationToolIcon, run: () => onTool("animation") }] : []),
 		...(type === "video" || type === "image" || type === "sticker" || type === "graphic"
-			? [{ id: "transitions", label: "Transitions", icon: ArrowRightDoubleIcon, run: () => onTool("transitions") }]
+			? [{ id: "transitions", label: "Transitions", icon: TransitionsToolIcon, run: () => onTool("transitions") }]
 			: []),
 		...(hasMedia ? [{ id: "speed", label: "Speed", icon: DashboardSpeed01Icon, run: () => openTab("speed") }] : []),
 		...(hasMedia ? [{ id: "volume", label: "Volume", icon: VolumeHighIcon, run: () => openTab("audio") }] : []),
 		...(isVisual ? [{ id: "color", label: "Color", icon: ColorsIcon, run: () => openTab("color") }] : []),
-		...(type === "text" ? [{ id: "text", label: "Text", icon: TextFontIcon, run: () => openTab("text") }] : []),
+		...(type === "text" ? [{ id: "text", label: "Text", icon: TextToolIcon, run: () => openTab("text") }] : []),
 		...(type === "text"
 			? [
 					{
@@ -293,18 +293,18 @@ function ClipActions({ onEdit, onTool, onDone }: { onEdit: (tab?: string) => voi
 				]
 			: []),
 		...(type === "text" ? [{ id: "read-aloud", label: "Read aloud", icon: VoiceIcon, run: () => readAloud() }] : []),
-		...(type !== "audio" ? [{ id: "effects", label: "Effects", icon: MagicWand01Icon, run: () => openTab("effects") }] : []),
+		...(type !== "audio" ? [{ id: "effects", label: "Effects", icon: EffectsToolIcon, run: () => openTab("effects") }] : []),
 		...(type === "video" || type === "image" ? [{ id: "cutout", label: "Cutout", icon: UserIcon, run: () => openTab("chroma") }] : []),
-		...(type === "video" || type === "audio" ? [{ id: "captions", label: "Captions", icon: ClosedCaptionIcon, run: () => { useTranscripts.getState().setView("captions"); onTool("captions"); } }] : []),
+		...(type === "video" || type === "audio" ? [{ id: "captions", label: "Captions", icon: CaptionsToolIcon, run: () => { useTranscripts.getState().setView("captions"); onTool("captions"); } }] : []),
 		...(type === "video" || type === "audio" ? [{ id: "edit-by-text", label: "Edit by text", icon: TextSelectionIcon, run: () => { useTranscripts.getState().setView("text"); onTool("captions"); } }] : []),
-		...(type === "audio" ? [{ id: "beats", label: "Beat sync", icon: MusicNote03Icon, run: () => void fitClipsToBeatsWithToast(editor) }] : []),
+		...(type === "audio" ? [{ id: "beats", label: "Beat sync", icon: SoundsToolIcon, run: () => void fitClipsToBeatsWithToast(editor) }] : []),
 		{ id: "duplicate", label: "Duplicate", icon: Copy01Icon, run: () => invokeAction("duplicate-selected") },
 		{ id: "edit", label: "Edit", icon: Edit02Icon, run: () => onEdit() },
 		{ id: "delete", label: "Delete", icon: Delete02Icon, run: () => invokeAction("delete-selected"), danger: true },
 	];
 	return (
 		<ScrollRow
-			className="bg-background flex h-[76px] shrink-0 items-stretch gap-0.5 overflow-x-auto border-t px-1 py-1 [scrollbar-width:none]"
+			className="bg-background flex h-[72px] shrink-0 items-stretch overflow-x-auto border-t px-1 [scrollbar-width:none]"
 			label="Clip actions"
 			data-clip-actions
 			data-rtl-region
@@ -314,7 +314,7 @@ function ClipActions({ onEdit, onTool, onDone }: { onEdit: (tab?: string) => voi
 				<ToolButton
 					key={action.id}
 					label={action.label}
-					icon={<HugeiconsIcon icon={action.icon} className={cn("size-6", action.danger && "text-destructive")} />}
+					icon={<ActionIcon icon={action.icon} className={cn("size-6", action.danger && "text-destructive")} />}
 					active={false}
 					onClick={action.run}
 				/>
@@ -341,9 +341,9 @@ function ToolButton({
 			type="button"
 			onClick={onClick}
 			className={cn(
-				"flex min-w-[62px] shrink-0 flex-col items-center justify-center gap-1 rounded-xl px-1 text-xs font-medium",
-				active ? "text-primary bg-primary/10" : "text-foreground",
-				highlight && !active && "text-primary",
+				"flex min-w-[4.25rem] shrink-0 flex-col items-center justify-center gap-1.5 px-1 text-xs",
+				active ? "bg-accent text-foreground font-semibold" : "text-foreground/85",
+				highlight && !active && "font-semibold",
 			)}
 		>
 			{icon}

@@ -2,7 +2,7 @@
 
 محرر فيديو لسطح المكتب على Windows، بواجهة عربية، ولا يحتوي على أي ميزات ذكاء اصطناعي. يعمل كله على جهازك.
 
-A free Windows desktop video editor with an Arabic interface. No AI features; everything runs on your device.
+A free Windows desktop video editor with an Arabic interface. Everything runs on your device.
 
 © 2026 AWS ALRAMMAHI. Licensed under LGPL-3.0-or-later. Based on [OpenCut](https://github.com/OpenCut-app/OpenCut-classic) (MIT); see `NOTICE.md` and `README.OpenCut.md`.
 

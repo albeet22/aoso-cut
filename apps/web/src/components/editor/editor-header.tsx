@@ -10,53 +10,59 @@ import {
 	DropdownMenuSeparator,
 	DropdownMenuTrigger,
 } from "../ui/dropdown-menu";
-import Link from "next/link";
 import { RenameProjectDialog } from "@/project/components/rename-project-dialog";
 import { DeleteProjectDialog } from "@/project/components/delete-project-dialog";
 import { useRouter } from "next/navigation";
-import { FaDiscord } from "react-icons/fa6";
 import { ExportButton } from "./export-button";
-import { ThemeToggle } from "../theme-toggle";
-import { DEFAULT_LOGO_URL } from "@/site/brand";
-import { SOCIAL_LINKS } from "@/site/social";
 import { toast } from "sonner";
 import { useEditor } from "@/editor/use-editor";
-import { CommandIcon, LanguageSkillIcon, Logout05Icon, Sun03Icon } from "@hugeicons/core-free-icons";
-import { useTheme } from "next-themes";
-import { getLanguage, setLanguage } from "@/i18n/language";
+import { ArrowTurnBackwardIcon, ArrowTurnForwardIcon, CommandIcon, Logout05Icon } from "@hugeicons/core-free-icons";
 import { SearchEverythingButton } from "@/search/search-everything";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ShortcutsDialog } from "@/actions/components/shortcuts-dialog";
-import Image from "next/image";
 import { cn } from "@/utils/ui";
-import { LanguageSwitch } from "@/i18n/language-switch";
+import { invokeAction } from "@/actions";
+import { LogoMark } from "@/components/logo-mark";
+import { AboutDialog, PreferenceItems } from "@/components/app-preferences";
 
 export function EditorHeader() {
 	return (
-		<header className="bg-background flex h-[3.4rem] items-center justify-between px-3 pt-0.5">
-			<div className="flex items-center gap-1">
+		<header className="bg-background border-well flex h-12 shrink-0 items-center justify-between border-b-2 ps-2 pe-2.5 max-[820px]:h-14">
+			<div className="flex min-w-0 items-center gap-0.5">
 				<ProjectDropdown />
 				<EditableProjectName />
 			</div>
-			<nav className="flex items-center gap-2">
-				<SearchEverythingButton className="size-10" />
-				{/* On phones these two live in the logo menu, to give the top bar room. */}
+			<nav className="flex shrink-0 items-center gap-1">
+				{/* On phones undo and redo sit under the preview, by the thumb. */}
 				<span className="contents max-[820px]:hidden">
-					<LanguageSwitch />
+					<HistoryButtons />
 				</span>
+				<SearchEverythingButton className="size-9" />
+				<span className="w-1.5" />
 				<ExportButton />
-				<span className="contents max-[820px]:hidden">
-					<ThemeToggle />
-				</span>
 			</nav>
 		</header>
 	);
 }
 
+function HistoryButtons() {
+	const canUndo = useEditor((e) => e.command.canUndo());
+	const canRedo = useEditor((e) => e.command.canRedo());
+	return (
+		<span className="flex items-center" dir="ltr">
+			<Button variant="text" size="icon" className="size-9" aria-label="Undo" title="Undo" disabled={!canUndo} onClick={() => invokeAction("undo")}>
+				<HugeiconsIcon icon={ArrowTurnBackwardIcon} className="!size-[1.15rem]" />
+			</Button>
+			<Button variant="text" size="icon" className="size-9" aria-label="Redo" title="Redo" disabled={!canRedo} onClick={() => invokeAction("redo")}>
+				<HugeiconsIcon icon={ArrowTurnForwardIcon} className="!size-[1.15rem]" />
+			</Button>
+		</span>
+	);
+}
+
 function ProjectDropdown() {
-	const { resolvedTheme, setTheme } = useTheme();
 	const [openDialog, setOpenDialog] = useState<
-		"delete" | "rename" | "shortcuts" | null
+		"delete" | "rename" | "shortcuts" | "about" | null
 	>(null);
 	const [isExiting, setIsExiting] = useState(false);
 	const router = useRouter();
@@ -122,17 +128,11 @@ function ProjectDropdown() {
 		<>
 			<DropdownMenu>
 				<DropdownMenuTrigger asChild>
-					<Button variant="ghost" size="icon" className="p-1 rounded-sm size-8">
-						<Image
-							src={DEFAULT_LOGO_URL}
-							alt="Project thumbnail"
-							width={32}
-							height={32}
-							className="invert dark:invert-0 size-5"
-						/>
+					<Button variant="ghost" size="icon" className="size-9 rounded-md max-[820px]:size-10" aria-label="AOSO CUT menu" title="AOSO CUT menu" data-app-menu>
+						<LogoMark className="!size-6" />
 					</Button>
 				</DropdownMenuTrigger>
-				<DropdownMenuContent align="start" className="z-100 w-44">
+				<DropdownMenuContent align="start" className="z-100 w-56" data-rtl-region>
 					<DropdownMenuItem
 						onClick={handleExit}
 						disabled={isExiting}
@@ -148,35 +148,12 @@ function ProjectDropdown() {
 						Shortcuts
 					</DropdownMenuItem>
 
-					{/* Phones: the language and theme buttons are here instead of the top bar. */}
-					<DropdownMenuItem
-						className="min-[821px]:hidden"
-						onClick={() => setLanguage(getLanguage() === "ar" ? "en" : "ar")}
-						icon={<HugeiconsIcon icon={LanguageSkillIcon} />}
-					>
-						<span translate="no" data-no-translate>{getLanguage() === "ar" ? "English" : "العربية"}</span>
-					</DropdownMenuItem>
-					<DropdownMenuItem
-						className="min-[821px]:hidden"
-						onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
-						icon={<HugeiconsIcon icon={Sun03Icon} />}
-					>
-						{resolvedTheme === "dark" ? "Light theme" : "Dark theme"}
-					</DropdownMenuItem>
-
 					<DropdownMenuSeparator />
 
-					<DropdownMenuItem asChild icon={<FaDiscord className="size-4!" />}>
-						<Link
-							href={SOCIAL_LINKS.discord}
-							target="_blank"
-							rel="noopener noreferrer"
-						>
-							Discord
-						</Link>
-					</DropdownMenuItem>
+					<PreferenceItems onAbout={() => setOpenDialog("about")} />
 				</DropdownMenuContent>
 			</DropdownMenu>
+			<AboutDialog open={openDialog === "about"} onOpenChange={(isOpen) => setOpenDialog(isOpen ? "about" : null)} />
 			<RenameProjectDialog
 				isOpen={openDialog === "rename"}
 				onOpenChange={(isOpen) => setOpenDialog(isOpen ? "rename" : null)}
@@ -267,7 +244,7 @@ function EditableProjectName() {
 			onKeyDown={handleKeyDown}
 			style={{ fieldSizing: "content" }}
 			className={cn(
-				"text-[0.9rem] h-8 px-2 py-1 rounded-sm bg-transparent outline-none cursor-pointer hover:bg-accent hover:text-accent-foreground",
+				"h-8 min-w-0 max-w-[24rem] cursor-pointer truncate rounded-md bg-transparent px-2 py-1 text-sm font-semibold outline-none hover:bg-accent max-[820px]:max-w-[38vw] max-[820px]:text-base",
 				isEditing && "ring-1 ring-ring cursor-text hover:bg-transparent",
 			)}
 		/>

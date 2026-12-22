@@ -53,13 +53,13 @@ export function CutoutSection({ element, trackId }: { element: VideoElement | Im
 				: null;
 
 	return (
-		<div className="from-primary/15 m-3 flex flex-col gap-3 rounded-xl border bg-gradient-to-br to-transparent p-3" data-cutout>
+		<div className="flex flex-col gap-4 border-b p-4" data-cutout>
 			<div className="flex flex-col gap-0.5">
 				<span className="text-sm font-semibold">Remove background</span>
 				<span className="text-muted-foreground text-xs">
 					{element.type === "video"
-						? "Cuts out the subject in every frame. Works on this device: nothing is uploaded."
-						: "Cuts out the subject. Works on this device: nothing is uploaded."}
+						? "Cuts out the subject in every frame, on this device."
+						: "Cuts out the subject, on this device."}
 				</span>
 			</div>
 			<div className="flex gap-1.5">
@@ -71,15 +71,15 @@ export function CutoutSection({ element, trackId }: { element: VideoElement | Im
 						aria-pressed={subject === m.id}
 						onClick={() => setSubject(m.id)}
 						className={cn(
-							"rounded-full border px-3 py-1.5 text-xs disabled:opacity-50",
-							subject === m.id ? "border-primary bg-primary/15 text-primary" : "border-border",
+							"rounded-md border border-transparent px-3 py-1.5 text-xs disabled:opacity-50",
+							subject === m.id ? "border-transparent bg-foreground text-background font-medium" : "border-transparent bg-accent hover:bg-muted",
 						)}
 					>
 						{m.label}
 					</button>
 				))}
 			</div>
-			<span className="text-muted-foreground -mt-1 text-xs">{model.hint}</span>
+			<span className="text-muted-foreground -mt-2 text-xs">{model.hint}</span>
 			{status ? (
 				<div className="flex flex-col gap-2" data-cutout-progress>
 					<span className="text-xs">{status.text}</span>

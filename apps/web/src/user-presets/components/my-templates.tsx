@@ -47,16 +47,16 @@ export function MyTemplates() {
 	};
 
 	return (
-		<div className="flex flex-col gap-2 rounded-lg border p-3" data-my-templates>
+		<div className="flex flex-col gap-3 border-b pb-5" data-my-templates>
 			<div className="flex items-center justify-between gap-2">
-				<span className="text-sm font-medium">My templates</span>
+				<span className="text-sm font-semibold">My templates</span>
 				<Button size="sm" variant="outline" disabled={busy || !activeId} onClick={() => void save()}>
-					Save this project as a template
+					Save as template
 				</Button>
 			</div>
 			{mine.length === 0 ? (
 				<p className="text-muted-foreground text-xs">
-					Make a video you like, save it as a template, then start new projects from it with the same look, texts and music.
+					Save this project to start others with the same look, texts and music.
 				</p>
 			) : (
 				<div className="grid grid-cols-2 gap-2">
@@ -67,7 +67,7 @@ export function MyTemplates() {
 							disabled={busy}
 							onClick={() => void start(template.id)}
 							title="Start a new project from this template"
-							className="hover:border-primary flex flex-col gap-1 overflow-hidden rounded-md border text-start disabled:opacity-50"
+							className="hover:bg-accent flex flex-col gap-1 overflow-hidden rounded-md p-1 text-start disabled:opacity-50"
 						>
 							{template.thumbnail ? (
 								<img src={template.thumbnail} alt={template.name} className="aspect-video w-full object-cover" />

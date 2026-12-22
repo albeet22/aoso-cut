@@ -126,7 +126,7 @@ export async function syncByAudio(editor: EditorCore): Promise<void> {
 			blocked.length ? `Put on its own track first: ${blocked.join(", ")}` : "",
 		]
 			.filter(Boolean)
-			.join(" · ");
+			.join(", ");
 		if (moves.size > 0) toast.success(`Synced ${moves.size} of ${clips.length - 1} clips`, { id: toastId, description: notes || undefined });
 		else toast.error("Couldn't sync the clips", { id: toastId, description: notes || undefined });
 	} catch (error) {

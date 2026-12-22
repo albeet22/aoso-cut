@@ -5,6 +5,7 @@
 
 import { useNearViewport } from "@/hooks/use-near-viewport";
 import { useQueuedPreview } from "@/hooks/preview-queue";
+import { type PreviewFrames, usePreviewFrames } from "@/preview-art/frames";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { PanelView } from "@/components/editor/panels/assets/views/base-panel";
@@ -112,6 +113,7 @@ function removeTransition({ editor, targets }: { editor: EditorCore; targets: Ta
 
 export function TransitionsView() {
 	const editor = useEditor();
+	const frames = usePreviewFrames();
 	const [query, setQuery] = usePanelQuery();
 	const dragStartDuration = useRef<number | null>(null);
 	// Re-render when selection, playhead or the timeline changes.
@@ -176,7 +178,7 @@ export function TransitionsView() {
 
 	return (
 		<PanelView title="Transitions" contentClassName="flex flex-col gap-4 pb-4">
-			<div className="bg-muted/40 rounded-md border p-3">
+			<div className="border-b pb-4">
 				{targets.length === 0 ? (
 					<p className="text-muted-foreground text-xs">
 						Select a clip on the timeline. The transition plays on the cut
@@ -262,8 +264,8 @@ export function TransitionsView() {
 			<input
 				value={query}
 				onChange={(event) => setQuery(event.target.value)}
-				placeholder="Search transitions..."
-				className="bg-muted/60 h-8 rounded-md border px-3 text-sm outline-none focus:ring-1 focus:ring-ring"
+				placeholder="Search transitions"
+				className="bg-input border-border/60 focus:border-foreground/50 h-9 rounded-md border px-3 text-sm outline-none"
 			/>
 
 			{TRANSITION_GROUPS.map((group) => {
@@ -280,6 +282,7 @@ export function TransitionsView() {
 								<TransitionCard
 									key={definition.id}
 									definition={definition}
+									frames={frames}
 									isActive={current?.type === definition.id}
 									onPick={handlePick}
 								/>
@@ -297,12 +300,19 @@ export function TransitionsView() {
 	);
 }
 
+/** The moment a still card shows: halfway, or just before a dip hides the picture completely. */
+function restPoint(definition: TransitionDefinition): number {
+	return /dip|flash/.test(definition.id) ? 0.27 : 0.5;
+}
+
 function TransitionCard({
 	definition,
+	frames,
 	isActive,
 	onPick,
 }: {
 	definition: TransitionDefinition;
+	frames: PreviewFrames | null;
 	isActive: boolean;
 	onPick: (definition: TransitionDefinition) => void;
 }) {
@@ -312,26 +322,26 @@ function TransitionCard({
 
 	useQueuedPreview({
 		canvasRef,
-		key: `transition:${definition.id}`,
-		enabled: near && !isHovered,
-		draw: (canvas) => drawTransitionPreview({ canvas, definition, p: 0.5 }),
+		key: `transition:${definition.id}:${frames?.key}`,
+		enabled: near && !isHovered && frames !== null,
+		draw: (canvas) => frames && drawTransitionPreview({ canvas, definition, frames, p: restPoint(definition) }),
 	});
 
 	useEffect(() => {
 		const canvas = canvasRef.current;
-		if (!canvas || !near || !isHovered) return;
+		if (!canvas || !near || !isHovered || !frames) return;
 		let frame = 0;
 		const started = performance.now();
 		const loop = (now: number) => {
 			// 0.4s of A, 1s transition, 0.4s of B.
 			const cycle = ((now - started) / 1000) % 1.8;
 			const p = Math.min(1, Math.max(0, (cycle - 0.4) / 1.0));
-			drawTransitionPreview({ canvas, definition, p });
+			drawTransitionPreview({ canvas, definition, frames, p });
 			frame = requestAnimationFrame(loop);
 		};
 		frame = requestAnimationFrame(loop);
 		return () => cancelAnimationFrame(frame);
-	}, [definition, isHovered, near]);
+	}, [definition, isHovered, near, frames]);
 
 	return (
 		<button
@@ -340,8 +350,8 @@ function TransitionCard({
 			onMouseEnter={() => setIsHovered(true)}
 			onMouseLeave={() => setIsHovered(false)}
 			className={cn(
-				"group flex flex-col gap-1 rounded-md p-1 text-left transition-colors hover:bg-accent",
-				isActive && "bg-primary/10 ring-1 ring-primary",
+				"group flex flex-col gap-1 rounded-md p-1 text-start transition-colors hover:bg-accent",
+				isActive && "bg-accent ring-foreground ring-1",
 			)}
 			title={definition.name}
 		>
@@ -357,37 +367,6 @@ function TransitionCard({
 }
 
 // ---------------------------------------------------------------- preview
-const previewSlides = new Map<string, HTMLCanvasElement>();
-
-function getSlide(label: "A" | "B", width: number, height: number): HTMLCanvasElement {
-	const key = `${label}:${width}x${height}`;
-	const cached = previewSlides.get(key);
-	if (cached) return cached;
-	const canvas = document.createElement("canvas");
-	canvas.width = width;
-	canvas.height = height;
-	const ctx = canvas.getContext("2d");
-	if (ctx) {
-		const g = ctx.createLinearGradient(0, 0, width, height);
-		if (label === "A") {
-			g.addColorStop(0, "#2f6bff");
-			g.addColorStop(1, "#7a3cff");
-		} else {
-			g.addColorStop(0, "#ff7a1a");
-			g.addColorStop(1, "#ffd23f");
-		}
-		ctx.fillStyle = g;
-		ctx.fillRect(0, 0, width, height);
-		ctx.fillStyle = "rgba(255,255,255,0.9)";
-		ctx.font = `bold ${Math.round(height * 0.5)}px sans-serif`;
-		ctx.textAlign = "center";
-		ctx.textBaseline = "middle";
-		ctx.fillText(label, width / 2, height / 2 + height * 0.03);
-	}
-	previewSlides.set(key, canvas);
-	return canvas;
-}
-
 function drawLayer({
 	ctx,
 	slide,
@@ -446,10 +425,12 @@ function drawLayer({
 function drawTransitionPreview({
 	canvas,
 	definition,
+	frames,
 	p,
 }: {
 	canvas: HTMLCanvasElement;
 	definition: TransitionDefinition;
+	frames: PreviewFrames;
 	p: number;
 }) {
 	const ctx = canvas.getContext("2d");
@@ -458,6 +439,6 @@ function drawTransitionPreview({
 	ctx.clearRect(0, 0, width, height);
 	ctx.fillStyle = "#000";
 	ctx.fillRect(0, 0, width, height);
-	drawLayer({ ctx, slide: getSlide("A", width, height), frame: definition.outgoing(p), width, height });
-	drawLayer({ ctx, slide: getSlide("B", width, height), frame: definition.incoming(p), width, height });
+	drawLayer({ ctx, slide: frames.a, frame: definition.outgoing(p), width, height });
+	drawLayer({ ctx, slide: frames.b, frame: definition.incoming(p), width, height });
 }

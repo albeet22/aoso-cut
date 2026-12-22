@@ -159,7 +159,7 @@ export function ShareDialog() {
 									onClick={() => void openSite(s.id)}
 									className={cn(
 										"flex items-center justify-center gap-1.5 rounded-md border px-2 py-1.5 text-xs font-medium",
-										site === s.id ? "border-primary bg-primary/10" : "hover:bg-accent",
+										site === s.id ? "border-transparent bg-foreground text-background font-medium" : "border-transparent bg-accent hover:bg-muted",
 									)}
 								>
 									<span className="size-2.5 rounded-full" style={{ background: s.color }} />

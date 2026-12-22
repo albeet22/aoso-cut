@@ -62,6 +62,7 @@ export function RecordButton({ disabled }: { disabled?: boolean }) {
 	return (
 		<>
 			<Button
+				aria-label="Record"
 				variant="outline"
 				size="sm"
 				disabled={disabled}
@@ -69,7 +70,7 @@ export function RecordButton({ disabled }: { disabled?: boolean }) {
 				className="items-center justify-center gap-1.5"
 			>
 				<HugeiconsIcon icon={RecordIcon} />
-				Record
+				<span className="@max-[16rem]/head:hidden">Record</span>
 			</Button>
 			{open && <RecordDialog onClose={() => setOpen(false)} />}
 		</>
@@ -221,7 +222,7 @@ function RecordDialog({ onClose }: { onClose: () => void }) {
 													) : (
 														<div className="bg-muted aspect-video w-full rounded" />
 													)}
-													<span className="truncate text-xs">{s.kind === "screen" ? `Screen · ${s.name}` : s.name}</span>
+													<span className="truncate text-xs">{s.kind === "screen" ? `Screen, ${s.name}` : s.name}</span>
 												</button>
 											))}
 										</div>

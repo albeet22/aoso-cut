@@ -113,8 +113,8 @@ export function TextTransparencySection({ element, trackId }: { element: TextEle
 						type="button"
 						onClick={() => set(kind, step / 100, true)}
 						className={cn(
-							"flex-1 rounded-full border px-2 py-1 text-xs tabular-nums",
-							Math.round(value * 100) === step ? "border-primary bg-primary/15 text-primary" : "border-border",
+							"flex-1 rounded-md border border-transparent px-2.5 py-1.5 text-xs tabular-nums",
+							Math.round(value * 100) === step ? "border-transparent bg-foreground text-background font-medium" : "border-transparent bg-accent hover:bg-muted",
 						)}
 					>
 						<span dir="ltr">{`${step}%`}</span>

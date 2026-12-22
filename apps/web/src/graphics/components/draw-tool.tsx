@@ -190,7 +190,7 @@ function DrawOverlay({ onClose }: { onClose: () => void }) {
 						key={p.id}
 						type="button"
 						onClick={() => setPen(p.id)}
-						className={cn("rounded px-1.5 py-0.5 text-xs", pen === p.id ? "bg-primary/15 text-primary" : "hover:bg-accent")}
+						className={cn("rounded px-1.5 py-0.5 text-xs", pen === p.id ? "bg-muted" : "hover:bg-accent")}
 					>
 						{p.label}
 					</button>
@@ -202,7 +202,7 @@ function DrawOverlay({ onClose }: { onClose: () => void }) {
 						type="button"
 						aria-label={`Size ${s}`}
 						onClick={() => setSize(s)}
-						className={cn("flex size-6 items-center justify-center rounded", size === s ? "bg-primary/15" : "hover:bg-accent")}
+						className={cn("flex size-6 items-center justify-center rounded", size === s ? "bg-muted" : "hover:bg-accent")}
 					>
 						<span className="rounded-full bg-current" style={{ width: Math.min(16, s), height: Math.min(16, s) }} />
 					</button>

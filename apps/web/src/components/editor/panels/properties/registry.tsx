@@ -13,6 +13,7 @@ import type {
 	TimelineElement,
 } from "@/timeline";
 import type { MediaAsset } from "@/media/types";
+import { EffectsToolIcon } from "@/components/editor/tool-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
 	TextFontIcon,
@@ -20,7 +21,6 @@ import {
 	RainDropIcon,
 	ColorPickerIcon,
 	MusicNote03Icon,
-	MagicWand05Icon,
 	DashboardSpeed02Icon,
 	PaintBoardIcon,
 	Target02Icon,
@@ -249,7 +249,7 @@ function buildClipEffectsTab({
 	return {
 		id: "effects",
 		label: "Effects",
-		icon: <HugeiconsIcon icon={MagicWand05Icon} size={16} />,
+		icon: <EffectsToolIcon />,
 		content: ({ trackId }) => (
 			<ClipEffectsTab element={element} trackId={trackId} />
 		),
@@ -298,7 +298,7 @@ function buildStandaloneEffectTab({
 	return {
 		id: "effects",
 		label: "Effects",
-		icon: <HugeiconsIcon icon={MagicWand05Icon} size={16} />,
+		icon: <EffectsToolIcon />,
 		content: ({ trackId }) => (
 			<StandaloneEffectTab element={element} trackId={trackId} />
 		),

@@ -1,4 +1,5 @@
 import type { EditorCore } from "@/core";
+import type { TCanvasSize } from "@/project/types";
 import type {
 	TProject,
 	TProjectMetadata,
@@ -103,7 +104,8 @@ export class ProjectManager {
 		this.editor.selection.clearSelection();
 	}
 
-	async createNewProject({ name }: { name: string }): Promise<string> {
+	/** `canvasSize`: a frame picked beforehand; without it the first clip sets the frame. */
+	async createNewProject({ name, canvasSize }: { name: string; canvasSize?: TCanvasSize }): Promise<string> {
 		await this.leaveCurrentProject();
 		const mainScene = buildDefaultScene({ name: "Main scene", isMain: true });
 		const newProject: TProject = {
@@ -118,8 +120,9 @@ export class ProjectManager {
 			currentSceneId: mainScene.id,
 			settings: {
 				fps: DEFAULT_FPS,
-				canvasSize: DEFAULT_CANVAS_SIZE,
+				canvasSize: canvasSize ?? DEFAULT_CANVAS_SIZE,
 				canvasSizeMode: "preset",
+				...(canvasSize ? { canvasChosen: true } : {}),
 				lastCustomCanvasSize: null,
 				originalCanvasSize: null,
 				background: {

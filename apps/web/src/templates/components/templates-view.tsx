@@ -83,7 +83,7 @@ export function TemplatesView() {
 	};
 
 	return (
-		<PanelView title="Templates" contentClassName="flex flex-col gap-3 pb-4">
+		<PanelView title="Templates" contentClassName="flex flex-col gap-4 pb-4">
 			<input
 				ref={input}
 				type="file"
@@ -107,26 +107,21 @@ export function TemplatesView() {
 					<MyTemplates />
 				</>
 			)}
-			<p className="text-muted-foreground text-xs">
-				Pick photos or videos and a ready-made video is built on the timeline. Everything stays editable.
-			</p>
+			<p className="text-muted-foreground text-xs">Choose photos or videos and the template builds the video for you.</p>
 			{templates.map((template) => (
-				<div key={template.id} className="flex flex-col gap-2 rounded-lg border p-3" data-template-id={template.id} data-search-target={`template:${template.id}`}>
-					<div className="flex items-baseline justify-between gap-2">
-						<span className="text-sm font-medium">{template.name}</span>
-						<span className="text-muted-foreground text-xs" dir="ltr">
-							{template.min === template.max ? `${template.min}` : `${template.min}–${template.max}`}
-						</span>
+				<div key={template.id} className="flex flex-col gap-2 border-b pb-4 last:border-b-0" data-template-id={template.id} data-search-target={`template:${template.id}`}>
+					<div className="flex flex-col">
+						<span className="text-sm font-semibold">{template.name}</span>
+						<span className="text-muted-foreground text-xs">{template.hint}</span>
 					</div>
-					<span className="text-muted-foreground text-xs">{template.hint}</span>
 					<div className="flex gap-2">
-						<Button size="sm" disabled={busy !== null} onClick={() => pickFiles(template)}>
+						<Button size="sm" variant="secondary" disabled={busy !== null} title={template.min === template.max ? `${template.min}` : `${template.min}–${template.max}`} onClick={() => pickFiles(template)}>
 							Choose photos/videos
 						</Button>
 						{visual.length >= template.min && (
 							<Button
 								size="sm"
-								variant="outline"
+								variant="ghost"
 								disabled={busy !== null}
 								onClick={() => void run(template, visual)}
 							>

@@ -138,7 +138,7 @@ export function BuiltInSoundsView() {
 											type="button"
 											aria-label={playing === sfx.id ? "Stop" : "Play"}
 											onClick={() => play(sfx)}
-											className="bg-primary/10 text-primary flex size-7 shrink-0 items-center justify-center rounded-full"
+											className="bg-accent flex size-8 shrink-0 items-center justify-center rounded-md"
 										>
 											<HugeiconsIcon icon={playing === sfx.id ? PauseIcon : PlayIcon} size={14} />
 										</button>
@@ -155,7 +155,7 @@ export function BuiltInSoundsView() {
 											title="Add to timeline"
 											disabled={adding !== null}
 											onClick={() => void add(sfx)}
-											className="hover:bg-primary/15 flex size-7 shrink-0 items-center justify-center rounded-md"
+											className="hover:bg-accent flex size-7 shrink-0 items-center justify-center rounded-md"
 										>
 											<HugeiconsIcon icon={PlusSignIcon} size={14} />
 										</button>

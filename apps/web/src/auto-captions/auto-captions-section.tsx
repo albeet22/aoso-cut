@@ -167,23 +167,21 @@ export function AutoCaptionsSection() {
 	const model = CAPTION_MODELS.find((m) => m.id === choices.model) ?? CAPTION_MODELS[0];
 
 	return (
-		<div className="from-primary/15 flex flex-col gap-3 rounded-xl border bg-gradient-to-br to-transparent p-3" data-auto-captions>
+		<div className="flex flex-col gap-5" data-auto-captions>
 			<div className="flex flex-col gap-0.5">
 				<span className="text-sm font-semibold">Auto captions</span>
-				<span className="text-muted-foreground text-xs">
-					Turns the speech in your video into captions. Works on this device: nothing is uploaded.
-				</span>
+				<span className="text-muted-foreground text-xs">Writes down what is said in your video, on this device.</span>
 			</div>
 
 			<Chips label="Spoken language" value={choices.language} options={CAPTION_LANGUAGES} onChange={(language) => choose({ language })} disabled={busy} />
 			<Chips
 				label="Speech model"
 				value={choices.model}
-				options={CAPTION_MODELS.map((m) => ({ id: m.id, label: `${m.label} · ${useGpu ? m.gpuSize : m.size} MB` }))}
+				options={CAPTION_MODELS.map((m) => ({ id: m.id, label: `${m.label}, ${useGpu ? m.gpuSize : m.size} MB` }))}
 				onChange={(id) => choose({ model: id })}
 				disabled={busy}
 			/>
-			<span className="text-muted-foreground -mt-2 text-xs">{model.hint}</span>
+			<span className="text-muted-foreground -mt-3 text-xs">{model.hint}</span>
 			{hasGpu && (
 				<label className="flex items-start gap-2 text-xs" data-auto-captions-gpu>
 					<input type="checkbox" className="mt-0.5" checked={choices.gpu} onChange={(e) => choose({ gpu: e.target.checked })} disabled={busy} />
@@ -269,8 +267,8 @@ export function Chips<T extends string | number>({
 						aria-pressed={value === option.id}
 						onClick={() => onChange(option.id)}
 						className={cn(
-							"rounded-full border px-3 py-1.5 text-xs disabled:opacity-50",
-							value === option.id ? "border-primary bg-primary/15 text-primary" : "border-border",
+							"rounded-md border border-transparent px-3 py-1.5 text-xs disabled:opacity-50",
+							value === option.id ? "border-transparent bg-foreground text-background font-medium" : "border-transparent bg-accent hover:bg-muted",
 						)}
 					>
 						{option.label}

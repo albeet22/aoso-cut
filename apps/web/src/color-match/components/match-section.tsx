@@ -79,7 +79,7 @@ export function ColorMatchSection({
 							onChange={(e) => setReferenceId(e.target.value)}
 						>
 							{candidates.map((c) => (
-								<option key={c.id} value={c.id}>{`${c.name} · ${clock(c.startTime)}`}</option>
+								<option key={c.id} value={c.id}>{`${c.name}, ${clock(c.startTime)}`}</option>
 							))}
 						</select>
 						<div className="flex justify-between text-xs">

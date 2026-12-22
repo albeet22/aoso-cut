@@ -18,6 +18,7 @@ import { patternCraftGradients } from "@/data/colors/pattern-craft";
 import { colors } from "@/data/colors/solid";
 import { syntaxUIGradients } from "@/data/colors/syntax-ui";
 import { useEditor } from "@/editor/use-editor";
+import { usePreviewFrames } from "@/preview-art/frames";
 import { effectPreviewService } from "@/services/renderer/effect-preview";
 import { cn } from "@/utils/ui";
 import { AnimatedBackgroundPicker } from "@/background/animated/picker";
@@ -42,29 +43,24 @@ const BlurPreview = memo(
 	}) => {
 		const canvasRef = useRef<HTMLCanvasElement>(null);
 
+		const picture = usePreviewFrames()?.a ?? null;
+
 		useEffect(() => {
-			const renderPreview = () => {
-				if (!canvasRef.current) return;
-
-				effectPreviewService.renderPreview({
-					effectType: "blur",
-					params: { intensity: blur.value },
-					targetCanvas: canvasRef.current,
-					uniformDimensions: BLUR_PREVIEW_UNIFORM_DIMENSIONS,
-				});
-			};
-
-			renderPreview();
-			return effectPreviewService.onPreviewImageReady({
-				callback: renderPreview,
+			if (!canvasRef.current || !picture) return;
+			effectPreviewService.setPicture(picture);
+			effectPreviewService.renderPreview({
+				effectType: "blur",
+				params: { intensity: blur.value },
+				targetCanvas: canvasRef.current,
+				uniformDimensions: BLUR_PREVIEW_UNIFORM_DIMENSIONS,
 			});
-		}, [blur.value]);
+		}, [blur.value, picture]);
 
 		return (
 			<button
 				className={cn(
-					"border-foreground/15 hover:border-primary relative aspect-square size-20 cursor-pointer overflow-hidden rounded-sm border",
-					isSelected && "border-primary border-2",
+					"border-transparent hover:border-foreground/50 relative aspect-square size-20 cursor-pointer overflow-hidden rounded-sm border",
+					isSelected && "border-foreground border-2",
 				)}
 				onClick={onSelect}
 				type="button"
@@ -106,10 +102,10 @@ const BackgroundPreviews = memo(
 					<button
 						key={bg}
 						className={cn(
-							"border-foreground/15 hover:border-primary aspect-square size-20 cursor-pointer rounded-sm border",
+							"border-transparent hover:border-foreground/50 aspect-square size-20 cursor-pointer rounded-sm border",
 							isColorBackground &&
 								bg.toLowerCase() === currentBackgroundColor.toLowerCase() &&
-								"border-primary border-2",
+								"border-foreground border-2",
 						)}
 						style={
 							useBackgroundColor
@@ -155,8 +151,8 @@ function CustomColorPreview({
 			<PopoverTrigger asChild>
 				<button
 					className={cn(
-						"border-foreground/15 hover:border-primary relative aspect-square size-20 cursor-pointer overflow-hidden rounded-sm border",
-						isSelected && "border-primary border-2",
+						"border-transparent hover:border-foreground/50 relative aspect-square size-20 cursor-pointer overflow-hidden rounded-sm border",
+						isSelected && "border-foreground border-2",
 					)}
 					type="button"
 					aria-label="Pick a custom background color"

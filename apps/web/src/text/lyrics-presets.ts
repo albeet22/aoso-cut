@@ -40,7 +40,7 @@ const add = (font: string, look: (typeof LOOKS)[number], sample: string, arabic:
 	const [name, color, glowColor, glowSize, style] = look;
 	LYRICS_TEXT_PRESETS.push({
 		id: `lyrics-${slug(font)}-${slug(name)}`,
-		name: `${name} · ${font}`,
+		name: `${name}, ${font}`,
 		group: "lyrics",
 		sample,
 		params: {

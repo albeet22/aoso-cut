@@ -3,7 +3,7 @@
   "appName": "AOSO CUT",
   "webDir": "../apps/web/out",
   "android": {
-    "backgroundColor": "#0a0a0a",
+    "backgroundColor": "#131313",
     "allowMixedContent": false,
     "captureInput": true,
     "adjustMarginsForEdgeToEdge": "force"

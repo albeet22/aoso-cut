@@ -589,11 +589,10 @@ function AudioItem({ sound, isPlaying, onPlay }: AudioItemProps) {
 		<div className="group flex items-center gap-3 opacity-100 hover:opacity-75">
 			<button
 				type="button"
-				className="flex min-w-0 flex-1 items-center gap-3 text-left"
+				className="flex min-w-0 flex-1 items-center gap-3 text-start"
 				onClick={handleClick}
 			>
-				<div className="bg-accent relative flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-md">
-					<div className="from-primary/20 absolute inset-0 bg-gradient-to-br to-transparent" />
+				<div className="bg-accent relative flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-md">
 					{isPlaying ? (
 						<HugeiconsIcon icon={PauseIcon} className="size-5" />
 					) : (
@@ -624,7 +623,7 @@ function AudioItem({ sound, isPlaying, onPlay }: AudioItemProps) {
 					size="icon"
 					className={`hover:text-foreground w-auto !opacity-100 ${
 						isSaved
-							? "text-red-500 hover:text-red-600"
+							? "text-foreground"
 							: "text-muted-foreground"
 					}`}
 					onClick={handleSaveClick}

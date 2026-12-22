@@ -118,7 +118,7 @@ const MORE_TEXT_PRESETS: TextPreset[] = [
 			const [pairName, glowColour] = PAIRS[(i * 2 + k) % PAIRS.length];
 			return {
 				id: `gen-neon-${slugOf(font)}-${k}`,
-				name: `Neon ${pairName.toLowerCase()} · ${font}`,
+				name: `Neon ${pairName.toLowerCase()}, ${font}`,
 				group: "neon",
 				sample: "OPEN LATE",
 				params: { fontFamily: font, fontSize: 16, color: "#ffffff", "glow.enabled": true, "glow.color": glowColour, "glow.size": 30, "stroke.width": 0, ...NO_BOX, ...NO_SHADOW },
@@ -130,7 +130,7 @@ const MORE_TEXT_PRESETS: TextPreset[] = [
 		const [pairName, bg, fg] = PAIRS[(i + 2) % PAIRS.length];
 		return {
 			id: `gen-label-${slugOf(font)}`,
-			name: `${pairName} label · ${font}`,
+			name: `${pairName} label, ${font}`,
 			group: "labels",
 			sample: "Read more",
 			params: { fontFamily: font, fontSize: 10, color: fg, "stroke.width": 0, ...NO_SHADOW, ...box(bg, i % 3 === 0 ? 100 : i % 3 === 1 ? 20 : 0, 28, 12) },
@@ -140,7 +140,7 @@ const MORE_TEXT_PRESETS: TextPreset[] = [
 		const [pairName, bg] = PAIRS[(i + 7) % PAIRS.length];
 		return {
 			id: `gen-caption-${slugOf(font)}`,
-			name: `Caption ${pairName.toLowerCase()} · ${font}`,
+			name: `Caption ${pairName.toLowerCase()}, ${font}`,
 			group: "captions",
 			sample: "This is a caption",
 			params: { fontFamily: font, fontSize: 8, color: "#ffffff", "stroke.width": 0, ...NO_SHADOW, ...box(`${bg}d9`, 16, 22, 10) },
@@ -160,7 +160,7 @@ const MORE_TEXT_PRESETS: TextPreset[] = [
 	}),
 	...ELEGANT_FONTS.slice(0, 6).map((font, i): TextPreset => ({
 		id: `gen-gold-${slugOf(font)}`,
-		name: `Gold · ${font}`,
+		name: `Gold, ${font}`,
 		group: "elegant",
 		sample: "Gala Night",
 		params: { fontFamily: font, fontSize: 15, color: "#fff1b8", "gradient.enabled": true, "gradient.color": "#c8901e", "gradient.angle": 180 - i * 10, "stroke.width": 0, ...NO_BOX, ...shadow("#00000099", 10, 0, 4) },
@@ -199,7 +199,7 @@ const MORE_TEXT_PRESETS: TextPreset[] = [
 			},
 			{
 				id: `gen-anim-${style}-ar`,
-				name: `${label} · عربي`,
+				name: `${label}, عربي`,
 				group: "animated",
 				sample: "أهلاً بكم في القناة",
 				params: { fontFamily: ARABIC_FONTS[(i * 3) % ARABIC_FONTS.length], fontSize: 16, color: "#ffffff", "stroke.width": 5, "stroke.color": PAIRS[(i + 4) % PAIRS.length][1], ...NO_BOX, ...shadow("#00000088", 0, 3, 5) },

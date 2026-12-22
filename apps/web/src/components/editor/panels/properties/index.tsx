@@ -28,7 +28,7 @@ export function PropertiesPanel() {
 
 	if (selectedElements.length === 0) {
 		return (
-			<div data-rtl-region className="panel bg-background flex h-full flex-col items-center justify-center overflow-hidden rounded-sm border">
+			<div data-rtl-region className="bg-background flex h-full flex-col overflow-hidden">
 				<EmptyView />
 			</div>
 		);
@@ -36,7 +36,7 @@ export function PropertiesPanel() {
 
 	if (selectedElements.length > 1) {
 		return (
-			<div data-rtl-region className="panel bg-background flex h-full flex-col overflow-hidden rounded-sm border">
+			<div data-rtl-region className="bg-background flex h-full flex-col overflow-hidden">
 				<QuickActions count={selectedElements.length} />
 				<LayoutPicker />
 				<div className="flex flex-1 items-center justify-center">
@@ -70,9 +70,9 @@ export function PropertiesPanel() {
 	if (!activeTab) return null;
 
 	return (
-		<div data-rtl-region className="panel bg-background flex h-full overflow-hidden rounded-sm border">
+		<div data-rtl-region className="bg-background flex h-full overflow-hidden [html:not(.lang-ar)_&]:flex-row-reverse">
 			<TooltipProvider delayDuration={0}>
-				<div className="flex shrink-0 flex-col gap-0.5 border-r p-1 scrollbar-hidden overflow-y-auto">
+				<div className="border-well scrollbar-hidden flex shrink-0 flex-col gap-1 overflow-y-auto border-l-2 p-1.5 max-[820px]:border-x">
 					{visibleTabs.map((tab) => (
 						<Tooltip key={tab.id}>
 							<TooltipTrigger asChild>
@@ -87,15 +87,14 @@ export function PropertiesPanel() {
 									}
 									aria-label={tab.label}
 									className={cn(
-										"shrink-0",
-										"h-8 w-8",
+										"size-8 shrink-0",
 										tab.id !== activeTab.id && "text-muted-foreground",
 									)}
 								>
 									{tab.icon}
 								</Button>
 							</TooltipTrigger>
-							<TooltipContent side="right">{tab.label}</TooltipContent>
+							<TooltipContent side="left">{tab.label}</TooltipContent>
 						</Tooltip>
 					))}
 				</div>
@@ -114,7 +113,7 @@ export function PropertiesPanel() {
 function QuickActions({ count }: { count: number }) {
 	const run = (action: TActionWithOptionalArgs) => () => invokeAction(action);
 	return (
-		<div className="flex shrink-0 items-center gap-1 border-b px-2 py-1.5">
+		<div className="flex h-11 shrink-0 items-center gap-1 px-2">
 			<Button variant="ghost" size="sm" className="h-7 gap-1.5 px-2 text-xs" onClick={run("duplicate-selected")}>
 				<HugeiconsIcon icon={Copy01Icon} className="size-3.5" />
 				Duplicate

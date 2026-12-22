@@ -35,6 +35,8 @@ export interface TProjectSettings {
 	fps: FrameRate;
 	canvasSize: TCanvasSize;
 	canvasSizeMode?: "preset" | "custom";
+	/** The person picked this frame: the first clip no longer sets it. */
+	canvasChosen?: boolean;
 	lastCustomCanvasSize?: TCanvasSize | null;
 	originalCanvasSize?: TCanvasSize | null;
 	background: TBackground;

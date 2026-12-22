@@ -2,8 +2,7 @@
 // Copyright (C) 2026 AWS ALRAMMAHI
 "use client";
 
-import { ArrowRightDoubleIcon } from "@hugeicons/core-free-icons";
-import { HugeiconsIcon } from "@hugeicons/react";
+import { TransitionsToolIcon } from "@/components/editor/tool-icons";
 import { useAssetsPanelStore } from "@/components/editor/panels/assets/assets-panel-store";
 import { useEditor } from "@/editor/use-editor";
 import { type TimelineTrack, timelineTimeToSnappedPixels } from "@/timeline";
@@ -41,8 +40,8 @@ export function TransitionJunctions({ track, zoomLevel }: { track: TimelineTrack
 						title={has ? "Change the transition" : "Add a transition"}
 						data-junction={element.id}
 						className={cn(
-							"absolute top-1/2 z-[6] flex size-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-md border shadow-md",
-							has ? "border-primary bg-primary text-primary-foreground" : "border-white/70 bg-white text-neutral-900",
+							"absolute top-1/2 z-[6] flex size-5 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-[3px] after:absolute after:-inset-2 [@media(hover:none)]:size-6",
+							has ? "bg-[#eceae4] text-[#1b1b1a]" : "bg-[#1b1b1a]/85 text-[#eceae4]",
 							nextToSelection && "[@media(hover:hover)]:pointer-events-none [@media(hover:hover)]:opacity-40",
 						)}
 						style={{ left }}
@@ -54,7 +53,7 @@ export function TransitionJunctions({ track, zoomLevel }: { track: TimelineTrack
 							window.dispatchEvent(new CustomEvent(OPEN_TOOL_EVENT, { detail: "transitions" }));
 						}}
 					>
-						<HugeiconsIcon icon={ArrowRightDoubleIcon} className="size-3.5" strokeWidth={2.5} />
+						<TransitionsToolIcon className="size-3.5" />
 					</button>
 				);
 			})}

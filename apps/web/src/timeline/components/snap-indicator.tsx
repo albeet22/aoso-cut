@@ -48,8 +48,8 @@ export function SnapIndicator({
 				data-insert-marker={snapPoint.type === "insert" ? "" : undefined}
 				className={
 					snapPoint.type === "insert"
-						? "bg-primary -ml-px h-full w-1 rounded-full"
-						: "bg-primary/40 h-full w-0.5 opacity-80"
+						? "bg-mark -ml-px h-full w-1 rounded-full"
+						: "bg-mark/40 h-full w-0.5 opacity-80"
 				}
 			/>
 		</div>

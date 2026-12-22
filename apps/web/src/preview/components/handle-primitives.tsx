@@ -126,7 +126,7 @@ export function CircleHandle({
 			onPointerUp={onPointerUp}
 		>
 			<div
-				className={cn("rounded-full", isSelected ? "bg-primary" : "bg-white")}
+				className={cn("rounded-full", isSelected ? "bg-mark" : "bg-white")}
 				style={{ width: size, height: size }}
 			/>
 		</HandleButton>

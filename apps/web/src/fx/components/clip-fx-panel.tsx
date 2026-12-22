@@ -5,6 +5,7 @@
 
 import { useNearViewport } from "@/hooks/use-near-viewport";
 import { useQueuedPreview } from "@/hooks/preview-queue";
+import { type PreviewFrames, usePreviewFrames } from "@/preview-art/frames";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -77,6 +78,7 @@ function newId() {
 
 export function ClipFxPanel() {
 	const editor = useEditor();
+	const frames = usePreviewFrames();
 	const addEffectSet = useUserPresets((state) => state.addEffectSet);
 	const [query, setQuery] = useState("");
 	const dragStart = useRef<Map<string, number>>(new Map());
@@ -135,7 +137,7 @@ export function ClipFxPanel() {
 
 	return (
 		<div className="flex flex-col gap-4">
-			<div className="bg-muted/40 rounded-md border p-3">
+			<div className="border-b pb-4">
 				{targets.length === 0 ? (
 					<p className="text-muted-foreground text-xs">
 						Select a video, image or sticker on the timeline, then tap an effect.
@@ -223,8 +225,8 @@ export function ClipFxPanel() {
 			<input
 				value={query}
 				onChange={(event) => setQuery(event.target.value)}
-				placeholder="Search effects..."
-				className="bg-muted/60 h-8 rounded-md border px-3 text-sm outline-none focus:ring-1 focus:ring-ring"
+				placeholder="Search effects"
+				className="bg-input border-border/60 focus:border-foreground/50 h-9 rounded-md border px-3 text-sm outline-none"
 			/>
 
 			{FX_GROUPS.map((group) => {
@@ -238,6 +240,7 @@ export function ClipFxPanel() {
 								<FxCard
 									key={def.id}
 									def={def}
+									frames={frames}
 									isActive={applied.some((fx) => fx.type === def.id)}
 									onPick={() => add(def)}
 								/>
@@ -254,44 +257,7 @@ export function ClipFxPanel() {
 }
 
 // ---------------------------------------------------------------- previews
-let sampleImage: HTMLCanvasElement | null = null;
-
-function getSample(): HTMLCanvasElement {
-	if (sampleImage) return sampleImage;
-	const c = document.createElement("canvas");
-	c.width = 320;
-	c.height = 180;
-	const ctx = c.getContext("2d");
-	if (ctx) {
-		const sky = ctx.createLinearGradient(0, 0, 0, 180);
-		sky.addColorStop(0, "#3b6fd8");
-		sky.addColorStop(0.6, "#f29a6b");
-		sky.addColorStop(1, "#f7c873");
-		ctx.fillStyle = sky;
-		ctx.fillRect(0, 0, 320, 180);
-		ctx.fillStyle = "#fff4c2";
-		ctx.beginPath();
-		ctx.arc(230, 100, 26, 0, Math.PI * 2);
-		ctx.fill();
-		ctx.fillStyle = "#2c2346";
-		ctx.beginPath();
-		ctx.moveTo(0, 180);
-		ctx.lineTo(0, 120);
-		ctx.lineTo(70, 70);
-		ctx.lineTo(130, 115);
-		ctx.lineTo(190, 80);
-		ctx.lineTo(320, 140);
-		ctx.lineTo(320, 180);
-		ctx.closePath();
-		ctx.fill();
-		ctx.fillStyle = "#463a6b";
-		ctx.fillRect(0, 150, 320, 30);
-	}
-	sampleImage = c;
-	return c;
-}
-
-export function FxCard({ def, isActive, onPick }: { def: FxDefinition; isActive: boolean; onPick: () => void }) {
+export function FxCard({ def, frames, isActive, onPick }: { def: FxDefinition; frames: PreviewFrames | null; isActive: boolean; onPick: () => void }) {
 	const canvasRef = useRef<HTMLCanvasElement>(null);
 	const owner = useRef({});
 	const [isHovered, setIsHovered] = useState(false);
@@ -299,26 +265,26 @@ export function FxCard({ def, isActive, onPick }: { def: FxDefinition; isActive:
 
 	const draw = (canvas: HTMLCanvasElement, time: number) => {
 		const ctx = canvas.getContext("2d");
-		if (!ctx) return;
+		if (!ctx || !frames) return;
 		// Drawn at the card's own size: a quarter of the work of 320 × 180.
 		const out = applyClipFx({
 			owner: owner.current,
-			source: getSample(),
+			source: frames.a,
 			width: canvas.width,
 			height: canvas.height,
 			fx: [{ id: "preview", type: def.id, amount: def.defaultAmount, enabled: true }],
 			time,
-			frameKey: "sample",
+			frameKey: `sample:${frames.key}`,
 		});
 		ctx.clearRect(0, 0, canvas.width, canvas.height);
 		ctx.drawImage(out, 0, 0, canvas.width, canvas.height);
 	};
 	const animating = isHovered && def.animated;
-	useQueuedPreview({ canvasRef, key: `fx:${def.id}`, enabled: near && !animating, draw: (canvas) => draw(canvas, 0.6) });
+	useQueuedPreview({ canvasRef, key: `fx:${def.id}:${frames?.key}`, enabled: near && !animating && frames !== null, draw: (canvas) => draw(canvas, 0.6) });
 
 	useEffect(() => {
 		const canvas = canvasRef.current;
-		if (!canvas || !near || !animating) return;
+		if (!canvas || !near || !animating || !frames) return;
 		let raf = 0;
 		const started = performance.now();
 		const loop = (now: number) => {
@@ -328,7 +294,7 @@ export function FxCard({ def, isActive, onPick }: { def: FxDefinition; isActive:
 		raf = requestAnimationFrame(loop);
 		return () => cancelAnimationFrame(raf);
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [def, animating, near]);
+	}, [def, animating, near, frames]);
 
 	return (
 		<button
@@ -337,8 +303,8 @@ export function FxCard({ def, isActive, onPick }: { def: FxDefinition; isActive:
 			onMouseEnter={() => setIsHovered(true)}
 			onMouseLeave={() => setIsHovered(false)}
 			className={cn(
-				"flex flex-col gap-1 rounded-md p-1 text-left transition-colors hover:bg-accent",
-				isActive && "bg-primary/10 ring-1 ring-primary",
+				"flex flex-col gap-1 rounded-md p-1 text-start transition-colors hover:bg-accent",
+				isActive && "bg-accent ring-foreground ring-1",
 			)}
 			title={def.name}
 		>

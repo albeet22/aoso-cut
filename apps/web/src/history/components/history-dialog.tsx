@@ -48,7 +48,7 @@ export function HistoryDialog({ onClose }: { onClose: () => void }) {
 							type="button"
 							ref={done.length === 0 ? current : undefined}
 							onClick={() => editor.command.jumpTo(-1)}
-							className={cn("flex justify-between px-3 py-1.5 text-start text-sm hover:bg-accent", done.length === 0 && "bg-primary/15 font-medium")}
+							className={cn("flex justify-between px-3 py-1.5 text-start text-sm hover:bg-accent", done.length === 0 && "bg-accent font-medium")}
 						>
 							<span>Start of session</span>
 						</button>
@@ -60,7 +60,7 @@ export function HistoryDialog({ onClose }: { onClose: () => void }) {
 									type="button"
 									ref={isCurrent ? current : undefined}
 									onClick={() => editor.command.jumpTo(i)}
-									className={cn("flex justify-between gap-2 px-3 py-1.5 text-start text-sm hover:bg-accent", isCurrent && "bg-primary/15 font-medium")}
+									className={cn("flex justify-between gap-2 px-3 py-1.5 text-start text-sm hover:bg-accent", isCurrent && "bg-accent font-medium")}
 								>
 									<span className="truncate">{`${i + 1}. ${commandLabel(step.command)}`}</span>
 									<span className="text-muted-foreground shrink-0 text-xs tabular-nums" dir="ltr">

@@ -119,9 +119,9 @@ export default function TermsPage() {
 			</section>
 
 			<section className="flex flex-col gap-3">
-				<h2 className="text-2xl font-semibold">AI Features</h2>
+				<h2 className="text-2xl font-semibold">Captions and voices</h2>
 				<p>
-					AI features like auto captions run entirely in your browser using
+					Automatic captions run entirely in your browser using
 					on-device models. No content is uploaded to any server. These features
 					are optional - you can use OpenCut without them.
 				</p>

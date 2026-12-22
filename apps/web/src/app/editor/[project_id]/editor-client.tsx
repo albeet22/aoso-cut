@@ -23,7 +23,6 @@ import { useEditor } from "@/editor/use-editor";
 import { Cancel01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Button } from "@/components/ui/button";
-import { ChangelogNotification } from "@/changelog/components/changelog-notification";
 import {
 	createPreviewOverlayControl,
 	isPreviewOverlayVisible,
@@ -51,7 +50,7 @@ export default function Editor() {
 		<>
 			<EditorProvider projectId={projectId}>
 				<div
-					className="bg-background flex h-dvh w-screen flex-col overflow-hidden"
+					className="bg-well flex h-dvh w-screen flex-col overflow-hidden"
 					style={{ paddingTop: "var(--app-top)", paddingBottom: "var(--app-bottom)" }}
 				>
 					<DegradedRendererBanner />
@@ -61,7 +60,6 @@ export default function Editor() {
 					</div>
 					<Onboarding />
 					<MigrationDialog />
-					<ChangelogNotification />
 				</div>
 			</EditorProvider>
 		</>
@@ -153,7 +151,7 @@ function EditorLayout() {
 	return (
 		<ResizablePanelGroup
 			direction="vertical"
-			className="size-full gap-[0.18rem]"
+			className="size-full"
 			onLayout={(sizes) => {
 				setPanel({
 					panel: "mainContent",
@@ -173,7 +171,7 @@ function EditorLayout() {
 			>
 				<ResizablePanelGroup
 					direction="horizontal"
-					className="size-full gap-[0.19rem] px-3"
+					className="size-full"
 					onLayout={(sizes) => {
 						setPanel({ panel: "tools", size: sizes[0] ?? panels.tools });
 						setPanel({ panel: "preview", size: sizes[1] ?? panels.preview });
@@ -185,8 +183,8 @@ function EditorLayout() {
 				>
 					<ResizablePanel
 						defaultSize={panels.tools}
-						minSize={15}
-						maxSize={40}
+						minSize={22}
+						maxSize={42}
 						className="min-w-0"
 					>
 						<AssetsPanel />
@@ -225,7 +223,7 @@ function EditorLayout() {
 				defaultSize={panels.timeline}
 				minSize={15}
 				maxSize={70}
-				className="min-h-0 px-3 pb-3"
+				className="min-h-0"
 			>
 				<Timeline />
 			</ResizablePanel>

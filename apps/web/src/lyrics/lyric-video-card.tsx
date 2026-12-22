@@ -13,12 +13,12 @@ export function LyricVideoCard() {
 	const input = useRef<HTMLInputElement>(null);
 	const [busy, setBusy] = useState(false);
 	return (
-		<div className="flex flex-col gap-2 rounded-xl border bg-gradient-to-br from-violet-500/15 to-transparent p-3" data-lyric-video>
-			<span className="text-sm font-semibold">Lyric video</span>
-			<span className="text-muted-foreground text-xs">
-				Pick a song: its words appear line by line in a glowing script over a moving background. The lyrics are heard on this device.
-			</span>
-			<Button disabled={busy} onClick={() => input.current?.click()}>
+		<div className="flex flex-col gap-3 border-b pb-5" data-lyric-video>
+			<div className="flex flex-col">
+				<span className="text-sm font-semibold">Lyric video</span>
+				<span className="text-muted-foreground text-xs">The words of a song, line by line as they are sung.</span>
+			</div>
+			<Button variant="secondary" disabled={busy} onClick={() => input.current?.click()}>
 				Choose a song
 			</Button>
 			<input

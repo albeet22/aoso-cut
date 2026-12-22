@@ -155,7 +155,7 @@ function ColorWheel({
 					onChange(fromEvent(event), true);
 				}}
 				onDoubleClick={() => onChange({ ...value, x: 0, y: 0 }, true)}
-				title="Drag to tint · double-click to reset"
+				title="Drag to tint, double-click to reset"
 			>
 				<span
 					className="pointer-events-none absolute size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow"
@@ -229,7 +229,7 @@ function CurvesSection({ grade, elementId, save }: { grade: ClipGrade; elementId
 								onClick={() => setChannel(c.id)}
 								className={cn(
 									"rounded-md border px-2.5 py-1 text-xs",
-									channel === c.id ? "border-primary bg-primary/10" : "border-border",
+									channel === c.id ? "border-transparent bg-foreground text-background font-medium" : "border-transparent bg-accent hover:bg-muted",
 								)}
 								style={{ color: c.id === "master" ? undefined : c.color }}
 							>
@@ -311,7 +311,7 @@ function CurvesSection({ grade, elementId, save }: { grade: ClipGrade; elementId
 						))}
 					</svg>
 					<span className="text-muted-foreground text-xs">
-						Click to add a point · drag to move · double-click to remove
+						Click to add a point, drag to move, double-click to remove
 					</span>
 				</div>
 			</SectionContent>

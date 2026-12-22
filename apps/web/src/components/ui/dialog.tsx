@@ -37,7 +37,7 @@ const DialogOverlay = React.forwardRef<
 	<DialogPrimitive.Overlay
 		ref={ref}
 		className={cn(
-			"fixed inset-0 z-250 backdrop-blur-sm bg-black/10",
+			"fixed inset-0 z-250 bg-black/60",
 			className,
 		)}
 		{...props}
@@ -54,7 +54,7 @@ const DialogContent = React.forwardRef<
 		<DialogPrimitive.Content
 			ref={ref}
 			className={cn(
-				"bg-popover fixed top-[50%] left-[50%] z-250 grid w-[calc(100%-2rem)] max-w-lg translate-x-[-50%] translate-y-[-50%] rounded-lg border shadow-lg duration-200",
+				"bg-popover fixed top-[50%] left-[50%] z-250 grid w-[calc(100%-2rem)] max-w-lg translate-x-[-50%] translate-y-[-50%] rounded-xl shadow-2xl",
 				className,
 			)}
 			onCloseAutoFocus={(e) => {
@@ -64,7 +64,7 @@ const DialogContent = React.forwardRef<
 			{...props}
 		>
 			{children}
-			<DialogPrimitive.Close className="ring-offset-background focus:ring-ring data-[state=open]:bg-accent data-[state=open]:text-muted-foreground absolute top-6 right-6 cursor-pointer opacity-70 hover:opacity-100 focus:ring-2 focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none">
+			<DialogPrimitive.Close className="focus-visible:ring-ring hover:bg-accent absolute end-4 top-4 flex size-8 cursor-pointer items-center justify-center rounded-md focus:outline-hidden focus-visible:ring-2 disabled:pointer-events-none">
 				<X className="size-5 text-muted-foreground" />
 				<span className="sr-only">Close</span>
 			</DialogPrimitive.Close>
@@ -78,7 +78,7 @@ const DialogHeader = ({
 	...props
 }: React.HTMLAttributes<HTMLDivElement>) => (
 	<div
-		className={cn("flex flex-col space-y-2 text-left border-b p-6", className)}
+		className={cn("flex flex-col space-y-2 p-6 pb-0 pe-14 text-start", className)}
 		{...props}
 	/>
 );
@@ -98,7 +98,7 @@ const DialogFooter = ({
 }: React.HTMLAttributes<HTMLDivElement>) => (
 	<div
 		className={cn(
-			"flex gap-3 flex-col-reverse sm:flex-row sm:justify-end p-6 py-5 border-t",
+			"flex gap-3 flex-col-reverse sm:flex-row sm:justify-end p-6 pt-0",
 			className,
 		)}
 		{...props}
@@ -113,7 +113,7 @@ const DialogTitle = React.forwardRef<
 	<DialogPrimitive.Title
 		ref={ref}
 		className={cn(
-			"text-lg leading-none font-semibold tracking-tight",
+			"text-lg leading-tight font-semibold",
 			className,
 		)}
 		{...props}

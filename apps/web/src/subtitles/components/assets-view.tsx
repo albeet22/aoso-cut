@@ -24,7 +24,7 @@ import {
 	Section,
 	SectionContent,
 } from "@/components/section";
-import { CloudUploadIcon } from "@hugeicons/core-free-icons";
+import { Add01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 
 type ProcessingState =
@@ -154,14 +154,14 @@ export function Captions() {
 			contentClassName="px-0 flex flex-col h-full"
 			ref={containerRef}
 		>
-			<div className="bg-muted mx-4 mt-1 mb-1 grid shrink-0 grid-cols-2 gap-1 rounded-lg p-1 text-sm" role="tablist">
+			<div className="mx-4 mb-3 flex shrink-0 gap-6 border-b text-sm" role="tablist">
 				{(["captions", "text"] as const).map((id) => (
 					<button
 						key={id}
 						type="button"
 						role="tab"
 						aria-selected={view === id}
-						className={cn("rounded-md px-2 py-1.5", view === id ? "bg-background font-medium shadow-sm" : "text-muted-foreground")}
+						className={cn("-mb-px border-b-2 py-2", view === id ? "border-foreground font-semibold" : "text-muted-foreground hover:text-foreground border-transparent")}
 						onClick={() => setView(id)}
 					>
 						{id === "captions" ? "Captions" : "Edit by text"}
@@ -202,7 +202,7 @@ export function Captions() {
 						{isProcessing ? (
 							<Spinner className="mr-1" />
 						) : (
-							<HugeiconsIcon icon={CloudUploadIcon} />
+							<HugeiconsIcon icon={Add01Icon} />
 						)}
 						{isProcessing ? processing.step : "Import subtitles (.srt / .ass)"}
 					</Button>
@@ -213,7 +213,7 @@ export function Captions() {
 					)}
 					<CaptionTools />
 					{warnings.length > 0 && (
-						<div className="rounded-md border border-amber-500/20 bg-amber-500/10 p-3">
+						<div className="bg-accent border-mark rounded-sm border-s-2 p-3">
 							<ul className="space-y-1 text-sm text-amber-700">
 								{warnings.map((warning) => (
 									<li key={warning}>{warning}</li>

@@ -45,7 +45,7 @@ export default function PrivacyPage() {
 								your files
 							</li>
 							<li>
-								AI features like auto captions run locally in your browser
+								Automatic captions run locally in your browser
 								too - nothing is uploaded
 							</li>
 							<li>
@@ -83,7 +83,7 @@ export default function PrivacyPage() {
 					</strong>{" "}
 					We never upload, store, or have access to your video or audio files.
 					Your content remains completely private and under your control.
-					AI-powered features like auto captions also run in your browser using
+					Automatic captions also run in your browser using
 					on-device models - no content ever leaves your device.
 				</p>
 			</section>

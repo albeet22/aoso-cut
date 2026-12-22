@@ -19,7 +19,7 @@ describe("Arabic interface", () => {
 	test("dynamic strings use patterns", () => {
 		expect(translateString("3 items selected")).toBe("3 عناصر محددة");
 		expect(translateString("Reversing clip… 42%")).toBe("جارٍ عكس المقطع… 42%");
-		expect(translateString("120 BPM · 64 beats")).toBe("120 نبضة/دقيقة · 64 ضربة");
+		expect(translateString("120 BPM, 64 beats")).toBe("120 نبضة/دقيقة، 64 ضربة");
 	});
 
 	test("unknown text and user content stay as they are", () => {
@@ -37,5 +37,5 @@ describe("Arabic interface", () => {
 
 test("names inside a message are translated too", () => {
 	expect(translateString("Side by side applied")).toBe("تم تطبيق جنبًا إلى جنب");
-	expect(translateString("120 BPM · 16 beats")).toBe("120 نبضة/دقيقة · 16 ضربة");
+	expect(translateString("120 BPM, 16 beats")).toBe("120 نبضة/دقيقة، 16 ضربة");
 });

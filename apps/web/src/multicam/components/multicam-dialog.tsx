@@ -189,7 +189,7 @@ export function MulticamDialog({ angleIds, onClose }: { angleIds: string[]; onCl
 										<div className="aspect-video w-full" />
 									)}
 									<span className="absolute top-1 left-1 rounded bg-black/70 px-1.5 text-xs text-white">
-										{`${i + 1} · ${angle.name}`}
+										{`${i + 1}. ${angle.name}`}
 									</span>
 									{live === i && (
 										<span className="absolute top-1 right-1 rounded bg-red-600 px-1.5 text-xs font-semibold text-white">

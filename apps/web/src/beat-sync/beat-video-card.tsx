@@ -25,12 +25,12 @@ export function BeatVideoCard() {
 	};
 
 	return (
-		<div className="from-primary/15 flex flex-col gap-2 rounded-xl border bg-gradient-to-br to-transparent p-3" data-beat-video>
-			<span className="text-sm font-semibold">Beat video</span>
-			<span className="text-muted-foreground text-xs">
-				Pick photos and videos, and a song if you like. Every picture changes on the beat. No song? An upbeat track is made for you.
-			</span>
-			<Button disabled={busy} onClick={() => input.current?.click()}>
+		<div className="flex flex-col gap-3 border-b pb-5" data-beat-video>
+			<div className="flex flex-col">
+				<span className="text-sm font-semibold">Beat video</span>
+				<span className="text-muted-foreground text-xs">Every picture changes on the beat of the song.</span>
+			</div>
+			<Button variant="secondary" disabled={busy} onClick={() => input.current?.click()}>
 				Choose photos, videos and a song
 			</Button>
 			{hasClips && hasSong && (

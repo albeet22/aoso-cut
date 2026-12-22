@@ -4,7 +4,6 @@ import { attachTimelineTouch } from "@/timeline/touch-bridge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
 	Delete02Icon,
-	MagicWand05Icon,
 	MusicNote03Icon,
 	TaskAdd02Icon,
 	TextIcon,
@@ -19,6 +18,7 @@ import { OcShapesIcon, OcVideoIcon } from "@/components/icons";
 import {
 	ContextMenu,
 	ContextMenuContent,
+	ContextMenuCheckboxItem,
 	ContextMenuItem,
 	ContextMenuSub,
 	ContextMenuSubContent,
@@ -97,31 +97,27 @@ import { invokeAction } from "@/actions";
 import { resolveTimelineElementIntersections } from "./selection-hit-testing";
 import { cn } from "@/utils/ui";
 import { usePhoneUi } from "@/components/editor/phone-ui-store";
+import {
+	EffectsToolIcon,
+	MediaToolIcon,
+	SoundsToolIcon,
+	StickersToolIcon,
+	TextToolIcon,
+} from "@/components/editor/tool-icons";
 
 const TRACKS_CONTAINER_MAX_HEIGHT = 800;
 const FALLBACK_CONTAINER_WIDTH = 1000;
 const TRACKS_CONTAINER_HEIGHT = { min: 0, max: TRACKS_CONTAINER_MAX_HEIGHT };
 const TRACK_ICONS: Record<TimelineTrack["type"], ReactNode> = {
-	video: <OcVideoIcon className="text-muted-foreground size-4 shrink-0" />,
+	video: <MediaToolIcon className="text-muted-foreground size-4 shrink-0" />,
 	text: (
-		<HugeiconsIcon
-			icon={TextIcon}
-			className="text-muted-foreground size-4 shrink-0"
-		/>
+		<TextToolIcon className="text-muted-foreground size-4 shrink-0" />
 	),
 	audio: (
-		<HugeiconsIcon
-			icon={MusicNote03Icon}
-			className="text-muted-foreground size-4 shrink-0"
-		/>
+		<SoundsToolIcon className="text-muted-foreground size-4 shrink-0" />
 	),
-	graphic: <OcShapesIcon className="text-muted-foreground size-4 shrink-0" />,
-	effect: (
-		<HugeiconsIcon
-			icon={MagicWand05Icon}
-			className="text-muted-foreground size-4 shrink-0"
-		/>
-	),
+	graphic: <StickersToolIcon className="text-muted-foreground size-4 shrink-0" />,
+	effect: <EffectsToolIcon className="text-muted-foreground size-4 shrink-0" />,
 };
 
 export function Timeline() {
@@ -469,7 +465,7 @@ export function Timeline() {
 	return (
 		<section
 			className={
-				"panel bg-background relative flex h-full flex-col overflow-hidden rounded-sm border max-[820px]:rounded-none max-[820px]:border-x-0 max-[820px]:border-b-0"
+				"bg-background relative flex h-full flex-col overflow-hidden max-[820px]:border-t"
 			}
 			{...dragProps}
 			aria-label="Timeline"
@@ -973,15 +969,16 @@ function TimelineTrackRows({
 							<ContextMenuSubTrigger>Track height</ContextMenuSubTrigger>
 							<ContextMenuSubContent>
 								{(["small", "normal", "large"] as const).map((h) => (
-									<ContextMenuItem
+									<ContextMenuCheckboxItem
 										key={h}
+										checked={(track.height ?? "normal") === h}
 										onClick={(event: React.MouseEvent) => {
 											event.stopPropagation();
 											patchTrack(editor, track.id, { height: h === "normal" ? undefined : h });
 										}}
 									>
-										{`${(track.height ?? "normal") === h ? "✓ " : ""}${h === "small" ? "Small" : h === "normal" ? "Normal" : "Large"}`}
-									</ContextMenuItem>
+										{h === "small" ? "Small" : h === "normal" ? "Normal" : "Large"}
+									</ContextMenuCheckboxItem>
 								))}
 							</ContextMenuSubContent>
 						</ContextMenuSub>
@@ -1070,7 +1067,7 @@ function PropertyTree({ rows }: { rows: ExpandedRow[] }) {
 	);
 }
 
-const TRACK_COLORS: Array<string | null> = [null, "#ef4444", "#f59e0b", "#22c55e", "#3b82f6", "#a855f7", "#ec4899"];
+const TRACK_COLORS: Array<string | null> = [null, "#b5483c", "#c08a2d", "#5f8a4e", "#2f7f7a", "#4d63a6", "#a3485a"];
 
 let lastLockedNotice = 0;
 function lockedNotice() {

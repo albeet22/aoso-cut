@@ -70,7 +70,7 @@ export function StickersView() {
 				<Input
 					size="sm"
 					variant="default"
-					placeholder="Search..."
+					placeholder="Search"
 					value={searchQuery}
 					onChange={(e) => {
 						setSearchQuery({ query: e.target.value });
@@ -491,8 +491,8 @@ function StickerMotionPicker() {
 						aria-pressed={id === motion.id}
 						onClick={() => set(motion.id)}
 						className={cn(
-							"shrink-0 rounded-full border px-3 py-1 text-xs",
-							id === motion.id ? "border-primary bg-primary/15 text-primary" : "border-border",
+							"shrink-0 rounded-md border border-transparent px-3 py-1.5 text-xs",
+							id === motion.id ? "border-transparent bg-foreground text-background font-medium" : "border-transparent bg-accent hover:bg-muted",
 						)}
 					>
 						{motion.label}

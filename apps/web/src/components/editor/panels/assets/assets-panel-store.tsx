@@ -2,20 +2,18 @@ import type { ElementType } from "react";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import {
-	ArrowRightDoubleIcon,
-	ClosedCaptionIcon,
-	Folder03Icon,
-	Happy01Icon,
-	HeadphonesIcon,
-	MagicWand05Icon,
-	TextIcon,
-	Settings01Icon,
-	SlidersHorizontalIcon,
-	ColorsIcon,
-	Motion02Icon,
-	LayoutTemplate,
-} from "@hugeicons/core-free-icons";
-import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
+	AnimationToolIcon,
+	CaptionsToolIcon,
+	EffectsToolIcon,
+	FiltersToolIcon,
+	MediaToolIcon,
+	SettingsToolIcon,
+	SoundsToolIcon,
+	StickersToolIcon,
+	TemplatesToolIcon,
+	TextToolIcon,
+	TransitionsToolIcon,
+} from "@/components/editor/tool-icons";
 
 export const TAB_KEYS = [
 	"media",
@@ -33,57 +31,18 @@ export const TAB_KEYS = [
 
 export type Tab = (typeof TAB_KEYS)[number];
 
-const createHugeiconsIcon =
-	({ icon }: { icon: IconSvgElement }) =>
-	({ className }: { className?: string }) => (
-		<HugeiconsIcon icon={icon} className={className} />
-	);
-
 export const tabs = {
-	media: {
-		icon: createHugeiconsIcon({ icon: Folder03Icon }),
-		label: "Media",
-	},
-	templates: {
-		icon: createHugeiconsIcon({ icon: LayoutTemplate }),
-		label: "Templates",
-	},
-	sounds: {
-		icon: createHugeiconsIcon({ icon: HeadphonesIcon }),
-		label: "Sounds",
-	},
-	text: {
-		icon: createHugeiconsIcon({ icon: TextIcon }),
-		label: "Text",
-	},
-	stickers: {
-		icon: createHugeiconsIcon({ icon: Happy01Icon }),
-		label: "Stickers",
-	},
-	effects: {
-		icon: createHugeiconsIcon({ icon: MagicWand05Icon }),
-		label: "Effects",
-	},
-	transitions: {
-		icon: createHugeiconsIcon({ icon: ArrowRightDoubleIcon }),
-		label: "Transitions",
-	},
-	animation: {
-		icon: createHugeiconsIcon({ icon: Motion02Icon }),
-		label: "Animation",
-	},
-	captions: {
-		icon: createHugeiconsIcon({ icon: ClosedCaptionIcon }),
-		label: "Captions",
-	},
-	adjustment: {
-		icon: createHugeiconsIcon({ icon: SlidersHorizontalIcon }),
-		label: "Filters",
-	},
-	settings: {
-		icon: createHugeiconsIcon({ icon: Settings01Icon }),
-		label: "Settings",
-	},
+	media: { icon: MediaToolIcon, label: "Media" },
+	templates: { icon: TemplatesToolIcon, label: "Templates" },
+	sounds: { icon: SoundsToolIcon, label: "Sounds" },
+	text: { icon: TextToolIcon, label: "Text" },
+	stickers: { icon: StickersToolIcon, label: "Stickers" },
+	effects: { icon: EffectsToolIcon, label: "Effects" },
+	transitions: { icon: TransitionsToolIcon, label: "Transitions" },
+	animation: { icon: AnimationToolIcon, label: "Animation" },
+	captions: { icon: CaptionsToolIcon, label: "Captions" },
+	adjustment: { icon: FiltersToolIcon, label: "Filters" },
+	settings: { icon: SettingsToolIcon, label: "Settings" },
 } satisfies Record<
 	Tab,
 	{ icon: ElementType<{ className?: string }>; label: string }

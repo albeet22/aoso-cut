@@ -5,6 +5,7 @@ import { Slider as SliderPrimitive } from "radix-ui";
 
 import { cn } from "@/utils/ui";
 
+/** Drawn like a fader on a mixing desk: a thin slot and a flat cap. */
 const Slider = React.forwardRef<
 	React.ElementRef<typeof SliderPrimitive.Root>,
 	React.ComponentPropsWithoutRef<typeof SliderPrimitive.Root> & {
@@ -19,10 +20,10 @@ const Slider = React.forwardRef<
 		)}
 		{...props}
 	>
-		<SliderPrimitive.Track className="bg-accent relative h-1.5 w-full grow overflow-hidden rounded-full">
-			<SliderPrimitive.Range className="bg-primary absolute h-full" />
+		<SliderPrimitive.Track className="bg-muted relative h-[3px] w-full grow overflow-hidden">
+			<SliderPrimitive.Range className="bg-foreground/70 absolute h-full" />
 		</SliderPrimitive.Track>
-		<SliderPrimitive.Thumb className="border-primary/50 bg-background focus-visible:ring-ring block size-4 rounded-full border shadow-sm focus-visible:ring-1 focus-visible:outline-hidden disabled:pointer-events-none disabled:opacity-50" />
+		<SliderPrimitive.Thumb className="bg-foreground focus-visible:ring-ring focus-visible:ring-offset-background relative block h-4 w-[7px] rounded-[2px] after:absolute after:-inset-3 focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:outline-hidden disabled:pointer-events-none disabled:opacity-50" />
 	</SliderPrimitive.Root>
 ));
 Slider.displayName = SliderPrimitive.Root.displayName;

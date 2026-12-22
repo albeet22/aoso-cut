@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { ChartHistogramIcon } from "@hugeicons/core-free-icons";
+import { Cancel01Icon, ChartHistogramIcon } from "@hugeicons/core-free-icons";
 import { Button } from "@/components/ui/button";
 import { useEditor } from "@/editor/use-editor";
 import { cn } from "@/utils/ui";
@@ -216,7 +216,7 @@ function ScopesPanel({ onClose }: { onClose: () => void }) {
 	return createPortal(
 		<div
 			data-scopes-panel
-			className="bg-background/95 fixed top-16 right-4 z-[120] flex flex-col gap-2 rounded-lg border p-2 shadow-xl backdrop-blur"
+			className="bg-popover fixed top-16 right-4 z-[120] flex flex-col gap-2 rounded-lg p-3 shadow-xl ring-1 ring-black/10 dark:ring-white/10"
 			style={{ width: W + 18 }}
 		>
 			<div className="flex items-center gap-1">
@@ -228,7 +228,7 @@ function ScopesPanel({ onClose }: { onClose: () => void }) {
 						onClick={() => setKind(item.id)}
 						className={cn(
 							"rounded-md border px-2 py-0.5 text-xs",
-							kind === item.id ? "border-primary bg-primary/15 text-primary" : "border-border hover:bg-accent",
+							kind === item.id ? "border-transparent bg-foreground text-background font-medium" : "border-transparent bg-accent hover:bg-muted",
 						)}
 					>
 						{item.label}
@@ -240,7 +240,7 @@ function ScopesPanel({ onClose }: { onClose: () => void }) {
 					className="text-muted-foreground hover:text-foreground ms-auto px-1 text-sm"
 					onClick={onClose}
 				>
-					✕
+					<HugeiconsIcon icon={Cancel01Icon} className="size-4" />
 				</button>
 			</div>
 			<canvas ref={canvasRef} width={W} height={H} className="rounded" style={{ width: W, height: H }} dir="ltr" />

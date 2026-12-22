@@ -24,7 +24,7 @@ export function ExportQueueIndicator() {
 	const running = jobs.find((j) => j.status === "running");
 	const waiting = jobs.filter((j) => j.status === "waiting").length;
 	const label = running
-		? `${Math.round(running.progress * 100)}%${waiting > 0 ? ` · +${waiting}` : ""}`
+		? `${Math.round(running.progress * 100)}%${waiting > 0 ? ` +${waiting}` : ""}`
 		: waiting > 0
 			? `${waiting} waiting`
 			: "Exports";
@@ -35,18 +35,18 @@ export function ExportQueueIndicator() {
 					type="button"
 					data-export-queue
 					className={cn(
-						"me-2 flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs tabular-nums",
-						running ? "border-primary text-primary" : "text-muted-foreground",
+						"me-1 flex h-8 items-center gap-2 rounded-md px-2.5 text-xs tabular-nums",
+						running ? "bg-accent" : "text-muted-foreground",
 					)}
 				>
-					{running && <span className="bg-primary size-2 animate-pulse rounded-full" />}
+					{running && <span className="bg-mark size-2" />}
 					{label}
 				</button>
 			</PopoverTrigger>
 			<PopoverContent align="end" className="w-80 p-2">
 				<div className="flex flex-col gap-1.5">
 					{jobs.map((job) => (
-						<div key={job.id} className="flex flex-col gap-1 rounded-md border p-2">
+						<div key={job.id} className="flex flex-col gap-1.5 border-b pb-3 last:border-b-0 last:pb-0">
 							<div className="flex items-center justify-between gap-2 text-xs">
 								<span className="truncate">{job.filename}</span>
 								<span className="text-muted-foreground shrink-0">{STATUS[job.status]}</span>
@@ -54,7 +54,7 @@ export function ExportQueueIndicator() {
 							{(job.status === "running" || job.status === "waiting") && (
 								<div className="flex items-center gap-2">
 									<div className="bg-muted h-1.5 flex-1 overflow-hidden rounded" dir="ltr">
-										<div className="bg-primary h-full" style={{ width: `${Math.round(job.progress * 100)}%` }} />
+										<div className="bg-mark h-full" style={{ width: `${Math.round(job.progress * 100)}%` }} />
 									</div>
 									<Button size="sm" variant="text" className="h-6 px-1 text-xs" onClick={() => cancelJob(editor, job.id)}>
 										Cancel

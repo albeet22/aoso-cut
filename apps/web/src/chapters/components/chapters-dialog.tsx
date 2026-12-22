@@ -93,7 +93,7 @@ export function ChaptersDialog({ isOpen, onOpenChange }: { isOpen: boolean; onOp
 						))}
 					</div>
 					{problems.length > 0 && (
-						<ul className="flex flex-col gap-1 rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-xs">
+						<ul className="flex flex-col gap-1 bg-accent border-mark rounded-sm border-s-2 p-2 text-xs">
 							{problems.map((p) => (
 								<li key={p}>{PROBLEM_TEXT[p]}</li>
 							))}

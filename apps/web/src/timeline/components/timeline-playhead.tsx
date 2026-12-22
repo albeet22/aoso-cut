@@ -122,13 +122,13 @@ export function TimelinePlayhead({
 			}}
 			onKeyDown={handlePlayheadKeyDown}
 		>
-			<div className="bg-primary pointer-events-none absolute left-0 h-full w-0.5" />
+			<div className="bg-mark pointer-events-none absolute left-0 h-full w-0.5" />
 
 			<button
 				type="button"
 				aria-label="Drag playhead"
 				data-touch="handle"
-				className={`pointer-events-auto absolute top-1 left-1/2 size-3 [@media(hover:none)]:size-6 -translate-x-1/2 transform cursor-col-resize rounded-full border-2 shadow-xs ${isSnappingToPlayhead ? "bg-primary border-primary" : "bg-primary border-primary/50"}`}
+				className={`bg-mark pointer-events-auto absolute top-1 left-1/2 h-4 w-[11px] -translate-x-1/2 cursor-col-resize [clip-path:polygon(0_0,100%_0,100%_62%,50%_100%,0_62%)] [@media(hover:none)]:h-6 [@media(hover:none)]:w-[18px] ${isSnappingToPlayhead ? "brightness-125" : ""}`}
 				onMouseDown={handlePlayheadMouseDown}
 			/>
 		</div>

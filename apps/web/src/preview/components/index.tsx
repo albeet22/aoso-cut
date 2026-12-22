@@ -136,7 +136,7 @@ export function PreviewPanel({
 	return (
 		<div
 			ref={handleContainerRef}
-			className="panel bg-background relative flex size-full min-h-0 min-w-0 flex-col rounded-sm border max-[820px]:rounded-none max-[820px]:border-0"
+			className="bg-background relative flex size-full min-h-0 min-w-0 flex-col"
 		>
 			<PreviewCanvas
 				container={container}
@@ -416,7 +416,7 @@ function PreviewCanvas({
 	return (
 		<PreviewViewportProvider value={viewport}>
 			<div className="flex size-full min-h-0 min-w-0 flex-col">
-				<div className="flex min-h-0 min-w-0 flex-1 p-2 pb-0 max-[820px]:bg-black max-[820px]:p-0">
+				<div className="bg-well flex min-h-0 min-w-0 flex-1 p-4 max-[820px]:p-0">
 					<ContextMenu>
 						<ContextMenuTrigger asChild>
 							<div
@@ -426,7 +426,7 @@ function PreviewCanvas({
 							<div
 								ref={canvasMountRef}
 								data-preview-canvas
-								className="absolute block border max-[820px]:border-0"
+								className="absolute block"
 								style={{
 									left: viewport.sceneLeft,
 									top: viewport.sceneTop,

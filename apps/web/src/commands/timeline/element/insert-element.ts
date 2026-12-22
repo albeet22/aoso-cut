@@ -88,7 +88,7 @@ export class InsertElementCommand extends Command {
 				(item: MediaAsset) => item.id === newElement.mediaId,
 			);
 
-			if (asset?.width && asset?.height) {
+			if (asset?.width && asset?.height && !activeProject?.settings.canvasChosen) {
 				const nextCanvasSize = projectSizeForMedia({
 					type: newElement.type,
 					width: asset.width,

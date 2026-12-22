@@ -20,10 +20,7 @@ function drawTitle(canvas: HTMLCanvasElement, title: TitleDefinition) {
 	const ctx = canvas.getContext("2d");
 	if (!ctx) return;
 	ctx.scale(dpr, dpr);
-	const bg = ctx.createLinearGradient(0, 0, W, H);
-	bg.addColorStop(0, "#3f4a5a");
-	bg.addColorStop(1, "#1d232c");
-	ctx.fillStyle = bg;
+	ctx.fillStyle = "#2f2f2d";
 	ctx.fillRect(0, 0, W, H);
 	// Zoom in on small titles (lower thirds) so the card shows them clearly.
 	let minX = Infinity;
@@ -106,7 +103,7 @@ function TitleCard({ title, onPick, busy }: { title: TitleDefinition; onPick: ()
 			disabled={busy}
 			onClick={onPick}
 			title={title.name}
-			className="hover:border-primary flex flex-col gap-1 overflow-hidden rounded-md border text-left disabled:opacity-50"
+			className="hover:bg-accent flex flex-col gap-1 overflow-hidden rounded-md p-1 text-start disabled:opacity-50"
 		>
 			<canvas ref={canvas} style={{ width: "100%", aspectRatio: `${W} / ${H}` }} />
 			<span className="truncate px-1.5 pb-1 text-xs">{title.name}</span>

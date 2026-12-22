@@ -22,7 +22,7 @@ export function classicTitles(accents: Array<[string, string, string]>): TitleDe
 	for (const [id, name, accent] of accents) {
 		out.push({
 			id: `lt-tag-${id}`,
-			name: `Tag · ${name}`,
+			name: `Tag, ${name}`,
 			group: "lower",
 			seconds: 5,
 			layers: [
@@ -34,7 +34,7 @@ export function classicTitles(accents: Array<[string, string, string]>): TitleDe
 		});
 		out.push({
 			id: `lt-line-${id}`,
-			name: `Underline · ${name}`,
+			name: `Underline, ${name}`,
 			group: "lower",
 			seconds: 5,
 			layers: [
@@ -45,7 +45,7 @@ export function classicTitles(accents: Array<[string, string, string]>): TitleDe
 		});
 		out.push({
 			id: `lt-ar-${id}`,
-			name: `عربي · ${name}`,
+			name: `عربي, ${name}`,
 			group: "lower",
 			seconds: 5,
 			layers: [
@@ -57,7 +57,7 @@ export function classicTitles(accents: Array<[string, string, string]>): TitleDe
 		});
 		out.push({
 			id: `lt-pill-${id}`,
-			name: `Pill · ${name}`,
+			name: `Pill, ${name}`,
 			group: "lower",
 			seconds: 4,
 			layers: [
@@ -67,7 +67,7 @@ export function classicTitles(accents: Array<[string, string, string]>): TitleDe
 		});
 		out.push({
 			id: `intro-bold-${id}`,
-			name: `Bold intro · ${name}`,
+			name: `Bold intro, ${name}`,
 			group: "intro",
 			seconds: 4,
 			layers: [
@@ -78,7 +78,7 @@ export function classicTitles(accents: Array<[string, string, string]>): TitleDe
 		});
 		out.push({
 			id: `intro-ar-${id}`,
-			name: `مقدمة · ${name}`,
+			name: `مقدمة, ${name}`,
 			group: "intro",
 			seconds: 4,
 			layers: [
@@ -90,7 +90,7 @@ export function classicTitles(accents: Array<[string, string, string]>): TitleDe
 		});
 		out.push({
 			id: `intro-neon-${id}`,
-			name: `Neon intro · ${name}`,
+			name: `Neon intro, ${name}`,
 			group: "intro",
 			seconds: 4,
 			layers: [
@@ -100,7 +100,7 @@ export function classicTitles(accents: Array<[string, string, string]>): TitleDe
 		});
 		out.push({
 			id: `outro-${id}`,
-			name: `Thanks · ${name}`,
+			name: `Thanks, ${name}`,
 			group: "outro",
 			seconds: 5,
 			layers: [

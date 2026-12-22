@@ -51,11 +51,11 @@ export const SelectableItem = forwardRef<HTMLDivElement, SelectableItemProps>(
 		const stateClassName = cn(
 			"relative",
 			isBoxSelecting && "pointer-events-none",
-			isItemSelected && "ring-1 ring-primary rounded-sm bg-primary/10",
+			isItemSelected && "ring-1 ring-foreground rounded-sm bg-accent",
 			isItemHighlighted &&
 				(isItemSelected
 					? "rounded-sm shadow-[0_0_0_1px_hsl(var(--primary))]"
-					: "ring-1 ring-primary/60 rounded-sm bg-primary/5"),
+					: "ring-1 ring-foreground/60 rounded-sm bg-accent/50"),
 		);
 
 		const handleRef = useCallback(

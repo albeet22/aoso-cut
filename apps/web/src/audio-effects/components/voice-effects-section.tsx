@@ -120,12 +120,12 @@ function EffectButton({
 			aria-pressed={active}
 			title={hint}
 			className={cn(
-				"flex flex-col items-start rounded-md border px-2 py-1.5 text-left transition-colors",
-				active ? "border-primary bg-primary/15" : "border-border hover:bg-accent",
+				"flex flex-col items-start rounded-md border px-2 py-1.5 text-start transition-colors",
+				active ? "border-transparent bg-foreground text-background font-medium" : "border-transparent bg-accent hover:bg-muted",
 			)}
 		>
 			<span className="text-xs font-medium">{label}</span>
-			<span className="text-muted-foreground text-[0.65rem]">{hint}</span>
+			<span className="text-[0.6875rem] font-normal opacity-65">{hint}</span>
 		</button>
 	);
 }

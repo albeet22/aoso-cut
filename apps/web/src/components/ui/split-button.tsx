@@ -18,7 +18,7 @@ const SplitButton = forwardRef<HTMLDivElement, SplitButtonProps>(
 			<div
 				ref={ref}
 				className={cn(
-					"border-input bg-accent inline-flex h-7 overflow-hidden rounded-lg border",
+					"bg-accent inline-flex h-7 overflow-hidden rounded-md",
 					className,
 				)}
 				{...props}

@@ -25,7 +25,7 @@ export function KeyframeToggle({
 		>
 			<HugeiconsIcon
 				icon={KeyframeIcon}
-				className={cn(isActive && "text-primary fill-primary")}
+				className={cn(isActive && "text-mark-ink fill-mark")}
 			/>
 		</Button>
 	);

@@ -9,6 +9,7 @@ import { DraggableItem } from "@/components/editor/panels/assets/draggable-item"
 import { effectsRegistry, EFFECT_TARGET_ELEMENT_TYPES } from "@/effects";
 import { effectPreviewService } from "@/services/renderer/effect-preview";
 import { useGlobalSearch } from "@/search/search-store";
+import { usePreviewFrames } from "@/preview-art/frames";
 import { useEditor } from "@/editor/use-editor";
 import { buildEffectElement } from "@/timeline/element-utils";
 import type { EffectDefinition } from "@/effects/types";
@@ -47,40 +48,37 @@ export function EffectsView() {
 }
 
 function EffectsGrid({ effects }: { effects: EffectDefinition[] }) {
+	const picture = usePreviewFrames()?.a ?? null;
 	return (
 		<div
 			className="grid gap-2"
 			style={{ gridTemplateColumns: "repeat(auto-fill, minmax(96px, 1fr))" }}
 		>
 			{effects.map((effect) => (
-				<EffectItem key={effect.type} effect={effect} />
+				<EffectItem key={effect.type} effect={effect} picture={picture} />
 			))}
 		</div>
 	);
 }
 
-function EffectPreviewCanvas({ effectType }: { effectType: string }) {
+function EffectPreviewCanvas({ effectType, picture }: { effectType: string; picture: HTMLCanvasElement | null }) {
 	const canvasRef = useRef<HTMLCanvasElement>(null);
 
-	useEffect(() => {
-		const render = () => {
-			if (canvasRef.current) {
-				effectPreviewService.renderPreview({
-					effectType,
-					params: {},
-					targetCanvas: canvasRef.current,
-				});
-			}
-		};
 
-		render();
-		return effectPreviewService.onPreviewImageReady({ callback: render });
-	}, [effectType]);
+	useEffect(() => {
+		if (!canvasRef.current || !picture) return;
+		effectPreviewService.setPicture(picture);
+		effectPreviewService.renderPreview({
+			effectType,
+			params: {},
+			targetCanvas: canvasRef.current,
+		});
+	}, [effectType, picture]);
 
 	return <canvas ref={canvasRef} className="size-full" />;
 }
 
-function EffectItem({ effect }: { effect: EffectDefinition }) {
+function EffectItem({ effect, picture }: { effect: EffectDefinition; picture: HTMLCanvasElement | null }) {
 	const editor = useEditor();
 
 	const handleAddToTimeline = useCallback(() => {
@@ -96,7 +94,7 @@ function EffectItem({ effect }: { effect: EffectDefinition }) {
 		});
 	}, [editor, effect.type]);
 
-	const preview = <EffectPreviewCanvas effectType={effect.type} />;
+	const preview = <EffectPreviewCanvas effectType={effect.type} picture={picture} />;
 
 	return (
 		<DraggableItem

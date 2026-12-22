@@ -35,12 +35,12 @@ export function PanelView({
 				// The phone's sheet already carries the title: don't spend a second row on it.
 				<div
 					className={cn(
-						"bg-background h-11 shrink-0 pl-3 pr-2 flex items-center justify-between border-b",
+						"@container/head bg-background h-11 shrink-0 ps-4 pe-2.5 flex items-center justify-between gap-2",
 						!actions && "[[data-mobile-sheet]_&]:hidden",
 					)}
 				>
 					{title && (
-						<span className="text-muted-foreground text-sm [[data-mobile-sheet]_&]:invisible">{title}</span>
+						<span className="text-sm font-semibold [[data-mobile-sheet]_&]:invisible">{title}</span>
 					)}
 					{actions}
 				</div>
@@ -48,13 +48,13 @@ export function PanelView({
 			<div
 				className={cn(
 					"scrollbar-hidden size-full overflow-y-auto",
-					hideHeader ? "pt-4" : "pt-2",
+					hideHeader ? "pt-4" : "pt-1",
 					scrollClassName,
 				)}
 				ref={scrollRef}
 				onScroll={onScroll}
 			>
-				<div className={cn("w-full flex-1 px-2 pt-0", contentClassName)}>
+				<div className={cn("w-full flex-1 px-3 pt-0 pb-4", contentClassName)}>
 					{children}
 				</div>
 			</div>
