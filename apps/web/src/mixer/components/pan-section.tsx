@@ -38,6 +38,7 @@ export function PanSlider({
 				min={-100}
 				max={100}
 				step={1}
+				origin={0}
 				aria-label={label}
 				onValueChange={([v]) => onChange(snap(v))}
 				onValueCommit={([v]) => onCommit?.(snap(v))}

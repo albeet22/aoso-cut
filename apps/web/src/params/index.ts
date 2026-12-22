@@ -182,6 +182,18 @@ interface BaseParamDefinition<TKey extends string = string> {
 	hidden?: boolean;
 }
 
+/** How the clip settings show a number, when that differs from how it is kept. */
+export interface NumberLook {
+	/** The ends of the slider, in the kept unit. The box beside it takes any allowed number. */
+	slider?: readonly [number, number];
+	/** Shown as kept × times: 100 for a share shown in percent. */
+	times?: number;
+	/** Written after the number: "%", "°", " dB". */
+	unit?: string;
+	/** The slider moves in even ratios: half and double are equally far from the middle. */
+	ratio?: boolean;
+}
+
 export interface NumberParamDefinition<TKey extends string = string>
 	extends BaseParamDefinition<TKey> {
 	type: "number";
@@ -196,6 +208,7 @@ export interface NumberParamDefinition<TKey extends string = string>
 	unit?: "percent";
 	/** Short label shown as the scrub handle icon in the number field (e.g. "W", "R"). */
 	shortLabel?: string;
+	look?: NumberLook;
 }
 
 export interface BooleanParamDefinition<TKey extends string = string>

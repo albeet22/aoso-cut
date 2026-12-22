@@ -14,6 +14,8 @@ export interface AosoMedia {
 	info(): Promise<{ version: string; sdk: number }>;
 	openUrl(options: { url: string }): Promise<void>;
 	keepAwake(options: { on: boolean }): Promise<void>;
+	/** Turns the screen for watching ("full" also hides the phone's bars); tablets turn as they like. */
+	hold?(options: { way: "upright" | "sideways"; full: boolean }): Promise<void>;
 }
 
 interface CapacitorGlobal {

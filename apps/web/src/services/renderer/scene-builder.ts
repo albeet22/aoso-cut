@@ -23,6 +23,7 @@ import { buildTrackTransitions } from "@/transitions/runtime";
 import { buildCssFilter } from "@/filters/definitions";
 import { getPreviewProxy } from "@/media/proxy";
 import { fxLayerFromElement } from "@/fx/layers";
+import { isPhoneLayout } from "@/utils/phone";
 
 const PREVIEW_MAX_IMAGE_SIZE = 2048;
 /**
@@ -39,7 +40,7 @@ const SAVER_PREVIEW_MAX_VIDEO_SIZE = 640;
 function previewMaxVideoSize(): number {
 	if (typeof window === "undefined") return PREVIEW_MAX_VIDEO_SIZE;
 	if (useBatterySaver.getState().active) return SAVER_PREVIEW_MAX_VIDEO_SIZE;
-	return window.matchMedia?.("(max-width: 820px)").matches ? PHONE_PREVIEW_MAX_VIDEO_SIZE : PREVIEW_MAX_VIDEO_SIZE;
+	return isPhoneLayout() ? PHONE_PREVIEW_MAX_VIDEO_SIZE : PREVIEW_MAX_VIDEO_SIZE;
 }
 /** The blurred background is soft anyway, so it can decode much smaller. */
 const PREVIEW_MAX_BACKDROP_SIZE = 480;

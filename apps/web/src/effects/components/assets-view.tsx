@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useCallback, useState } from "react";
+import { useEffect, useRef, useCallback } from "react";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ClipFxPanel } from "@/fx/components/clip-fx-panel";
 import { FxLayerGrid } from "@/fx/components/fx-layer-grid";
+import { type EffectsMode, useEffectsPanel } from "@/fx/panel-mode";
 import { PanelView } from "@/components/editor/panels/assets/views/base-panel";
 import { DraggableItem } from "@/components/editor/panels/assets/draggable-item";
 import { effectsRegistry, EFFECT_TARGET_ELEMENT_TYPES } from "@/effects";
@@ -16,15 +17,16 @@ import type { EffectDefinition } from "@/effects/types";
 
 export function EffectsView() {
 	const effects = effectsRegistry.getAll().filter((effect) => !effect.type.startsWith("fx-"));
-	const [mode, setMode] = useState<"timeline" | "clip" | "layer">("timeline");
+	const mode = useEffectsPanel((state) => state.mode);
 	const searching = useGlobalSearch((q) => q.query.trim().length > 0);
 	useEffect(() => {
-		if (searching) setMode("timeline");
+		// The blur tab has nothing to search.
+		if (searching && useEffectsPanel.getState().mode === "layer") useEffectsPanel.setState({ mode: "timeline" });
 	}, [searching]);
 
 	return (
 		<PanelView title="Effects" contentClassName="flex flex-col gap-4 pb-4">
-			<Tabs value={mode} onValueChange={(v) => setMode(v as "timeline" | "clip" | "layer")} variant="underline">
+			<Tabs value={mode} onValueChange={(mode) => useEffectsPanel.setState({ mode: mode as EffectsMode })} variant="underline">
 				<TabsList aria-label="Effect type">
 					<TabsTrigger value="timeline">Effects</TabsTrigger>
 					<TabsTrigger value="clip">Whole clip</TabsTrigger>

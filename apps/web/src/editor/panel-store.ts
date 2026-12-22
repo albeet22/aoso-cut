@@ -41,8 +41,16 @@ export const usePanelStore = create<PanelState>()(
 		}),
 		{
 			name: "panel-sizes",
-			version: 2,
-			migrate: (persistedState) => {
+			version: 3,
+			migrate: (persistedState, version) => {
+				if (version === 2) {
+					// The tool rail left the panels' row, so the widths start afresh; a
+					// timeline height someone chose stays.
+					const { mainContent, timeline } = (persistedState as { panels?: Partial<PanelSizes> } | null)?.panels ?? {};
+					const chosen = mainContent !== undefined && timeline !== undefined && Math.abs(mainContent - 50) > 0.5;
+					return { panels: { ...PANEL_CONFIG.panels, ...(chosen && { mainContent, timeline }) } };
+				}
+
 				const state = persistedState as
 					| {
 							panels?: Partial<PanelSizes> | null;

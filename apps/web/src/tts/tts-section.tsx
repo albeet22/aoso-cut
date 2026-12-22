@@ -25,6 +25,7 @@ import {
 import { TTS_LANGUAGES, TTS_VOICES, type TtsLanguage, type TtsVoice, detectTtsLanguage } from "./text";
 import { useTtsDraft } from "./draft";
 import { getLanguage } from "@/i18n/language";
+import { isPhoneLayout } from "@/utils/phone";
 
 const KEY = "aoso-tts";
 const AGREED_KEY = "aoso-tts-agreed";
@@ -49,10 +50,9 @@ interface Choices {
 	gpu: boolean;
 }
 
-const isPhone = () => typeof window !== "undefined" && window.matchMedia("(max-width: 820px)").matches;
 
 function defaults(): Choices {
-	const fallback: Choices = { language: "auto", voice: "M1", speed: 1.05, steps: isPhone() ? 5 : 8, captions: false, gpu: true };
+	const fallback: Choices = { language: "auto", voice: "M1", speed: 1.05, steps: isPhoneLayout() ? 5 : 8, captions: false, gpu: true };
 	try {
 		return { ...fallback, ...(JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<Choices>) };
 	} catch {
@@ -135,7 +135,7 @@ export function TextToSpeechSection() {
 	}, [draft.text, draft.start]);
 
 	useEffect(() => {
-		if (!isPhone()) void canUseGpuForSpeech().then(setHasGpu);
+		if (!isPhoneLayout()) void canUseGpuForSpeech().then(setHasGpu);
 	}, []);
 	useEffect(() => {
 		void downloadedSpeechSize().then(setStored);
@@ -243,7 +243,7 @@ export function TextToSpeechSection() {
 			<textarea
 				value={text}
 				onChange={(event) => setText(event.target.value)}
-				dir="auto"
+				dir={text ? "auto" : undefined}
 				rows={4}
 				maxLength={5000}
 				disabled={busy}

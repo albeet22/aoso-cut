@@ -2,6 +2,13 @@
 
 /* Custom variant for dark mode */
 @custom-variant dark (&:where(.dark, .dark *));
+/* The phone layout, and a phone turned on its side (the same rule as utils/phone.ts). */
+@custom-variant phone {
+	@media (max-width: 820px), (max-height: 520px) and (pointer: coarse) {
+		@slot;
+	}
+}
+@custom-variant sideways (@media (max-height: 520px) and (pointer: coarse));
 
 /* Plugins */
 @plugin "@tailwindcss/typography";
@@ -316,12 +323,25 @@ html.lang-ar [role="dialog"],
 html.lang-ar [data-sonner-toast] {
 	direction: rtl;
 }
+/* Messages place their icon and buttons by the page's direction, not their own. */
+html.lang-ar [data-sonner-toaster] {
+	--toast-icon-margin-start: 4px;
+	--toast-icon-margin-end: -3px;
+	--toast-svg-margin-start: 0px;
+	--toast-svg-margin-end: -1px;
+	--toast-button-margin-start: 0;
+	--toast-button-margin-end: auto;
+	--toast-close-button-start: unset;
+	--toast-close-button-end: 0;
+	--toast-close-button-transform: translate(35%, -35%);
+}
 /* Tabs mark themselves dir="ltr" (Radix's default), which would turn their
    panels left to right again. */
 html.lang-ar [data-rtl-region] [dir="ltr"]:has([role="tablist"]) {
 	direction: rtl;
 }
+/* Inside a drawing, not on it: its own margins and place follow the Arabic page. */
 html.lang-ar [data-rtl-region] input[type="number"],
-html.lang-ar [data-rtl-region] svg {
+html.lang-ar [data-rtl-region] svg > * {
 	direction: ltr;
 }

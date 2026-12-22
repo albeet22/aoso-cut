@@ -50,22 +50,22 @@ export function NewProjectFrames({ first }: { first: boolean }) {
 		<section className={cn(
 				"flex flex-col gap-4",
 				first
-					? "gap-7 [--frame-h:15rem] max-[820px]:gap-5 max-[820px]:[--frame-h:8.5rem]"
-					: "[--frame-h:8rem] max-[820px]:[--frame-h:6rem]",
+					? "gap-7 [--frame-h:15rem] phone:gap-5 phone:[--frame-h:8.5rem]"
+					: "[--frame-h:8rem] phone:[--frame-h:6rem]",
 			)}
 			data-new-project>
 			{first && (
 				<div className="flex flex-col gap-1">
-					<h1 className="text-3xl leading-tight font-semibold max-[820px]:text-2xl">Pick a frame to start</h1>
+					<h1 className="text-3xl leading-tight font-semibold phone:text-2xl">Pick a frame to start</h1>
 					<p className="text-muted-foreground text-base">Or start without one: the first video you add sets it.</p>
 				</div>
 			)}
-			<div className="scrollbar-hidden -mx-8 flex items-end gap-5 overflow-x-auto px-8 max-[820px]:-mx-4 max-[820px]:gap-4 max-[820px]:px-4">
+			<div className="scrollbar-hidden -mx-8 flex items-end gap-5 overflow-x-auto px-8 phone:-mx-4 phone:gap-4 phone:px-4">
 				<button
 					type="button"
 					disabled={busy}
 					onClick={() => void create()}
-					className="bg-primary text-primary-foreground hover:bg-primary/90 focus-visible:ring-ring focus-visible:ring-offset-well flex h-[var(--frame-h)] w-52 shrink-0 cursor-pointer flex-col justify-between rounded-sm p-4 text-start outline-none focus-visible:ring-2 focus-visible:ring-offset-2 max-[820px]:w-36 max-[820px]:p-3"
+					className="bg-primary text-primary-foreground hover:bg-primary/90 focus-visible:ring-ring focus-visible:ring-offset-well flex h-[var(--frame-h)] w-52 shrink-0 cursor-pointer flex-col justify-between rounded-sm p-4 text-start outline-none focus-visible:ring-2 focus-visible:ring-offset-2 phone:w-36 phone:p-3"
 				>
 					<svg viewBox="0 0 24 24" className="size-7" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true">
 						<path d="M12 3v18M3 12h18" />

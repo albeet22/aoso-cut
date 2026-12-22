@@ -200,7 +200,7 @@ export function Captions() {
 						disabled={isProcessing}
 					>
 						{isProcessing ? (
-							<Spinner className="mr-1" />
+							<Spinner className="me-1" />
 						) : (
 							<HugeiconsIcon icon={Add01Icon} />
 						)}

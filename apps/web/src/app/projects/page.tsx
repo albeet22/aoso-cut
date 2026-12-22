@@ -132,11 +132,11 @@ export default function ProjectsPage() {
 			<StoragePersistenceDialog />
 			<ProjectPhoneShareDialog />
 			<ProjectsHeader showSearch={!isEmpty} />
-			<div className={cn("bg-well px-8 py-7 max-[820px]:px-4 max-[820px]:py-5", isEmpty && "flex flex-1 flex-col justify-center pb-[18vh]")}>
+			<div className={cn("bg-well px-8 py-7 phone:px-4 phone:py-5", isEmpty && "flex flex-1 flex-col justify-center pb-[18vh]")}>
 				<NewProjectFrames first={isEmpty} />
 			</div>
 			{!isEmpty && (
-				<main className="flex flex-col gap-5 px-8 pt-5 pb-10 max-[820px]:px-4">
+				<main className="flex flex-col gap-5 px-8 pt-5 pb-10 phone:px-4">
 					<div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
 						{isReady && hasAny ? <FolderBar counts={folderCounts} /> : <span className="h-8" />}
 						<ProjectsToolbar projectIds={projectsToDisplay.map((p) => p.id)} />
@@ -157,7 +157,7 @@ export default function ProjectsPage() {
 						<div
 							className={
 								viewMode === "grid"
-									? "grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-x-5 gap-y-7 max-[820px]:grid-cols-2 max-[820px]:gap-x-3 max-[820px]:gap-y-5"
+									? "grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-x-5 gap-y-7 phone:grid-cols-2 sideways:grid-cols-4 phone:gap-x-3 phone:gap-y-5"
 									: "flex flex-col"
 							}
 						>
@@ -179,7 +179,7 @@ export default function ProjectsPage() {
 function ProjectsHeader({ showSearch }: { showSearch: boolean }) {
 	const [aboutOpen, setAboutOpen] = useState(false);
 	return (
-		<header className="bg-background sticky top-0 z-20 flex h-14 items-center justify-between gap-3 px-5 max-[820px]:px-1.5">
+		<header className="bg-background sticky top-0 z-20 flex h-14 items-center justify-between gap-3 px-5 phone:px-1.5">
 			<DropdownMenu>
 				<DropdownMenuTrigger asChild>
 					<Button variant="ghost" className="h-10 gap-2.5 rounded-md px-3 text-base font-semibold" aria-label="AOSO CUT menu" data-app-menu>
@@ -251,7 +251,7 @@ function ProjectsToolbar({ projectIds }: { projectIds: string[] }) {
 						handleSelectAll({ checked: checked === true })
 					}
 				/>
-				<span className="max-[820px]:hidden">Select all</span>
+				<span className="phone:hidden">Select all</span>
 			</Label>
 			<SortDropdown>
 				<Button variant="ghost" className="text-muted-foreground px-2">
@@ -305,7 +305,7 @@ function SearchBar() {
 				placeholder="Search projects"
 				value={searchQuery}
 				onChange={(event) => setSearchQuery({ query: event.target.value })}
-				className="h-9 w-64 ps-9 max-[820px]:w-full"
+				className="h-9 w-64 ps-9 phone:w-full"
 			/>
 		</div>
 	);
@@ -674,7 +674,7 @@ function ProjectItem({
 				{durationLabel}
 			</span>
 
-			<span className="text-muted-foreground text-sm shrink-0 w-auto pl-8 text-right hidden xs:block">
+			<span className="text-muted-foreground text-sm shrink-0 w-auto ps-8 text-end hidden xs:block">
 				{formatDate({ date: project.createdAt })}
 			</span>
 		</div>
@@ -741,7 +741,7 @@ function ProjectItem({
 										});
 									}}
 									onCheckedChange={() => {}}
-									className={`absolute z-10 size-5 top-2 left-2 bg-background ${
+									className={`absolute z-10 size-5 top-2 start-2 bg-background ${
 										isSelected || isDropdownOpen
 											? "opacity-100"
 											: "opacity-0 group-hover:opacity-100"
@@ -940,7 +940,7 @@ function ProjectMenu({
 					variant="background"
 					className={
 						isGrid
-							? `absolute z-10 top-2 right-2 ${isOpen ? "opacity-100" : "opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"}`
+							? `absolute z-10 top-2 end-2 ${isOpen ? "opacity-100" : "opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"}`
 							: "!bg-transparent !shadow-none"
 					}
 					size="icon"
@@ -1004,7 +1004,7 @@ function ProjectMenu({
 
 function ProjectsSkeleton() {
 	return (
-		<div className="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-x-5 gap-y-7 max-[820px]:grid-cols-2 max-[820px]:gap-x-3">
+		<div className="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-x-5 gap-y-7 phone:grid-cols-2 sideways:grid-cols-4 phone:gap-x-3">
 			{Array.from({ length: 8 }, (_, index) => (
 				<div key={index} className="flex flex-col gap-2.5">
 					<Skeleton className="bg-accent aspect-video rounded-sm" />

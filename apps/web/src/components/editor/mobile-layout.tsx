@@ -15,6 +15,7 @@ import {
 	Mic01Icon,
 	StopIcon,
 	Scissor01Icon,
+	SmileIcon,
 	Tick02Icon,
 	VolumeHighIcon,
 	VoiceIcon,
@@ -28,7 +29,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { useEffect, useRef, useState } from "react";
 import { AssetsView } from "@/components/editor/panels/assets";
 import { type Tab, TAB_KEYS, tabs, useAssetsPanelStore } from "@/components/editor/panels/assets/assets-panel-store";
-import { PropertiesPanel } from "@/components/editor/panels/properties";
+import { SafeProperties } from "@/components/editor/panels/properties/safe-properties";
 import { PreviewPanel } from "@/preview/components";
 import { Timeline } from "@/timeline/components";
 import { useElementSelection } from "@/timeline/hooks/element/use-element-selection";
@@ -37,12 +38,15 @@ import { useEditor } from "@/editor/use-editor";
 import { importFilesToTimeline } from "@/media/quick-import";
 import { useTtsDraft } from "@/tts/draft";
 import { ScrollRow } from "./scroll-row";
+import { HistoryButtons, PlayButton } from "./transport";
 import { AnimationToolIcon, CaptionsToolIcon, EffectsToolIcon, SoundsToolIcon, TextToolIcon, TransitionsToolIcon } from "./tool-icons";
 import { useBackButton } from "@/android/back";
 import { useTranscripts } from "@/text-edit/store";
 import { useGlobalSearch } from "@/search/search-store";
 import { ExportScreen } from "@/export/components/export-screen";
-import { OPEN_TOOL_EVENT } from "@/timeline/components/transition-junctions";
+import { OPEN_TOOL_EVENT } from "./open-tool";
+import { openClipEffects } from "@/fx/panel-mode";
+import { isPhoneLayout, onPhoneLayoutChange } from "@/utils/phone";
 
 type Sheet = { kind: "tool"; tab: Tab } | { kind: "edit"; tab?: string } | null;
 
@@ -56,15 +60,11 @@ export function MobileEditorLayout({ preview }: { preview: React.ComponentProps<
 	const setActiveTab = useAssetsPanelStore((s) => s.setActiveTab);
 	const { selectedElements } = useElementSelection();
 	const hasSelection = selectedElements.length > 0;
-	const lastCount = useRef(0);
-	// Clips just added with "+" are selected too; that should not open Edit.
-	const quietUntil = useRef(0);
 
-	// Selecting a clip shows its properties, the way phone editors do.
+	// "Edit" is about the selected clip: it goes when nothing is selected.
 	useEffect(() => {
-		if (selectedElements.length === 0 && sheet?.kind === "edit") setSheet(null);
-		lastCount.current = selectedElements.length;
-	}, [selectedElements.length, sheet]);
+		if (!hasSelection && sheet?.kind === "edit") setSheet(null);
+	}, [hasSelection, sheet]);
 
 	const openTool = (tab: Tab) => {
 		setActiveTab(tab);
@@ -101,22 +101,24 @@ export function MobileEditorLayout({ preview }: { preview: React.ComponentProps<
 	}, [setActiveTab]);
 
 	const title = sheet?.kind === "tool" ? tabs[sheet.tab].label : sheet?.kind === "edit" ? "Edit" : "";
-	const quickAdd = useQuickAdd(() => {
-		quietUntil.current = Date.now() + 2000;
-	});
+	const quickAdd = useQuickAdd();
 	const empty = useEditor((e) => (e.timeline.getTotalDuration() as number) <= 0);
 
 	return (
-		<div className="relative flex size-full flex-col" data-mobile-layout>
+		// Turned on its side, the timeline stands beside the preview.
+		<div
+			className="relative flex size-full flex-col sideways:grid sideways:grid-cols-[44%_minmax(0,1fr)] sideways:grid-rows-[minmax(0,1fr)_auto]"
+			data-mobile-layout
+		>
 			<ExportScreen />
-			<div className="h-[40%] min-h-[220px] shrink-0">
+			<div className="h-[40%] min-h-[220px] shrink-0 sideways:h-auto sideways:min-h-0">
 				<PreviewPanel {...preview} />
 			</div>
 			<div className="relative min-h-0 flex-1">
 				<Timeline />
 				{empty ? (
 					// A new project: one clear way to start.
-					<div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 px-6 text-center">
+					<div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 px-6 text-center" data-rtl-region>
 						<button
 							type="button"
 							onClick={quickAdd.open}
@@ -178,6 +180,7 @@ export function MobileEditorLayout({ preview }: { preview: React.ComponentProps<
 							label={tabs[key].label}
 							icon={<Icon className="size-6" />}
 							active={sheet?.kind === "tool" && sheet.tab === key}
+							opens
 							onClick={() => openTool(key)}
 						/>
 					);
@@ -186,11 +189,16 @@ export function MobileEditorLayout({ preview }: { preview: React.ComponentProps<
 			)}
 			{sheet && (
 				<div
-					className="bg-background absolute inset-x-0 bottom-[72px] z-40 flex h-[58%] flex-col rounded-t-xl border-t shadow-[0_-12px_32px_rgba(0,0,0,0.35)]"
+					className="bg-background absolute inset-x-0 bottom-[72px] z-40 flex h-[58%] flex-col rounded-t-xl border-t shadow-[0_-12px_32px_rgba(0,0,0,0.35)] sideways:right-0 sideways:left-[44%] sideways:h-[calc(100%-72px)] sideways:rounded-none sideways:shadow-none"
 					data-mobile-sheet
 				>
 					<div className="flex h-12 shrink-0 items-center justify-between ps-4 pe-2" data-rtl-region>
-						<span className="text-base font-semibold">{title}</span>
+						<span className="me-auto text-base font-semibold">{title}</span>
+						{/* The panel lies over the bar that has these. */}
+						<span className="flex items-center sideways:hidden">
+							<HistoryButtons className="size-10" iconClassName="!size-5" />
+							<PlayButton className="size-10" iconClassName="!size-5" />
+						</span>
 						<button
 							type="button"
 							aria-label="Close"
@@ -201,7 +209,7 @@ export function MobileEditorLayout({ preview }: { preview: React.ComponentProps<
 						</button>
 					</div>
 					<div className="min-h-0 flex-1 overflow-hidden" data-rtl-region>
-						{sheet.kind === "tool" ? <AssetsView tab={sheet.tab} /> : <PropertiesPanel />}
+						{sheet.kind === "tool" ? <AssetsView tab={sheet.tab} /> : <SafeProperties />}
 					</div>
 				</div>
 			)}
@@ -293,7 +301,10 @@ function ClipActions({ onEdit, onTool, onDone }: { onEdit: (tab?: string) => voi
 				]
 			: []),
 		...(type === "text" ? [{ id: "read-aloud", label: "Read aloud", icon: VoiceIcon, run: () => readAloud() }] : []),
-		...(type !== "audio" ? [{ id: "effects", label: "Effects", icon: EffectsToolIcon, run: () => openTab("effects") }] : []),
+		...(isVisual ? [{ id: "retouch", label: "Retouch", icon: SmileIcon, run: () => openClipEffects("skin") }] : []),
+		...(type !== "audio"
+			? [{ id: "effects", label: "Effects", icon: EffectsToolIcon, run: () => (isVisual || type === "sticker" ? openClipEffects() : openTab("effects")) }]
+			: []),
 		...(type === "video" || type === "image" ? [{ id: "cutout", label: "Cutout", icon: UserIcon, run: () => openTab("chroma") }] : []),
 		...(type === "video" || type === "audio" ? [{ id: "captions", label: "Captions", icon: CaptionsToolIcon, run: () => { useTranscripts.getState().setView("captions"); onTool("captions"); } }] : []),
 		...(type === "video" || type === "audio" ? [{ id: "edit-by-text", label: "Edit by text", icon: TextSelectionIcon, run: () => { useTranscripts.getState().setView("text"); onTool("captions"); } }] : []),
@@ -327,23 +338,31 @@ function ToolButton({
 	label,
 	icon,
 	active,
-	highlight,
+	opens = false,
 	onClick,
 }: {
 	label: string;
 	icon: React.ReactNode;
 	active: boolean;
-	highlight?: boolean;
+	/** It opens a panel, and shows whether that panel is open. */
+	opens?: boolean;
 	onClick: () => void;
 }) {
+	// A tool opened from elsewhere (the search, a cut) shows in the row too.
+	const button = useRef<HTMLButtonElement>(null);
+	useEffect(() => {
+		if (opens && active) button.current?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" });
+	}, [opens, active]);
 	return (
 		<button
+			ref={button}
 			type="button"
+			aria-pressed={opens ? active : undefined}
 			onClick={onClick}
 			className={cn(
-				"flex min-w-[4.25rem] shrink-0 flex-col items-center justify-center gap-1.5 px-1 text-xs",
+				// Room for the arrows at the row's ends when it scrolls into view.
+				"flex min-w-[4.25rem] shrink-0 scroll-mx-10 flex-col items-center justify-center gap-1.5 px-1 text-xs",
 				active ? "bg-accent text-foreground font-semibold" : "text-foreground/85",
-				highlight && !active && "font-semibold",
 			)}
 		>
 			{icon}
@@ -356,7 +375,7 @@ function ToolButton({
  * The phone's "+" button: pick videos, photos or sounds; they are imported and
  * put on the timeline in order (pictures one after another, sounds below).
  */
-function useQuickAdd(beforeInsert: () => void) {
+function useQuickAdd() {
 	const editor = useEditor();
 	const inputRef = useRef<HTMLInputElement>(null);
 	const [busy, setBusy] = useState(false);
@@ -364,7 +383,7 @@ function useQuickAdd(beforeInsert: () => void) {
 	const add = async (files: File[]) => {
 		setBusy(true);
 		try {
-			await importFilesToTimeline({ editor, files, beforeInsert });
+			await importFilesToTimeline({ editor, files });
 		} catch (error) {
 			console.error("Couldn't add the files:", error);
 		} finally {
@@ -379,11 +398,9 @@ function useQuickAdd(beforeInsert: () => void) {
 export function useIsPhoneLayout(): boolean | null {
 	const [phone, setPhone] = useState<boolean | null>(null);
 	useEffect(() => {
-		const query = window.matchMedia("(max-width: 820px)");
-		const update = () => setPhone(query.matches);
+		const update = () => setPhone(isPhoneLayout());
 		update();
-		query.addEventListener("change", update);
-		return () => query.removeEventListener("change", update);
+		return onPhoneLayoutChange(update);
 	}, []);
 	return phone;
 }

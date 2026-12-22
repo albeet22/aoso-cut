@@ -216,7 +216,7 @@ export const SFX_LIBRARY: SfxDefinition[] = [
 	// ------------------------------------------------------------ pops & notifications
 	{
 		id: "pop",
-		name: "Pop",
+		name: "Pop sound",
 		category: "ui",
 		keywords: ["pop", "bubble", "appear", "click"],
 		render: () => {
@@ -261,7 +261,7 @@ export const SFX_LIBRARY: SfxDefinition[] = [
 	},
 	{
 		id: "error",
-		name: "Wrong",
+		name: "Buzzer",
 		category: "ui",
 		keywords: ["error", "wrong", "fail", "buzzer", "no"],
 		render: () => {

@@ -15,7 +15,7 @@ export function AnimatedBackgroundPicker() {
 	const background = useEditor((e) => e.project.getActive().settings.background);
 	const current = background.type === "animated" ? background.preset : null;
 	return (
-		<div className="flex flex-wrap gap-2">
+		<div className="grid grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] gap-2">
 			{ANIMATED_BACKGROUNDS.map((preset) => (
 				<Thumb
 					key={preset.id}
@@ -70,12 +70,12 @@ function Thumb({ preset, selected, onSelect }: { preset: AnimatedBackground; sel
 			onMouseEnter={() => setHovered(true)}
 			onMouseLeave={() => setHovered(false)}
 			className={cn(
-				"flex flex-col items-center gap-1 rounded-md border-2 p-0.5",
+				"flex min-w-0 flex-col items-center gap-1 rounded-md border-2 p-0.5",
 				selected ? "border-primary" : "border-transparent",
 			)}
 		>
-			<canvas ref={ref} width={96} height={54} className="rounded-sm" />
-			<span className="text-[10px]">{preset.name}</span>
+			<canvas ref={ref} width={192} height={108} className="aspect-video w-full rounded-sm" />
+			<span className="max-w-full truncate text-[10px] leading-4">{preset.name}</span>
 		</button>
 	);
 }

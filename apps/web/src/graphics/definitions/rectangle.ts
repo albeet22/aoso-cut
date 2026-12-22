@@ -1,6 +1,6 @@
 import type { ParamDefinition } from "@/params";
 import { applyAlignedStroke } from "../stroke";
-import { STROKE_ALIGN_PARAM, type GraphicStrokeAlign } from "./shared";
+import { STROKE_ALIGN_PARAM, strokeInset, type GraphicStrokeAlign } from "./shared";
 import type { GraphicDefinition } from "../types";
 
 interface RectangleParams {
@@ -14,7 +14,7 @@ interface RectangleParams {
 const RECTANGLE_PARAMS: ParamDefinition<keyof RectangleParams & string>[] = [
 	{
 		key: "fill",
-		label: "Fill",
+		label: "Fill color",
 		type: "color",
 		default: "#ffffff",
 	},
@@ -54,12 +54,13 @@ export const rectangleGraphicDefinition: GraphicDefinition = {
 	name: "Rectangle",
 	keywords: ["rectangle", "square", "box"],
 	params: RECTANGLE_PARAMS,
+	keepsProportions: true,
 	render({ ctx, params, width, height }) {
 		const fill = String(params.fill ?? "#ffffff");
 		const stroke = String(params.stroke ?? "#000000");
 		const strokeWidth = Math.max(0, Number(params.strokeWidth ?? 0));
 		const strokeAlign = (params.strokeAlign ?? "center") as GraphicStrokeAlign;
-		const inset = strokeAlign === "center" ? strokeWidth / 2 : 0;
+		const inset = strokeInset(strokeAlign, strokeWidth);
 		const drawWidth = Math.max(1, width - inset * 2);
 		const drawHeight = Math.max(1, height - inset * 2);
 		const radiusPercent = Math.max(0, Number(params.cornerRadius ?? 0));

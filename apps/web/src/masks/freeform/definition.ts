@@ -61,12 +61,13 @@ const FREEFORM_PATH_MASK_PARAMS: ParamDefinition<keyof FreeformPathMaskParams & 
 	},
 	{
 		key: "rotation",
-		label: "Rotation",
+		label: "Turn",
 		type: "number",
 		default: 0,
 		min: 0,
 		max: 360,
 		step: 1,
+		look: { unit: "°" },
 	},
 	{
 		key: "scale",

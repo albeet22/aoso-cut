@@ -106,7 +106,7 @@ function getTransformedRectBounds({
  * glow) and mask-clipped regions are intentionally excluded — handles manipulate
  * the canonical element geometry, not visual effect output.
  */
-function getElementBounds({
+export function getElementBounds({
 	element,
 	canvasSize,
 	mediaAsset,
@@ -182,6 +182,7 @@ function getElementBounds({
 
 		const measured = measureTextElement({
 			element,
+			canvasWidth,
 			canvasHeight,
 			localTime,
 			ctx,

@@ -3,15 +3,12 @@
 "use client";
 
 import { TransitionsToolIcon } from "@/components/editor/tool-icons";
-import { useAssetsPanelStore } from "@/components/editor/panels/assets/assets-panel-store";
+import { openTool } from "@/components/editor/open-tool";
 import { useEditor } from "@/editor/use-editor";
 import { type TimelineTrack, timelineTimeToSnappedPixels } from "@/timeline";
 import { findTrackCuts } from "@/transitions/runtime";
 import { useElementSelection } from "@/timeline/hooks/element/use-element-selection";
 import { cn } from "@/utils/ui";
-
-/** Asks the editor layout (phone: the bottom sheet) to show a tool. */
-export const OPEN_TOOL_EVENT = "aoso:open-tool";
 
 /**
  * A small button on each cut between two clips, the way phone editors show
@@ -49,8 +46,7 @@ export function TransitionJunctions({ track, zoomLevel }: { track: TimelineTrack
 						onClick={(event) => {
 							event.stopPropagation();
 							editor.selection.setSelectedElements({ elements: [{ trackId: track.id, elementId: element.id }] });
-							useAssetsPanelStore.getState().setActiveTab("transitions");
-							window.dispatchEvent(new CustomEvent(OPEN_TOOL_EVENT, { detail: "transitions" }));
+							openTool("transitions");
 						}}
 					>
 						<TransitionsToolIcon className="size-3.5" />

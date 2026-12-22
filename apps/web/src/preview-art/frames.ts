@@ -109,8 +109,8 @@ async function loadFrame(url: string): Promise<HTMLCanvasElement | null> {
 	return frame;
 }
 
-/** Pictures of the first two different clips, on the timeline or else in the library. */
-function footageUrls(editor: EditorCore): string {
+/** Pictures of the first different clips, on the timeline or else in the library. */
+function footageUrls(editor: EditorCore, limit = 2): string {
 	const assets = editor.media.getAssets();
 	const pictureOf = (id: string): string | null => {
 		const asset = assets.find((a) => a.id === id);
@@ -123,7 +123,7 @@ function footageUrls(editor: EditorCore): string {
 	for (const id of [...used, ...assets.map((a) => a.id)]) {
 		const url = pictureOf(id);
 		if (url && !urls.includes(url)) urls.push(url);
-		if (urls.length === 2) break;
+		if (urls.length === limit) break;
 	}
 	return urls.join("\n");
 }
@@ -136,7 +136,7 @@ export interface PreviewFrames {
 }
 
 export function usePreviewFrames(): PreviewFrames | null {
-	const urls = useEditor(footageUrls);
+	const urls = useEditor((e) => footageUrls(e));
 	const [frames, setFrames] = useState<PreviewFrames | null>(null);
 	const list = useMemo(() => (urls ? urls.split("\n") : []), [urls]);
 	useEffect(() => {
@@ -151,4 +151,53 @@ export function usePreviewFrames(): PreviewFrames | null {
 		};
 	}, [list, urls]);
 	return frames;
+}
+
+/** Long enough for the biggest card on a sharp screen. */
+const PICTURE_SIDE = 640;
+const pictures = new Map<string, HTMLCanvasElement>();
+
+/** The picture in its own shape, no larger than a card needs. */
+async function loadPicture(url: string): Promise<HTMLCanvasElement | null> {
+	const known = pictures.get(url);
+	if (known) return known;
+	const image = new Image();
+	image.src = url;
+	try {
+		await image.decode();
+	} catch {
+		return null;
+	}
+	if (!image.naturalWidth || !image.naturalHeight) return null;
+	const scale = Math.min(1, PICTURE_SIDE / Math.max(image.naturalWidth, image.naturalHeight));
+	const canvas = document.createElement("canvas");
+	canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+	canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+	canvas.getContext("2d")?.drawImage(image, 0, 0, canvas.width, canvas.height);
+	if (pictures.size > 24) pictures.clear();
+	pictures.set(url, canvas);
+	return canvas;
+}
+
+export interface OwnPictures {
+	list: HTMLCanvasElement[];
+	/** Changes when the pictures do. */
+	key: string;
+}
+
+/** Up to `limit` of the person's own pictures; an empty list while there are none. Null until known. */
+export function useOwnPictures(limit: number): OwnPictures | null {
+	const urls = useEditor((e) => footageUrls(e, limit));
+	const [found, setFound] = useState<OwnPictures | null>(null);
+	useEffect(() => {
+		let cancelled = false;
+		void Promise.all(urls ? urls.split("\n").map(loadPicture) : []).then((all) => {
+			if (cancelled) return;
+			setFound({ list: all.filter((picture): picture is HTMLCanvasElement => picture !== null), key: urls });
+		});
+		return () => {
+			cancelled = true;
+		};
+	}, [urls]);
+	return found;
 }

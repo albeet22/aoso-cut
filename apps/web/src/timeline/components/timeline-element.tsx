@@ -3,6 +3,7 @@
 import { getBeatTimelineTimes } from "@/audio-effects/beat-markers";
 import { createContext, useContext } from "react";
 import { useEditor } from "@/editor/use-editor";
+import { openTool } from "@/components/editor/open-tool";
 import { useAssetsPanelStore } from "@/components/editor/panels/assets/assets-panel-store";
 import { AudioWaveform, WAVEFORM_GAIN_SAMPLE_COUNT } from "./audio-waveform";
 import { AudioVolumeLine } from "./audio-volume-line";
@@ -335,6 +336,7 @@ export function TimelineElement({
 		event.stopPropagation();
 		if (hasMediaId(element)) {
 			requestRevealMedia(element.mediaId);
+			openTool("media");
 		}
 	};
 

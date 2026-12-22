@@ -1,5 +1,6 @@
 "use client";
 
+import { toLatinDigits } from "@/utils/digits";
 import { cn } from "@/utils/ui";
 import { clamp } from "@/utils/math";
 import { useRef, useState, useLayoutEffect, type ComponentProps } from "react";
@@ -129,9 +130,10 @@ function NumberField({
 	onFocus,
 	onBlur,
 	onMouseDown,
+	onChange,
 	onReset,
 	isDefault = false,
-	ref,
+	ref: _ref,
 	...props
 }: NumberFieldProps & { ref?: React.Ref<HTMLInputElement> }) {
 	const iconRef = useRef<HTMLButtonElement>(null);
@@ -170,15 +172,24 @@ function NumberField({
 		startValueRef.current = Number.isNaN(parsed) ? 0 : parsed;
 		cumulativeDeltaRef.current = 0;
 		let hasReceivedFirstMove = false;
-		iconRef.current?.requestPointerLock();
+		let lastX = event.clientX;
+		// A mouse may travel past the edge of the screen; a finger can't, and
+		// phones have no pointer lock at all.
+		const locks = event.pointerType === "mouse" && typeof iconRef.current?.requestPointerLock === "function";
+		if (locks) void iconRef.current?.requestPointerLock();
 
 		const handlePointerMove = (moveEvent: PointerEvent) => {
-			// first movementX after pointer lock often contains a bogus warp delta
-			if (!hasReceivedFirstMove) {
-				hasReceivedFirstMove = true;
-				return;
+			if (locks) {
+				// first movementX after pointer lock often contains a bogus warp delta
+				if (!hasReceivedFirstMove) {
+					hasReceivedFirstMove = true;
+					return;
+				}
+				cumulativeDeltaRef.current += moveEvent.movementX;
+			} else {
+				cumulativeDeltaRef.current += moveEvent.clientX - lastX;
+				lastX = moveEvent.clientX;
 			}
-			cumulativeDeltaRef.current += moveEvent.movementX;
 			const newValue = scrubRanges
 				? scrubAcrossRanges({
 						startValue: startValueRef.current,
@@ -195,12 +206,14 @@ function NumberField({
 		const handlePointerUp = () => {
 			document.removeEventListener("pointermove", handlePointerMove);
 			document.removeEventListener("pointerup", handlePointerUp);
-			document.exitPointerLock();
+			document.removeEventListener("pointercancel", handlePointerUp);
+			if (locks) document.exitPointerLock();
 			onScrubEnd?.();
 		};
 
 		document.addEventListener("pointermove", handlePointerMove);
 		document.addEventListener("pointerup", handlePointerUp);
+		document.addEventListener("pointercancel", handlePointerUp);
 	};
 
 	const canScrub = Boolean(icon && onScrub);
@@ -212,7 +225,17 @@ function NumberField({
 			ref={inputRef}
 			disabled={disabled}
 			value={value}
-			className="text-sm leading-none bg-transparent outline-none min-w-0 flex-1 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+			// Numbers read left to right in every language ("-5", not "5-").
+			dir="ltr"
+			className={cn(
+				"text-sm leading-none bg-transparent outline-none min-w-0 flex-1 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none",
+				!suffix && "[html.lang-ar_&]:text-right",
+			)}
+			onChange={(event) => {
+				const latin = toLatinDigits(event.currentTarget.value);
+				if (latin !== event.currentTarget.value) event.currentTarget.value = latin;
+				onChange?.(event);
+			}}
 			onMouseDown={(event) => {
 				const inputElement = event.currentTarget;
 				const shouldPreventNativeCaretPlacement =
@@ -258,22 +281,23 @@ function NumberField({
 						type="button"
 						aria-label="Drag to adjust value"
 						disabled={disabled}
-						className="text-muted-foreground [&_svg]:size-3.5! shrink-0 select-none pl-2.5 text-sm leading-none cursor-ew-resize"
+						className="text-muted-foreground [&_svg]:size-3.5! shrink-0 touch-none select-none ps-2.5 text-sm leading-none cursor-ew-resize"
 						onMouseDown={(event) => event.preventDefault()}
 						onPointerDown={handleIconPointerDown}
 					>
 						{icon}
 					</button>
 				) : (
-					<span className="text-muted-foreground [&_svg]:size-3.5! shrink-0 select-none pl-2.5 text-sm leading-none">
+					<span className="text-muted-foreground [&_svg]:size-3.5! shrink-0 select-none ps-2.5 text-sm leading-none">
 						{icon}
 					</span>
 				))}
 			<span
+				dir={suffix ? "ltr" : undefined}
 				className={cn(
 					"relative flex flex-1 min-w-0 items-center",
-					icon ? "px-1.5" : "pl-2.5",
-					onReset ? "pr-0" : "pr-2.5",
+					icon ? "px-1.5" : "ps-2.5",
+					onReset && !isDefault ? "pe-0" : "pe-2.5",
 				)}
 			>
 				{inputNode}
@@ -300,7 +324,7 @@ function NumberField({
 				)}
 			</span>
 			{onReset && !isDefault && (
-				<div className="shrink-0 pr-2 flex items-center">
+				<div className="shrink-0 pe-2 flex items-center">
 					<Button
 						variant="text"
 						size="text"

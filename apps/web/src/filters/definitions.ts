@@ -170,7 +170,7 @@ const MORE_FILTERS: FilterPreset[] = [
 
 export const FILTER_PRESETS: FilterPreset[] = [
 	{ id: "vivid", name: "Vivid", parts: { saturate: 0.55, contrast: 0.12 } },
-	{ id: "pop", name: "Pop", parts: { saturate: 0.8, contrast: 0.2, brightness: 0.04 } },
+	{ id: "pop", name: "Bold colour", parts: { saturate: 0.8, contrast: 0.2, brightness: 0.04 } },
 	{ id: "bright", name: "Bright", parts: { brightness: 0.18, contrast: -0.05 } },
 	{ id: "warm", name: "Warm", parts: { sepia: 0.28, saturate: 0.2, hue: -8 } },
 	{ id: "sunset", name: "Sunset", parts: { sepia: 0.4, saturate: 0.5, hue: -18, contrast: 0.08 } },
@@ -197,7 +197,7 @@ export const FILTER_PRESETS: FilterPreset[] = [
 	{ id: "arctic", name: "Arctic", parts: { hue: 20, saturate: -0.2, brightness: 0.08, contrast: 0.05 } },
 	{ id: "night", name: "Night", parts: { brightness: -0.18, hue: 18, saturate: -0.2, contrast: 0.15 } },
 	{ id: "steel", name: "Cold steel", parts: { sepia: 0.6, saturate: -0.3, hue: 180, contrast: 0.12 } },
-	{ id: "punch", name: "Punch", parts: { contrast: 0.35, saturate: 0.35, brightness: -0.02 } },
+	{ id: "punch", name: "Punchy", parts: { contrast: 0.35, saturate: 0.35, brightness: -0.02 } },
 	{ id: "soft-glow", name: "Soft glow", parts: { brightness: 0.15, contrast: -0.12, saturate: 0.1 } },
 	...MORE_FILTERS,
 	...EXTRA_FILTERS,

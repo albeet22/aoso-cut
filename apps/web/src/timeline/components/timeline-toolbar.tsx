@@ -7,17 +7,11 @@ import {
 	TooltipContent,
 } from "@/components/ui/tooltip";
 import { Button } from "@/components/ui/button";
-import {
-	SplitButton,
-	SplitButtonLeft,
-	SplitButtonRight,
-	SplitButtonSeparator,
-} from "@/components/ui/split-button";
 import { Slider } from "@/components/ui/slider";
 import { TIMELINE_ZOOM_BUTTON_FACTOR } from "./interaction";
 import { TIMELINE_ZOOM_MAX } from "@/timeline/scale";
 import { sliderToZoom, zoomToSlider } from "@/timeline/zoom-utils";
-import { ScenesView } from "@/components/editor/scenes-view";
+import { ScenesMenu } from "@/components/editor/scenes-menu";
 import { type TActionWithOptionalArgs, invokeAction } from "@/actions";
 import {
 	canToggleSourceAudio,
@@ -87,7 +81,7 @@ export function TimelineToolbar({
 			<div className="flex h-11 items-center justify-between border-b px-2">
 				<ToolbarLeftSection />
 
-				<SceneSelector />
+				<ScenesMenu />
 
 				<ToolbarRightSection
 					zoomLevel={zoomLevel}
@@ -336,25 +330,6 @@ function ToolbarLeftSection() {
 	);
 }
 
-function SceneSelector() {
-	const editor = useEditor();
-	const currentScene = editor.scenes.getActiveScene();
-
-	return (
-		<div>
-			<SplitButton >
-				<SplitButtonLeft>{currentScene?.name || "No Scene"}</SplitButtonLeft>
-				<SplitButtonSeparator />
-				<ScenesView>
-					<SplitButtonRight onClick={() => {}} aria-label="Scenes" title="Scenes">
-						<HugeiconsIcon icon={Layers01Icon} className="size-4" />
-					</SplitButtonRight>
-				</ScenesView>
-			</SplitButton>
-		</div>
-	);
-}
-
 function ToolbarRightSection({
 	zoomLevel,
 	minZoom,
@@ -455,6 +430,7 @@ function ToolbarButton({
 			variant={isActive ? "secondary" : "text"}
 			size="icon"
 			aria-label={tooltip}
+			aria-pressed={isActive}
 			disabled={disabled}
 			onClick={onClick ? (event) => onClick({ event }) : undefined}
 			className={cn(

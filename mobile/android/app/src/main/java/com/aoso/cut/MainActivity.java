@@ -15,6 +15,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(AosoMediaPlugin.class);
         super.onCreate(savedInstanceState);
+        AosoMediaPlugin.keepUpright(this);
         WebView webView = getBridge().getWebView();
         WebSettings settings = webView.getSettings();
         // Videos play in the editor without a tap first, and the page can use

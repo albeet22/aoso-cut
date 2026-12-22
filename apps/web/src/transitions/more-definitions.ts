@@ -86,7 +86,15 @@ for (const d of DIRS4) {
 			const e = easeIn(p);
 			return { dx: d.x * e, dy: d.y * e };
 		},
-		incoming: (p) => ({ scale: 1.08 - 0.08 * easeOut(p) }),
+		// Drawn over the old clip, so it may show only where that one has left.
+		incoming: (p) => ({
+			scale: 1.08 - 0.08 * easeOut(p),
+			...reveal(`uncover-${d.id}`, p, (ctx, w, h) => {
+				const e = easeIn(p);
+				if (d.x) ctx.fillRect(d.x < 0 ? w * (1 - e) : 0, 0, w * e, h);
+				else ctx.fillRect(0, d.y < 0 ? h * (1 - e) : 0, w, h * e);
+			}),
+		}),
 	});
 	add({
 		id: `blur-slide-${d.id}`,
@@ -285,11 +293,16 @@ const SHAPES: Array<{ id: string; name: string; ar: string; draw: (ctx: MaskCtx,
 		name: "Ring",
 		ar: "حلقة",
 		draw: (c, w, h, e) => {
+			// What is left of the old clip is a ring that thins out: the new one
+			// opens from the middle and from the edges until they meet.
 			const far = Math.hypot(w, h) / 2;
 			c.beginPath();
-			c.arc(w / 2, h / 2, far * Math.min(1, e * 1.6), 0, Math.PI * 2);
-			c.arc(w / 2, h / 2, Math.max(0, far * (1 - e * 1.6)), 0, Math.PI * 2, true);
-			c.fill("evenodd");
+			c.arc(w / 2, h / 2, far * 0.6 * e, 0, Math.PI * 2);
+			c.fill();
+			c.beginPath();
+			c.rect(0, 0, w, h);
+			c.arc(w / 2, h / 2, far * (1 - 0.4 * e), 0, Math.PI * 2, true);
+			c.fill();
 		},
 	},
 	{
@@ -335,7 +348,8 @@ const SHAPES: Array<{ id: string; name: string; ar: string; draw: (ctx: MaskCtx,
 		name: "Arrow",
 		ar: "سهم",
 		draw: (c, w, h, e) => {
-			const x = -w * 0.6 + w * 2.2 * e;
+			// The head starts just off the left edge and leaves over the right one.
+			const x = -h * 0.5 + (w + h * 0.5) * e;
 			c.beginPath();
 			c.moveTo(0, 0);
 			c.lineTo(x, 0);
@@ -479,8 +493,8 @@ add({
 	name: "Black flash",
 	group: "basic",
 	keywords: ["flash", "black", "blink", "quick"],
-	outgoing: (p) => ({ overlay: { color: "#000", opacity: clamp01(p * 4) } }),
-	incoming: (p) => ({ overlay: { color: "#000", opacity: clamp01((1 - p) * 4 - 1) } }),
+	outgoing: (p) => ({ overlay: { color: "#000", opacity: clamp01((p - 0.3) * 5) }, opacity: p < 0.5 ? 1 : 0 }),
+	incoming: (p) => ({ overlay: { color: "#000", opacity: (1 - clamp01(p * 2 - 1)) ** 2 }, opacity: p < 0.5 ? 0 : 1 }),
 });
 
 export const MORE_TRANSITIONS: TransitionDefinition[] = out;

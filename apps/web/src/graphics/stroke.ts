@@ -26,14 +26,17 @@ function applyStroke({
 	path,
 	strokeWidth,
 	strokeColor,
+	lineJoin,
 }: {
 	ctx: GraphicRenderContext;
 	path: Path2D;
 	strokeWidth: number;
 	strokeColor: string;
+	lineJoin: CanvasLineJoin;
 }) {
 	ctx.strokeStyle = strokeColor;
 	ctx.lineWidth = strokeWidth;
+	ctx.lineJoin = lineJoin;
 	ctx.stroke(path);
 }
 
@@ -43,12 +46,15 @@ export function applyAlignedStroke({
 	strokeWidth,
 	strokeAlign,
 	strokeColor,
+	lineJoin = "miter",
 }: {
 	ctx: GraphicRenderContext;
 	path: Path2D;
 	strokeWidth: number;
 	strokeAlign: GraphicStrokeAlign;
 	strokeColor: string;
+	/** "round" for pointed shapes: their tips would reach past the drawing's edges. */
+	lineJoin?: CanvasLineJoin;
 }): void {
 	if (strokeWidth <= 0) {
 		return;
@@ -62,6 +68,7 @@ export function applyAlignedStroke({
 			path,
 			strokeWidth: strokeWidth * 2,
 			strokeColor,
+			lineJoin,
 		});
 		ctx.restore();
 		return;
@@ -77,11 +84,14 @@ export function applyAlignedStroke({
 			return;
 		}
 
+		// At the drawing's own scale, so the border is as sharp as the shape.
+		strokeCtx.setTransform(ctx.getTransform());
 		applyStroke({
 			ctx: strokeCtx,
 			path,
 			strokeWidth: strokeWidth * 2,
 			strokeColor,
+			lineJoin,
 		});
 
 		// Keep only the outer half of the doubled stroke so alpha fills do not
@@ -89,7 +99,10 @@ export function applyAlignedStroke({
 		strokeCtx.globalCompositeOperation = "destination-out";
 		strokeCtx.fill(path);
 
+		ctx.save();
+		ctx.setTransform(1, 0, 0, 1, 0, 0);
 		ctx.drawImage(strokeCanvas, 0, 0);
+		ctx.restore();
 		return;
 	}
 
@@ -98,5 +111,6 @@ export function applyAlignedStroke({
 		path,
 		strokeWidth,
 		strokeColor,
+		lineJoin,
 	});
 }

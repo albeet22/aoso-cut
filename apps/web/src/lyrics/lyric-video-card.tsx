@@ -2,25 +2,20 @@
 // Copyright (C) 2026 AWS ALRAMMAHI
 "use client";
 
+import { FileMusicIcon } from "@hugeicons/core-free-icons";
 import { useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
 import { useEditor } from "@/editor/use-editor";
+import { MakerTile } from "@/templates/components/maker-tile";
 import { makeLyricVideo } from "./lyric-video";
 
 /** Templates panel: a song in, a lyric video out. */
-export function LyricVideoCard() {
+export function LyricVideoTile() {
 	const editor = useEditor();
 	const input = useRef<HTMLInputElement>(null);
 	const [busy, setBusy] = useState(false);
 	return (
-		<div className="flex flex-col gap-3 border-b pb-5" data-lyric-video>
-			<div className="flex flex-col">
-				<span className="text-sm font-semibold">Lyric video</span>
-				<span className="text-muted-foreground text-xs">The words of a song, line by line as they are sung.</span>
-			</div>
-			<Button variant="secondary" disabled={busy} onClick={() => input.current?.click()}>
-				Choose a song
-			</Button>
+		<div className="grid" data-lyric-video>
+			<MakerTile icon={FileMusicIcon} title="Lyric video" hint="A song, its words written out" disabled={busy} onClick={() => input.current?.click()} />
 			<input
 				ref={input}
 				type="file"

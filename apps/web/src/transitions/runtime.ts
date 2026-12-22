@@ -9,6 +9,7 @@ import {
 	type TransitionDefinition,
 	type TransitionFrame,
 } from "./definitions";
+import { behindAt } from "./gaps";
 
 /** One side of a transition, attached to a render node (times in ticks). */
 export interface NodeTransitionSide {
@@ -148,6 +149,8 @@ export interface ClipTransitionState {
 	/** Time inside the clip to sample (clamped while outside the clip). */
 	clipTime: number;
 	frame: TransitionFrame | null;
+	/** How strongly a soft copy of this clip shows behind the transition (see gaps.ts). */
+	behind: number;
 }
 
 /**
@@ -169,6 +172,7 @@ export function resolveClipTransition({
 	const inside = clipTime >= 0 && clipTime < duration;
 	let frame: TransitionFrame | null = null;
 	let inWindow = false;
+	let behind = 0;
 
 	for (const side of sides ?? []) {
 		if (time < side.windowStart || time >= side.windowEnd) continue;
@@ -177,6 +181,7 @@ export function resolveClipTransition({
 		const sideFrame =
 			side.role === "in" ? side.definition.incoming(p) : side.definition.outgoing(p);
 		frame = frame ? mergeFrames(frame, sideFrame) : sideFrame;
+		if (side.role === "out") behind = behindAt(side.definition, p);
 	}
 
 	if (!inside && !inWindow) return null;
@@ -184,5 +189,5 @@ export function resolveClipTransition({
 	// Hold the first / last frame while drawn outside the clip's own range.
 	const lastTick = Math.max(0, duration - 1);
 	const clamped = Math.min(lastTick, Math.max(0, clipTime));
-	return { clipTime: clamped, frame };
+	return { clipTime: clamped, frame, behind };
 }

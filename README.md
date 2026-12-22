@@ -1,8 +1,8 @@
 # AOSO CUT
 
-محرر فيديو لسطح المكتب على Windows، بواجهة عربية، ولا يحتوي على أي ميزات ذكاء اصطناعي. يعمل كله على جهازك.
+محرر فيديو مجاني لنظامي Windows وAndroid، بواجهة عربية. يعمل كله على جهازك.
 
-A free Windows desktop video editor with an Arabic interface. Everything runs on your device.
+A free video editor for Windows and Android with an Arabic interface. Everything runs on your device.
 
 © 2026 AWS ALRAMMAHI. Licensed under LGPL-3.0-or-later. Based on [OpenCut](https://github.com/OpenCut-app/OpenCut-classic) (MIT); see `NOTICE.md` and `README.OpenCut.md`.
 
@@ -10,13 +10,15 @@ A free Windows desktop video editor with an Arabic interface. Everything runs on
 
 ### ⬇️ [تنزيل AOSO CUT لـ Windows](https://github.com/albeet22/aoso-cut/releases/latest/download/AOSO-CUT-Setup.exe)
 
-الرابط يعطي دائمًا أحدث إصدار. شغّل الملف وسيُثبَّت التطبيق ويفتح مباشرة. التطبيق يحدّث نفسه بعد ذلك من الإعدادات ← التحديثات.
+### ⬇️ [تنزيل AOSO CUT لـ Android](https://github.com/albeet22/aoso-cut/releases/latest/download/AOSO-CUT.apk)
+
+كل رابط يعطي دائمًا أحدث إصدار. على Windows شغّل الملف وسيُثبَّت التطبيق ويفتح مباشرة. التطبيق يحدّث نفسه بعد ذلك من الإعدادات ← التحديثات.
 
 إذا ظهرت رسالة "Windows protected your PC" فهذا لأن الملف غير موقّع رقميًا: اضغط **More info** ثم **Run anyway**.
 
 Always the latest version. If Windows SmartScreen warns, choose **More info → Run anyway** (the installer is not code-signed).
 
-Requirements: Windows 10/11, 64-bit.
+Requirements: Windows 10/11, 64-bit, or Android 7 and later.
 
 ## بناء نسخة جديدة / Build a new installer
 
@@ -27,7 +29,7 @@ Pushing to the `release` branch also builds, using the version in `desktop/packa
 ## الميزات / Features
 
 - قص، تقسيم، تجميد إطار، سرعة ومنحنيات سرعة، عكس الفيديو
-- كروما (شاشة خضراء)، 30 فلتر ألوان، إطارات مفتاحية
+- كروما (شاشة خضراء)، فلاتر ألوان، إطارات مفتاحية
 - تسجيل صوتي ومؤثرات صوت، مزامنة القص مع الإيقاع
 - ترجمات SRT وكابشن متحرك (آلة كاتبة، كلمة بكلمة، كاريوكي)
 - تقسيم الشاشة وصورة داخل صورة
@@ -35,10 +37,10 @@ Pushing to the `release` branch also builds, using the version in `desktop/packa
 - نسخة احتياطية للمشروع (`.aosocut`)
 - تصحيح ألوان: عجلات ألوان، منحنيات، HSL، واستيراد LUT ‏(`.cube`)
 - معادل صوت، توحيد مستوى الصوت (‎−14 LUFS)، وخفض الموسيقى تلقائيًا تحت الكلام
-- نصوص متدرجة ونيون ومجسمة، و11 مؤثرًا و8 انتقالات إضافية
+- نصوص متدرجة ونيون ومجسمة، وفيديو يظهر داخل الحروف
 - سرعة معاينة قابلة للضبط (نسخ مخففة 720p أو 540p)
 - تحديث من داخل التطبيق: الإعدادات ← التحديثات
-- مكتبة مؤثرات صوتية أصلية (35 صوتًا) تعمل بدون إنترنت
+- مكتبة مؤثرات صوتية أصلية تعمل بدون إنترنت
 - قوالب جاهزة (عرض صور، ريلز، مقدمة يوتيوب، سفر، قبل/بعد، تهنئة عيد) وإعدادات تصدير لكل منصة
 - دمج عدة مقاطع في مقطع واحد وفكّها، ومنحنيات حركة إضافية للإطارات المفتاحية
 - تثبيت الفيديو المهتز، وتتبع جسم متحرك ليتبعه نص أو ملصق
@@ -77,8 +79,10 @@ Pushing to the `release` branch also builds, using the version in `desktop/packa
 - تحريك النص حرفًا حرفًا (كلمةً كلمة للعربية): انبثاق، سقوط، صعود، دوران، موجة، قفز وغيرها
 - حفظ الإطار الحالي كصورة، وتصدير الفيديو كسلسلة صور PNG أو JPG
 - توازن يمين/يسار لكل مقطع ولكل مسار، ومقياس علو الصوت LUFS مع أهداف يوتيوب والبودكاست والتلفزيون
-- مكتبة ضخمة: أكثر من 1290 ملصقًا (منها مئات العبارات العربية)، 355 مؤثرًا صوتيًا، 20 نمطًا موسيقيًا، 108 فلاتر، 200 نمط نص، 156 انتقالًا، 115 تأثيرًا، 60 خلفية متحركة، 62 عنوانًا، و57 قالبًا
-- 96 خطًا مدمجًا تعمل بلا إنترنت، منها 34 خطًا عربيًا
+- مكتبة كبيرة: أكثر من 1290 ملصقًا (منها مئات العبارات العربية)، 594 مؤثرًا صوتيًا، 697 نمط نص، 322 انتقالًا، 241 تأثيرًا، 142 فلترًا، 278 عنوانًا، و50 قالبًا بأي مقاس وبالعربية أو الإنجليزية
+- 292 خطًا مدمجًا تعمل بلا إنترنت، منها 50 خطًا عربيًا، وإضافة خطوطك من ملفاتها
+- تجميل البشرة وتنعيمها دون المساس بالعينين والشعر
+- ترجمة الكلام إلى نص على جهازك، وتعديل الفيديو بحذف الكلمات، وقراءة النص بصوت
 - معاينة أسلس: نسخ خفيفة تلقائية عند البطء، وزر سريع لجودة التشغيل، وفك ترميز HEVC بكرت الشاشة
 - مشاركة بعد التصدير: تشغيل، إظهار في المجلد، إرسال للهاتف برمز QR على نفس الواي فاي، وفتح صفحات الرفع مع وصف ووسوم جاهزة
 
@@ -86,4 +90,5 @@ Pushing to the `release` branch also builds, using the version in `desktop/packa
 
 - `apps/web/` – the editor (Next.js)
 - `desktop/` – the Electron shell and installer settings
+- `mobile/` – the Android app (Capacitor) and its test on an emulator
 - `.github/workflows/release.yml` – builds the Windows installer

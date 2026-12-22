@@ -2,20 +2,21 @@
 // Copyright (C) 2026 AWS ALRAMMAHI
 /** Turns a template plan into clips on the timeline (one undo step). */
 import type { EditorCore } from "@/core";
-import { BatchCommand, InsertElementCommand } from "@/commands";
+import { BatchCommand, InsertElementCommand, UpdateProjectSettingsCommand } from "@/commands";
 import type { Command } from "@/commands/base-command";
 import type { MediaAsset } from "@/media/types";
 import { processMediaAssets } from "@/media/processing";
 import { buildElementFromMedia, buildTextElement } from "@/timeline/element-utils";
 import type { CreateTimelineElement } from "@/timeline";
 import { DEFAULTS } from "@/timeline/defaults";
-import { TEXT_PRESETS, presetStyleParams } from "@/text/presets";
 import { loadFullFont } from "@/fonts/google-fonts";
 import { encodeWav } from "@/audio-effects/voiceover";
 import { renderSfx } from "@/sfx/library";
 import { SFX_RATE } from "@/sfx/synth";
 import { mediaTimeFromSeconds, TICKS_PER_SECOND } from "@/wasm";
-import type { ProjectTemplate, TemplateClip, TemplateGlass, TemplateTextMask } from "./definitions";
+import type { ProjectTemplate, TemplateClip, TemplateGlass, TemplateOptions, TemplateTextMask } from "./definitions";
+import { steadyScale } from "@/motion/steady";
+import { maskFontSize, templatePreset, templateTextParams } from "./text";
 import { buildDefaultMaskInstance } from "@/masks";
 import type { Mask } from "@/masks/types";
 import { buildGraphicElement } from "@/timeline/element-utils";
@@ -48,6 +49,7 @@ export function textMaskFor(
 	spec: TemplateTextMask,
 	canvas: { width: number; height: number },
 	box: { width: number; height: number },
+	size = spec.size,
 ): Mask {
 	const mask = buildDefaultMaskInstance({ maskType: "text", elementSize: box }) as Extract<Mask, { type: "text" }>;
 	return {
@@ -58,7 +60,7 @@ export function textMaskFor(
 			fontFamily: spec.fontFamily,
 			fontWeight: spec.fontWeight ?? "bold",
 			// Text sizes count 90 as the full height (text/typography.ts).
-			fontSize: Math.min(MAX_FONT_SIZE, spec.size * FONT_SIZE_SCALE_REFERENCE * (canvas.height / box.height)),
+			fontSize: Math.min(MAX_FONT_SIZE, size * FONT_SIZE_SCALE_REFERENCE * (canvas.height / box.height)),
 			strokeColor: spec.outline ?? "#ffffff",
 			strokeWidth: spec.outline ? 2 : 0,
 			letterSpacing: 0,
@@ -104,23 +106,27 @@ export async function applyTemplate({
 	editor,
 	template,
 	media,
+	options,
 }: {
 	editor: EditorCore;
 	template: ProjectTemplate;
 	media: MediaAsset[];
+	options: TemplateOptions;
 }): Promise<{ seconds: number }> {
 	const visual = media.filter((asset) => asset.type === "image" || asset.type === "video");
 	if (visual.length === 0) throw new Error("Choose at least one photo or video");
 	const project = editor.project.getActive();
-	const plan = template.build(visual.length, template.anyShape ? project.settings.canvasSize : undefined);
+	const plan = template.build(visual.length, options);
 
 	const canvas = plan.canvas;
-	if (project.settings.canvasSize.width !== canvas.width || project.settings.canvasSize.height !== canvas.height) {
-		await editor.project.updateSettings({ settings: { canvasSize: canvas, canvasSizeMode: "preset" } });
-	}
-	if (plan.background) {
-		await editor.project.updateSettings({ settings: { background: { type: "color", color: plan.background } } });
-	}
+	// First in the batch, so that one undo takes the frame back too, and the
+	// first picture doesn't change it to its own shape.
+	const settings = new UpdateProjectSettingsCommand({
+		canvasSize: canvas,
+		canvasSizeMode: "preset",
+		canvasChosen: true,
+		...(plan.background && { background: { type: "color" as const, color: plan.background } }),
+	});
 
 	const scene = editor.scenes.getActiveScene();
 	const mainTrack = scene.tracks.main;
@@ -145,7 +151,7 @@ export async function applyTemplate({
 	}
 
 	// Fonts first, so texts measure correctly when they appear.
-	const presets = plan.texts.map((text) => TEXT_PRESETS.find((p) => p.id === text.preset) ?? null);
+	const presets = plan.texts.map((text) => templatePreset(text.preset));
 	const maskFonts = plan.clips.map((clip) => clip.textMask?.fontFamily ?? "");
 	await Promise.all(
 		[...new Set([...presets.map((p) => String(p?.params.fontFamily ?? "")), ...maskFonts].filter(Boolean))].map((family) =>
@@ -168,7 +174,8 @@ export async function applyTemplate({
 			duration: mediaTimeFromSeconds({ seconds }),
 			startTime: mediaTimeFromSeconds({ seconds: t }),
 		});
-		const scale = coverScale(canvas, asset);
+		const loop = clip.motion?.loop;
+		const scale = coverScale(canvas, asset) * steadyScale({ type: loop?.type, speed: loop?.speed, ...canvas });
 		const box = elementBox(canvas, asset);
 		const element = {
 			...built,
@@ -176,7 +183,7 @@ export async function applyTemplate({
 			...(clip.transition && { transitionIn: clip.transition }),
 			...(clip.motion && { motion: clip.motion }),
 			...(clip.fx && { videoFx: clip.fx.map((f) => ({ ...f, id: randomId() })) }),
-			...(clip.textMask && { masks: [textMaskFor(clip.textMask, canvas, box)] }),
+			...(clip.textMask && { masks: [textMaskFor(clip.textMask, canvas, box, maskFontSize(clip.textMask, canvas))] }),
 		} as CreateTimelineElement;
 		commands.push(new InsertElementCommand({ element, placement: { mode: "explicit", trackId: mainTrack.id } }));
 		placed.push({ asset, start: t, seconds, scale, box, motion: clip.motion });
@@ -189,20 +196,12 @@ export async function applyTemplate({
 	const textCommands: Command[] = [];
 	plan.texts.forEach((text, index) => {
 		const preset = presets[index];
-		const style = preset ? presetStyleParams(preset) : {};
-		const y = ((text.y ?? 0.5) - 0.5) * canvas.height;
 		const element = buildTextElement({
 			raw: {
 				...DEFAULTS.text.element,
 				name: text.content,
 				duration: mediaTimeFromSeconds({ seconds: Math.max(0.3, text.seconds * stretch) }),
-				params: {
-					...DEFAULTS.text.element.params,
-					...style,
-					content: text.content,
-					// Preset sizes are tuned for 1080p-tall canvases.
-					"transform.positionY": Math.round(y),
-				},
+				params: templateTextParams(text, canvas),
 			},
 			startTime: mediaTimeFromSeconds({ seconds: base + text.start * stretch }),
 		});
@@ -291,7 +290,9 @@ export async function applyTemplate({
 	}
 
 	// Texts last, so they sit above glass cards.
-	editor.command.execute({ command: new BatchCommand([...commands, ...textCommands]) });
+	const batch = new BatchCommand([settings, ...commands, ...textCommands]);
+	batch.label = `Template: ${template.name}`;
+	editor.command.execute({ command: batch });
 	editor.playback.seek({ time: mediaTimeFromSeconds({ seconds: base }) });
 	return { seconds: actual };
 }

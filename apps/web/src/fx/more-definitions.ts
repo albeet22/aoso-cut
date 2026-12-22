@@ -47,7 +47,7 @@ vec4 fx(vec2 uv) {
 		glsl: /* glsl */ `
 vec4 fx(vec2 uv) {
 	vec4 c = tex(uv);
-	vec2 px = 1.0 / u_res * (u_res.x / 1920.0) * mix(1.0, 3.0, u_amount);
+	vec2 px = 1.0 / u_res * (min(u_res.x, u_res.y) / 1080.0) * mix(1.5, 4.8, u_amount);
 	vec3 best = c.rgb;
 	float bestVar = 1e9;
 	for (int q = 0; q < 4; q++) {
@@ -69,7 +69,8 @@ vec4 fx(vec2 uv) {
 			best = mean;
 		}
 	}
-	return vec4(mix(c.rgb, best, clamp(u_amount * 1.4, 0.0, 1.0)), c.a);
+	best = mix(vec3(luma(best)), best, 1.0 + 0.3 * u_amount);
+	return vec4(mix(c.rgb, best, clamp(u_amount * 2.0, 0.0, 1.0)), c.a);
 }`,
 	},
 	{
@@ -220,13 +221,22 @@ vec4 fx(vec2 uv) {
 		glsl: /* glsl */ `
 vec4 fx(vec2 uv) {
 	vec4 c = tex(uv);
-	vec2 cell = floor(uv * u_res / (u_res.x / 1920.0) / 6.0);
-	float h = hash(cell);
-	float twinkle = pow(max(0.0, sin(u_time * (3.0 + h * 5.0) + h * 40.0)), 24.0);
-	float bright = smoothstep(0.55, 0.9, luma(c.rgb));
-	float spark = step(0.93, h) * twinkle * bright;
-	vec3 tint = mix(vec3(1.0), hueShift(vec3(1.0, 0.7, 0.4), h * 6.0), 0.4);
-	return vec4(c.rgb + tint * spark * 1.6 * u_amount, c.a);
+	// Small four-point glints in two sizes, more of them where the picture is light.
+	float s = min(u_res.x, u_res.y) / 1080.0;
+	float bright = smoothstep(0.1, 0.7, luma(c.rgb));
+	vec3 add = vec3(0.0);
+	for (int l = 0; l < 2; l++) {
+		float fl = float(l);
+		vec2 p = uv * u_res / (s * (22.0 + fl * 26.0)) + fl * 7.3;
+		vec2 cell = floor(p);
+		float h = hash(cell + fl * 19.0);
+		vec2 q = fract(p) - 0.5;
+		float twinkle = pow(max(0.0, sin(u_time * (2.0 + fract(h * 41.0) * 4.0) + h * 80.0)), 8.0);
+		float glint = max(0.0, 1.0 - length(q) * 2.1) * clamp(0.006 / (abs(q.x * q.y) + 0.004), 0.0, 1.0);
+		vec3 tint = mix(vec3(1.0), hueShift(vec3(1.0, 0.7, 0.4), h * 60.0), 0.35);
+		add += tint * glint * twinkle * step(mix(0.93, 0.62, bright), h);
+	}
+	return vec4(c.rgb + add * 1.7 * u_amount, c.a);
 }`,
 	},
 	{

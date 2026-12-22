@@ -248,6 +248,7 @@ export function AnimationView() {
 									min={isLoop ? 0.2 : MIN_MOTION_DURATION}
 									max={isLoop ? 4 : MAX_MOTION_DURATION}
 									step={0.1}
+									aria-label={isLoop ? "Speed" : "Duration"}
 									value={[value]}
 									onValueChange={(values) => {
 										if (dragStart.current === null) dragStart.current = value;

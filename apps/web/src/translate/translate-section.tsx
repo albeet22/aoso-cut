@@ -74,7 +74,7 @@ export function TranslateSection() {
 			<Row label="From" value={choice.from} options={FROM_LANGUAGES} onPick={(from) => choose({ from })} disabled={busy} />
 			<Row label="To" value={choice.to} options={TO_LANGUAGES} onPick={(to) => choose({ to })} disabled={busy} />
 			<Row
-				label="Show"
+				label="Languages shown"
 				value={choice.mode}
 				options={[
 					{ id: "bilingual", label: "Both languages" },

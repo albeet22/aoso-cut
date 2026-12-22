@@ -2,42 +2,27 @@
 // Copyright (C) 2026 AWS ALRAMMAHI
 "use client";
 
+import { AudioWave01Icon } from "@hugeicons/core-free-icons";
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useEditor } from "@/editor/use-editor";
+import { MakerTile } from "@/templates/components/maker-tile";
 import { fitClipsToBeatsWithToast, makeBeatVideo } from "./index";
 
-/** Templates panel: the one-tap beat video, and syncing what is already there. */
-export function BeatVideoCard() {
+/** Templates panel: pictures and a song in, a video cut to the beat out. */
+export function BeatVideoTile() {
 	const editor = useEditor();
 	const input = useRef<HTMLInputElement>(null);
 	const [busy, setBusy] = useState(false);
-	const hasClips = useEditor((e) => e.scenes.getActiveScene().tracks.main.elements.length > 0);
-	const hasSong = useEditor((e) => e.scenes.getActiveScene().tracks.audio.some((t) => t.elements.length > 0));
-
-	const run = async (job: () => Promise<void>) => {
-		setBusy(true);
-		try {
-			await job();
-		} finally {
-			setBusy(false);
-		}
-	};
-
 	return (
-		<div className="flex flex-col gap-3 border-b pb-5" data-beat-video>
-			<div className="flex flex-col">
-				<span className="text-sm font-semibold">Beat video</span>
-				<span className="text-muted-foreground text-xs">Every picture changes on the beat of the song.</span>
-			</div>
-			<Button variant="secondary" disabled={busy} onClick={() => input.current?.click()}>
-				Choose photos, videos and a song
-			</Button>
-			{hasClips && hasSong && (
-				<Button variant="outline" size="sm" disabled={busy} onClick={() => void run(() => fitClipsToBeatsWithToast(editor))}>
-					Sync my clips to the song
-				</Button>
-			)}
+		<div className="grid" data-beat-video>
+			<MakerTile
+				icon={AudioWave01Icon}
+				title="Beat video"
+				hint="Photos, videos and a song"
+				disabled={busy}
+				onClick={() => input.current?.click()}
+			/>
 			<input
 				ref={input}
 				type="file"
@@ -47,9 +32,32 @@ export function BeatVideoCard() {
 				onChange={(event) => {
 					const files = Array.from(event.target.files ?? []);
 					event.target.value = "";
-					if (files.length) void run(() => makeBeatVideo(editor, files));
+					if (files.length === 0) return;
+					setBusy(true);
+					void makeBeatVideo(editor, files).finally(() => setBusy(false));
 				}}
 			/>
 		</div>
+	);
+}
+
+/** For what is on the timeline already: moves the cuts onto the song's beats. */
+export function SyncToSongButton() {
+	const editor = useEditor();
+	const [busy, setBusy] = useState(false);
+	const hasClips = useEditor((e) => e.scenes.getActiveScene().tracks.main.elements.length > 1);
+	const hasSong = useEditor((e) => e.scenes.getActiveScene().tracks.audio.some((t) => t.elements.length > 0));
+	if (!hasClips || !hasSong) return null;
+	return (
+		<Button
+			variant="secondary"
+			disabled={busy}
+			onClick={() => {
+				setBusy(true);
+				void fitClipsToBeatsWithToast(editor).finally(() => setBusy(false));
+			}}
+		>
+			Sync my clips to the song
+		</Button>
 	);
 }

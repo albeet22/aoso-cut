@@ -191,14 +191,14 @@ export function UpdateNotifier() {
 			if (!desktop) {
 				const [release, info] = await Promise.all([latestAndroidRelease().catch(() => null), android?.info().catch(() => null)]);
 				if (release?.hasApk && info && compareVersions(release.version, info.version) > 0) {
-					toast.info(`AOSO CUT ${release.version} is available`, { description: "Open Settings → Updates to install it.", duration: 12000 });
+					toast.info(`AOSO CUT ${release.version} is available`, { description: "You can install it from Updates in Settings.", duration: 12000 });
 				}
 				return;
 			}
 			const result = await desktop.updates.check();
 			if (result.ok && result.available) {
 				toast.info(`AOSO CUT ${result.latest} is available`, {
-					description: "Open Settings → Updates to install it.",
+					description: "You can install it from Updates in Settings.",
 					duration: 12000,
 				});
 			}

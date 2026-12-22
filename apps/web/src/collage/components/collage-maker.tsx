@@ -68,11 +68,10 @@ function LayoutIcon({ layout, active, onClick }: { layout: CollageLayout; active
 }
 
 /** Templates tab: pick a grid, photos or videos, and style; the collage lands at the end. */
-export function CollageMaker() {
+export function CollageMaker({ onClose }: { onClose: () => void }) {
 	const editor = useEditor();
 	const assets = useEditor((e) => e.media.getAssets());
 	const media = useMemo(() => assets.filter((a) => (a.type === "image" || a.type === "video") && !a.ephemeral), [assets]);
-	const [open, setOpen] = useState(false);
 	const [layoutId, setLayoutId] = useState("grid-4");
 	const [picked, setPicked] = useState<string[]>([]);
 	const [gap, setGap] = useState(0.015);
@@ -84,25 +83,11 @@ export function CollageMaker() {
 	const layout = COLLAGE_LAYOUTS.find((l) => l.id === layoutId) ?? COLLAGE_LAYOUTS[0];
 	const chosen = picked.map((id) => media.find((m) => m.id === id)).filter((m): m is NonNullable<typeof m> => !!m);
 
-	if (!open) {
-		return (
-			<div className="flex flex-col gap-3 border-b pb-5">
-				<div className="flex flex-col">
-					<span className="text-sm font-semibold">Collage maker</span>
-					<span className="text-muted-foreground text-xs">Several photos or videos on one screen.</span>
-				</div>
-				<Button variant="secondary" onClick={() => setOpen(true)}>
-					Make a collage
-				</Button>
-			</div>
-		);
-	}
-
 	return (
 		<div className="flex flex-col gap-4 border-b pb-5" data-collage-maker>
 			<div className="flex items-center justify-between">
 				<span className="text-sm font-medium">Collage maker</span>
-				<Button size="sm" variant="text" onClick={() => setOpen(false)}>
+				<Button size="sm" variant="text" onClick={() => onClose()}>
 					Close
 				</Button>
 			</div>
@@ -205,7 +190,7 @@ export function CollageMaker() {
 						buildCollage(editor, { media: chosen, layout, gap, shape, border, borderColor: "#ffffff", background, animation, seconds });
 						toast.success("Collage added", { description: "It's at the end of the timeline; every cell is a clip you can adjust." });
 						setPicked([]);
-						setOpen(false);
+						onClose();
 					} catch (error) {
 						toast.error("Couldn't make the collage", { description: error instanceof Error ? error.message : undefined });
 					}

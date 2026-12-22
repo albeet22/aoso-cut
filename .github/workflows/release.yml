@@ -89,12 +89,7 @@ jobs:
         with:
           tag_name: v${{ steps.v.outputs.version }}
           name: AOSO CUT ${{ steps.v.outputs.version }}
-          body: |
-            **Download:** AOSO-CUT-Setup.exe (Windows) or AOSO-CUT.apk (Android) below. Run it to install or update; your projects are kept.
-
-            تنزيل: ملف AOSO-CUT-Setup.exe لويندوز أو AOSO-CUT.apk للأندرويد في الأسفل. شغّله للتثبيت أو التحديث، ومشاريعك تبقى كما هي.
-
-            Windows may show "Windows protected your PC" because the installer is not signed: click **More info → Run anyway**.
+          body_path: RELEASE_NOTES.md
           files: desktop/dist/upload/AOSO-CUT-Setup.exe
 
   # The Android app (see android.yml), attached to the same release.

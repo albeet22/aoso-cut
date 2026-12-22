@@ -99,6 +99,7 @@ export class InsertElementCommand extends Command {
 				editor.project.updateSettings({
 					settings: {
 						canvasSize: nextCanvasSize,
+						canvasChosen: false,
 						...(shouldSetOriginalCanvasSize
 							? { originalCanvasSize: nextCanvasSize }
 							: {}),

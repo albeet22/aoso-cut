@@ -59,7 +59,7 @@ const BlurPreview = memo(
 		return (
 			<button
 				className={cn(
-					"border-transparent hover:border-foreground/50 relative aspect-square size-20 cursor-pointer overflow-hidden rounded-sm border",
+					"border-transparent hover:border-foreground/50 relative aspect-square w-full cursor-pointer overflow-hidden rounded-sm border",
 					isSelected && "border-foreground border-2",
 				)}
 				onClick={onSelect}
@@ -102,7 +102,7 @@ const BackgroundPreviews = memo(
 					<button
 						key={bg}
 						className={cn(
-							"border-transparent hover:border-foreground/50 aspect-square size-20 cursor-pointer rounded-sm border",
+							"border-transparent hover:border-foreground/50 aspect-square w-full cursor-pointer rounded-sm border",
 							isColorBackground &&
 								bg.toLowerCase() === currentBackgroundColor.toLowerCase() &&
 								"border-foreground border-2",
@@ -151,7 +151,7 @@ function CustomColorPreview({
 			<PopoverTrigger asChild>
 				<button
 					className={cn(
-						"border-transparent hover:border-foreground/50 relative aspect-square size-20 cursor-pointer overflow-hidden rounded-sm border",
+						"border-transparent hover:border-foreground/50 relative aspect-square w-full cursor-pointer overflow-hidden rounded-sm border",
 						isSelected && "border-foreground border-2",
 					)}
 					type="button"
@@ -178,8 +178,8 @@ function CustomColorPreview({
 
 const COLOR_SECTIONS = [
 	{ id: "colors", title: "Colors", backgrounds: colors, useBackgroundColor: true, showCustomPicker: true },
-	{ id: "pattern-craft", title: "Pattern craft", backgrounds: patternCraftGradients, showCustomPicker: false },
-	{ id: "syntax-ui", title: "Syntax UI", backgrounds: syntaxUIGradients, showCustomPicker: false },
+	{ id: "pattern-craft", title: "Patterns", backgrounds: patternCraftGradients, showCustomPicker: false },
+	{ id: "syntax-ui", title: "Gradients", backgrounds: syntaxUIGradients, showCustomPicker: false },
 ] as const;
 
 export function BackgroundContent() {
@@ -263,7 +263,7 @@ export function BackgroundContent() {
 					<SectionTitle>Blur</SectionTitle>
 				</SectionHeader>
 				<SectionContent>
-					<div className="flex flex-wrap gap-2">{blurPreviews}</div>
+					<div className="grid grid-cols-[repeat(auto-fill,minmax(4.5rem,1fr))] gap-2">{blurPreviews}</div>
 				</SectionContent>
 			</Section>
 			<Section collapsible defaultOpen={true} sectionKey="background-animated">
@@ -285,7 +285,7 @@ export function BackgroundContent() {
 						<SectionTitle>{section.title}</SectionTitle>
 					</SectionHeader>
 					<SectionContent>
-						<div className="flex flex-wrap gap-2">
+						<div className="grid grid-cols-[repeat(auto-fill,minmax(4.5rem,1fr))] gap-2">
 							{section.showCustomPicker ? (
 								<CustomColorPreview
 									currentBackgroundColor={currentBackgroundColor}

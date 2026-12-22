@@ -2,12 +2,11 @@
 // Copyright (C) 2026 AWS ALRAMMAHI
 /**
  * See-through templates: video seen only through big letters, and frosted
- * glass panels (the video blurred behind a see-through card). They keep the
- * project's own shape (wide, tall or square).
+ * glass panels (the video blurred behind a see-through card).
  */
+import type { SceneName } from "@/preview-art/scenes";
 import type { ProjectTemplate, TemplateClip, TemplateGlass, TemplateText } from "./definitions";
 
-const WIDE = { width: 1920, height: 1080 };
 const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
 const tall = (canvas: { width: number; height: number }) => canvas.height > canvas.width;
 
@@ -17,29 +16,30 @@ function seeThrough({
 	name,
 	hint,
 	word,
-	font,
 	background,
 	outline,
 	keywords,
+	scenes,
 }: {
 	id: string;
 	name: string;
 	hint: string;
-	word: string;
-	font: string;
+	word: { en: string; ar: string };
 	background: string;
 	outline?: string;
 	keywords: string[];
+	scenes: SceneName[];
 }): ProjectTemplate {
 	return {
 		id,
 		name,
 		hint,
+		group: "see-through",
+		scenes,
 		min: 1,
 		max: 10,
-		anyShape: true,
 		keywords,
-		build: (count, canvas = WIDE) => {
+		build: (count, { canvas, arabic }) => {
 			const n = clamp(count, 1, 10);
 			// Fewer letters fit across a tall screen, so they get smaller.
 			const size = tall(canvas) ? 0.2 : 0.42;
@@ -48,7 +48,7 @@ function seeThrough({
 					media: 0,
 					seconds: 3.2,
 					motion: { loop: { type: "loop-zoom-slow", speed: 1 } },
-					textMask: { content: word, fontFamily: font, fontWeight: "bold", size, outline },
+					textMask: { content: arabic ? word.ar : word.en, fontFamily: arabic ? "Lalezar" : "Anton", fontWeight: "bold", size, outline },
 				},
 				...Array.from({ length: n }, (_, i) => ({
 					media: i,
@@ -68,28 +68,29 @@ function frostedGlass({
 	name,
 	hint,
 	title,
-	preset,
 	place,
 	keywords,
+	scenes,
 }: {
 	id: string;
 	name: string;
 	hint: string;
-	title: string;
-	preset: string;
+	title: { en: string; ar: string };
 	/** Where the card sits. */
 	place: "bottom" | "middle";
 	keywords: string[];
+	scenes: SceneName[];
 }): ProjectTemplate {
 	return {
 		id,
 		name,
 		hint,
+		group: "see-through",
+		scenes,
 		min: 1,
 		max: 12,
-		anyShape: true,
 		keywords,
-		build: (count, canvas = WIDE) => {
+		build: (count, { canvas, arabic }) => {
 			const n = clamp(count, 1, 12);
 			const each = 3.2;
 			const clips: TemplateClip[] = Array.from({ length: n }, (_, i) => ({
@@ -107,7 +108,7 @@ function frostedGlass({
 				{ start: 0, seconds: total, x: 0.5, y, width, height, blur: 45, tint: "#ffffff24", border: "#ffffff70", radius: 14 },
 			];
 			const texts: TemplateText[] = [
-				{ preset, content: title, start: 0.2, seconds: total - 0.2, y, motion: { in: { type: "in-fade", duration: 0.7 } } },
+				{ preset: arabic ? "ar-glass" : "glass-title", content: arabic ? title.ar : title.en, start: 0.2, seconds: total - 0.2, y, maxWidth: width * 0.88, maxLines: 1, motion: { in: { type: "in-fade", duration: 0.7 } } },
 			];
 			return { canvas, clips, texts, sounds: [], glass };
 		},
@@ -119,56 +120,37 @@ export const SEE_THROUGH_TEMPLATES: ProjectTemplate[] = [
 		id: "see-through-text",
 		name: "Video through letters",
 		hint: "Your video seen only inside big letters, then a zoom into it",
-		word: "DREAM",
-		font: "Anton",
+		word: { en: "DREAM", ar: "حلم" },
 		background: "#0b0b0f",
 		outline: "#ffffff55",
-		keywords: ["transparent", "see-through", "text mask", "knockout", "letters", "شفاف", "شفافة", "كتابة شفافة", "قناع"],
+		keywords: ["transparent", "see-through", "text mask", "knockout", "letters", "شفاف", "شفافة", "كتابة شفافة", "قناع", "حروف"],
+		scenes: ["sea", "dunes", "garden"],
 	}),
 	seeThrough({
 		id: "see-through-text-white",
 		name: "Letters on white",
 		hint: "Video inside bold letters on a clean white screen",
-		word: "SUMMER",
-		font: "Anton",
+		word: { en: "SUMMER", ar: "صيف" },
 		background: "#ffffff",
 		keywords: ["transparent", "see-through", "text mask", "white", "letters", "شفاف", "شفافة", "أبيض"],
-	}),
-	seeThrough({
-		id: "see-through-text-ar",
-		name: "فيديو داخل الحروف",
-		hint: "Your video inside big Arabic letters",
-		word: "حلم",
-		font: "Lalezar",
-		background: "#0b0b0f",
-		outline: "#ffffff55",
-		keywords: ["transparent", "see-through", "text mask", "arabic", "شفاف", "شفافة", "كتابة شفافة", "حروف"],
+		scenes: ["garden", "sea", "balloons"],
 	}),
 	frostedGlass({
 		id: "frosted-glass",
 		name: "Frosted glass",
 		hint: "A see-through glass card over your video, with your title",
-		title: "Your title here",
-		preset: "glass-title",
+		title: { en: "Your title here", ar: "عنوانك هنا" },
 		place: "bottom",
 		keywords: ["glass", "frosted", "blur", "transparent", "glassmorphism", "زجاج", "زجاجي", "شفاف", "ضبابي"],
+		scenes: ["city", "forest", "sea"],
 	}),
 	frostedGlass({
 		id: "frosted-glass-center",
 		name: "Glass card",
 		hint: "A frosted card in the middle with a big title",
-		title: "NEW",
-		preset: "glass-title",
+		title: { en: "NEW", ar: "جديد" },
 		place: "middle",
 		keywords: ["glass", "frosted", "card", "transparent", "زجاج", "بطاقة", "شفاف"],
-	}),
-	frostedGlass({
-		id: "frosted-glass-ar",
-		name: "زجاج شفاف",
-		hint: "Frosted glass card with an Arabic title",
-		title: "عنوانك هنا",
-		preset: "ar-glass",
-		place: "bottom",
-		keywords: ["glass", "frosted", "arabic", "زجاج", "زجاجي", "شفاف", "ضبابي"],
+		scenes: ["dunes", "garden", "room"],
 	}),
 ];

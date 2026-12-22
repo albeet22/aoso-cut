@@ -219,7 +219,8 @@ export function SmartAudioSection({ element, trackId }: { element: AudioClip; tr
 									min={-EQ_LIMIT_DB}
 									max={EQ_LIMIT_DB}
 									step={0.5}
-									aria-label={band}
+									origin={0}
+									aria-label={band === "low" ? "Bass" : band === "mid" ? "Mids" : "Treble"}
 									onValueChange={([v]) => setEq({ ...eq, [band]: v }, false)}
 									onValueCommit={([v]) => setEq({ ...eq, [band]: v }, true)}
 								/>
@@ -273,6 +274,7 @@ export function SmartAudioSection({ element, trackId }: { element: AudioClip; tr
 							<span className="text-sm">Lower this clip when voices play</span>
 							<Switch
 								checked={Boolean(duck)}
+								aria-label="Lower this clip when voices play"
 								disabled={busy !== null}
 								onCheckedChange={(checked) =>
 									checked ? void findVoices(duck?.amount ?? DEFAULT_DUCK_DB) : update({ duck: undefined })

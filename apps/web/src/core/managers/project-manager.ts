@@ -25,7 +25,7 @@ import {
 	runStorageMigrations,
 	type MigrationProgress,
 } from "@/services/storage/migrations";
-import { loadFonts } from "@/fonts/google-fonts";
+import { findMissingFonts, loadFonts } from "@/fonts/google-fonts";
 import { DEFAULTS } from "@/timeline/defaults";
 import { getElementFontFamilies } from "@/timeline/element-utils";
 import { getRaisedProjectFpsForImportedMedia } from "@/fps/utils";
@@ -191,15 +191,17 @@ export class ProjectManager {
 			await this.editor.media.loadProjectMedia({ projectId: id });
 			if (token !== this.loadToken) return;
 
-			await loadFonts({
-				families: [
-					...new Set(
-						(project.scenes ?? []).flatMap((scene) =>
-							getElementFontFamilies({ tracks: scene.tracks }),
-						),
-					),
-				],
+			const families = [
+				...new Set((project.scenes ?? []).flatMap((scene) => getElementFontFamilies({ tracks: scene.tracks }))),
+			];
+			void findMissingFonts(families).then((missing) => {
+				if (missing.length === 0 || token !== this.loadToken) return;
+				toast.warning(`This project uses fonts you don't have: ${missing.join(", ")}`, {
+					description: "Add their files from the font list of any text.",
+					duration: 12000,
+				});
 			});
+			await loadFonts({ families });
 
 			if (!project.metadata.thumbnail) {
 				try {
@@ -274,6 +276,8 @@ export class ProjectManager {
 	}
 
 	async export({ options }: { options: ExportOptions }): Promise<ExportResult> {
+		// What the preview shows is what is exported, a change still being made too.
+		this.editor.timeline.commitPreview();
 		this.exportCancelRequested = false;
 		this.exportState = { isExporting: true, progress: 0, result: null };
 		this.notify();
@@ -571,7 +575,10 @@ export class ProjectManager {
 	}): Promise<void> {
 		if (!this.active) return;
 
-		const command = new UpdateProjectSettingsCommand(settings);
+		// A frame set here was asked for; only the first clip on an empty
+		// timeline sets one by itself, and it says so.
+		const chosen = settings.canvasSize !== undefined && settings.canvasChosen === undefined;
+		const command = new UpdateProjectSettingsCommand(chosen ? { ...settings, canvasChosen: true } : settings);
 		if (pushHistory) {
 			this.editor.command.execute({ command });
 			return;

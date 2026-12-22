@@ -4,9 +4,7 @@ import { attachTimelineTouch } from "@/timeline/touch-bridge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
 	Delete02Icon,
-	MusicNote03Icon,
 	TaskAdd02Icon,
-	TextIcon,
 	ViewIcon,
 	ViewOffSlashIcon,
 	VolumeHighIcon,
@@ -14,7 +12,6 @@ import {
 	LockIcon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
-import { OcShapesIcon, OcVideoIcon } from "@/components/icons";
 import {
 	ContextMenu,
 	ContextMenuContent,
@@ -465,13 +462,13 @@ export function Timeline() {
 	return (
 		<section
 			className={
-				"bg-background relative flex h-full flex-col overflow-hidden max-[820px]:border-t"
+				"bg-background relative flex h-full flex-col overflow-hidden phone:border-t"
 			}
 			{...dragProps}
 			aria-label="Timeline"
 		>
 			{/* On phones this row is off until "Show timeline tools" (in the preview's More menu). */}
-			<div className={cn(!phoneTimelineTools && "max-[820px]:hidden")}>
+			<div className={cn(!phoneTimelineTools && "phone:hidden")}>
 			<TimelineToolbar
 					zoomLevel={zoomLevel}
 					minZoom={minZoomLevel}
@@ -711,7 +708,7 @@ function TrackLabelsPanel({
 										}}
 									>
 										<div
-											className="flex shrink-0 items-center justify-end gap-2 px-3 [@media(max-width:820px)]:gap-1 [@media(max-width:820px)]:px-1.5"
+											className="flex shrink-0 items-center justify-end gap-2 px-3 phone:gap-1 phone:px-1.5"
 											style={{ height: `${baseHeight}px` }}
 										>
 											{canTrackHaveAudio(track) && (

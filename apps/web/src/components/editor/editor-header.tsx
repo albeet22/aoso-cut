@@ -14,27 +14,27 @@ import { RenameProjectDialog } from "@/project/components/rename-project-dialog"
 import { DeleteProjectDialog } from "@/project/components/delete-project-dialog";
 import { useRouter } from "next/navigation";
 import { ExportButton } from "./export-button";
+import { HistoryButtons } from "./transport";
 import { toast } from "sonner";
 import { useEditor } from "@/editor/use-editor";
-import { ArrowTurnBackwardIcon, ArrowTurnForwardIcon, CommandIcon, Logout05Icon } from "@hugeicons/core-free-icons";
+import { CommandIcon, Logout05Icon } from "@hugeicons/core-free-icons";
 import { SearchEverythingButton } from "@/search/search-everything";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ShortcutsDialog } from "@/actions/components/shortcuts-dialog";
 import { cn } from "@/utils/ui";
-import { invokeAction } from "@/actions";
 import { LogoMark } from "@/components/logo-mark";
 import { AboutDialog, PreferenceItems } from "@/components/app-preferences";
 
 export function EditorHeader() {
 	return (
-		<header className="bg-background border-well flex h-12 shrink-0 items-center justify-between border-b-2 ps-2 pe-2.5 max-[820px]:h-14">
+		<header className="bg-background border-well flex h-12 shrink-0 items-center justify-between border-b-2 ps-2 pe-2.5 phone:h-14 sideways:h-12">
 			<div className="flex min-w-0 items-center gap-0.5">
 				<ProjectDropdown />
 				<EditableProjectName />
 			</div>
 			<nav className="flex shrink-0 items-center gap-1">
 				{/* On phones undo and redo sit under the preview, by the thumb. */}
-				<span className="contents max-[820px]:hidden">
+				<span className="contents phone:hidden">
 					<HistoryButtons />
 				</span>
 				<SearchEverythingButton className="size-9" />
@@ -42,21 +42,6 @@ export function EditorHeader() {
 				<ExportButton />
 			</nav>
 		</header>
-	);
-}
-
-function HistoryButtons() {
-	const canUndo = useEditor((e) => e.command.canUndo());
-	const canRedo = useEditor((e) => e.command.canRedo());
-	return (
-		<span className="flex items-center" dir="ltr">
-			<Button variant="text" size="icon" className="size-9" aria-label="Undo" title="Undo" disabled={!canUndo} onClick={() => invokeAction("undo")}>
-				<HugeiconsIcon icon={ArrowTurnBackwardIcon} className="!size-[1.15rem]" />
-			</Button>
-			<Button variant="text" size="icon" className="size-9" aria-label="Redo" title="Redo" disabled={!canRedo} onClick={() => invokeAction("redo")}>
-				<HugeiconsIcon icon={ArrowTurnForwardIcon} className="!size-[1.15rem]" />
-			</Button>
-		</span>
 	);
 }
 
@@ -128,7 +113,7 @@ function ProjectDropdown() {
 		<>
 			<DropdownMenu>
 				<DropdownMenuTrigger asChild>
-					<Button variant="ghost" size="icon" className="size-9 rounded-md max-[820px]:size-10" aria-label="AOSO CUT menu" title="AOSO CUT menu" data-app-menu>
+					<Button variant="ghost" size="icon" className="size-9 rounded-md phone:size-10" aria-label="AOSO CUT menu" title="AOSO CUT menu" data-app-menu>
 						<LogoMark className="!size-6" />
 					</Button>
 				</DropdownMenuTrigger>
@@ -244,7 +229,7 @@ function EditableProjectName() {
 			onKeyDown={handleKeyDown}
 			style={{ fieldSizing: "content" }}
 			className={cn(
-				"h-8 min-w-0 max-w-[24rem] cursor-pointer truncate rounded-md bg-transparent px-2 py-1 text-sm font-semibold outline-none hover:bg-accent max-[820px]:max-w-[38vw] max-[820px]:text-base",
+				"h-8 min-w-0 max-w-[24rem] cursor-pointer truncate rounded-md bg-transparent px-2 py-1 text-sm font-semibold outline-none hover:bg-accent phone:max-w-[38vw] phone:text-base",
 				isEditing && "ring-1 ring-ring cursor-text hover:bg-transparent",
 			)}
 		/>

@@ -6,6 +6,7 @@
 import { useNearViewport } from "@/hooks/use-near-viewport";
 import { useQueuedPreview } from "@/hooks/preview-queue";
 import { type PreviewFrames, usePreviewFrames } from "@/preview-art/frames";
+import { drawLayer } from "@/preview-art/layer";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { PanelView } from "@/components/editor/panels/assets/views/base-panel";
@@ -14,7 +15,6 @@ import { Slider } from "@/components/ui/slider";
 import { useEditor } from "@/editor/use-editor";
 import type { EditorCore } from "@/core";
 import type { TimelineElement, TimelineTrack } from "@/timeline";
-import { cn } from "@/utils/ui";
 import {
 	DEFAULT_TRANSITION_DURATION,
 	getTransitionDefinition,
@@ -23,11 +23,15 @@ import {
 	TRANSITION_GROUPS,
 	TRANSITIONS,
 	type TransitionDefinition,
-	type TransitionFrame,
 } from "@/transitions/definitions";
+import { behindAt, drawBehind } from "@/transitions/gaps";
 import { clampTransitionSeconds, findPreviousAdjacent } from "@/transitions/runtime";
 import { usePanelQuery } from "@/search/panel-query";
 import { makeMatcher } from "@/search/catalog";
+import { toSections, transitionFamily } from "@/library/families";
+import { LibraryCard, type Stack } from "@/library/components/library-card";
+import { LibraryGrid } from "@/library/components/library-grid";
+import { LibraryToolbar, NothingFound, useCategory } from "@/library/components/library-toolbar";
 
 const TRANSITION_TARGET_TYPES = new Set(["video", "image", "sticker", "graphic"]);
 
@@ -144,9 +148,12 @@ export function TransitionsView() {
 	};
 	const currentDefinition = current ? getTransitionDefinition(current.type) : null;
 
-	const filtered = useMemo(() => {
+	const searching = query.trim().length > 0;
+	const [category, setCategory] = useCategory(searching);
+	const sections = useMemo(() => {
 		const matches = makeMatcher(query);
-		return TRANSITIONS.filter((def) => matches(def.name, def.keywords, def.group));
+		const found = TRANSITIONS.filter((def) => matches(def.name, def.keywords, def.group));
+		return toSections(found, TRANSITION_GROUPS, transitionFamily);
 	}, [query]);
 
 	const handlePick = useCallback(
@@ -222,6 +229,7 @@ export function TransitionsView() {
 									min={MIN_TRANSITION_DURATION}
 									max={MAX_TRANSITION_DURATION}
 									step={0.1}
+									aria-label="Duration"
 									value={[current.duration]}
 									onValueChange={(values) => {
 										if (dragStartDuration.current === null) {
@@ -261,40 +269,40 @@ export function TransitionsView() {
 				)}
 			</div>
 
-			<input
-				value={query}
-				onChange={(event) => setQuery(event.target.value)}
+			<LibraryToolbar
+				query={query}
+				onQuery={setQuery}
 				placeholder="Search transitions"
-				className="bg-input border-border/60 focus:border-foreground/50 h-9 rounded-md border px-3 text-sm outline-none"
+				categories={TRANSITION_GROUPS}
+				category={category}
+				onCategory={setCategory}
 			/>
 
-			{TRANSITION_GROUPS.map((group) => {
-				const items = filtered.filter((def) => def.group === group.key);
-				if (items.length === 0) return null;
-				return (
-					<div key={group.key} className="flex flex-col gap-2">
-						<p className="text-muted-foreground text-xs">{group.title}</p>
-						<div
-							className="grid gap-2"
-							style={{ gridTemplateColumns: "repeat(auto-fill, minmax(92px, 1fr))" }}
+			{sections
+				.filter((section) => category === null || section.key === category)
+				.map((section) => (
+					<div key={section.key} className="flex flex-col gap-1.5">
+						<p className="text-muted-foreground text-xs">{section.title}</p>
+						<LibraryGrid
+							items={section.items}
+							familyOf={transitionFamily}
+							flat={searching}
+							isActive={(definition) => current?.type === definition.id}
 						>
-							{items.map((definition) => (
+							{(definition, stack) => (
 								<TransitionCard
-									key={definition.id}
 									definition={definition}
 									frames={frames}
 									isActive={current?.type === definition.id}
 									onPick={handlePick}
+									stack={stack}
 								/>
-							))}
-						</div>
+							)}
+						</LibraryGrid>
 					</div>
-				);
-			})}
-			{filtered.length === 0 && (
-				<p className="text-muted-foreground py-6 text-center text-sm">
-					No transitions match "{query}".
-				</p>
+				))}
+			{sections.length === 0 && (
+				<NothingFound />
 			)}
 		</PanelView>
 	);
@@ -310,11 +318,13 @@ function TransitionCard({
 	frames,
 	isActive,
 	onPick,
+	stack,
 }: {
 	definition: TransitionDefinition;
 	frames: PreviewFrames | null;
 	isActive: boolean;
 	onPick: (definition: TransitionDefinition) => void;
+	stack?: Stack;
 }) {
 	const canvasRef = useRef<HTMLCanvasElement>(null);
 	const [isHovered, setIsHovered] = useState(false);
@@ -344,84 +354,13 @@ function TransitionCard({
 	}, [definition, isHovered, near, frames]);
 
 	return (
-		<button
-			type="button"
-			onClick={() => onPick(definition)}
-			onMouseEnter={() => setIsHovered(true)}
-			onMouseLeave={() => setIsHovered(false)}
-			className={cn(
-				"group flex flex-col gap-1 rounded-md p-1 text-start transition-colors hover:bg-accent",
-				isActive && "bg-accent ring-foreground ring-1",
-			)}
-			title={definition.name}
-		>
-			<canvas
-				ref={canvasRef}
-				width={160}
-				height={90}
-				className="aspect-video w-full rounded-sm bg-black"
-			/>
-			<span className="truncate px-0.5 text-[11px]">{definition.name}</span>
-		</button>
+		<LibraryCard name={definition.name} active={isActive} stack={stack} onPick={() => onPick(definition)} onHover={setIsHovered}>
+			<canvas ref={canvasRef} width={160} height={90} className="aspect-video w-full rounded-sm bg-black" />
+		</LibraryCard>
 	);
 }
 
 // ---------------------------------------------------------------- preview
-function drawLayer({
-	ctx,
-	slide,
-	frame,
-	width,
-	height,
-}: {
-	ctx: CanvasRenderingContext2D;
-	slide: HTMLCanvasElement;
-	frame: TransitionFrame;
-	width: number;
-	height: number;
-}) {
-	const opacity = frame.opacity ?? 1;
-	if (opacity <= 0.001) return;
-
-	const layer = document.createElement("canvas");
-	layer.width = width;
-	layer.height = height;
-	const lctx = layer.getContext("2d");
-	if (!lctx) return;
-
-	const scale = frame.scale ?? 1;
-	const blur = Math.max(frame.blurX ?? 0, frame.blurY ?? 0) * (width / 1920) * 2;
-	lctx.save();
-	if (blur > 0.2) lctx.filter = `blur(${blur.toFixed(1)}px)`;
-	lctx.translate(width / 2 + (frame.dx ?? 0) * width, height / 2 + (frame.dy ?? 0) * height);
-	lctx.rotate(((frame.rotate ?? 0) * Math.PI) / 180);
-	lctx.scale(scale * (frame.scaleX ?? 1), scale * (frame.scaleY ?? 1));
-	lctx.drawImage(slide, -width / 2, -height / 2, width, height);
-	if (frame.overlay && frame.overlay.opacity > 0) {
-		lctx.globalAlpha = Math.min(1, frame.overlay.opacity);
-		lctx.fillStyle = frame.overlay.color;
-		lctx.fillRect(-width / 2, -height / 2, width, height);
-	}
-	lctx.restore();
-
-	if (frame.mask) {
-		const maskCanvas = document.createElement("canvas");
-		maskCanvas.width = width;
-		maskCanvas.height = height;
-		const mctx = maskCanvas.getContext("2d");
-		if (mctx) {
-			frame.mask.draw(mctx, width, height);
-			lctx.globalCompositeOperation = "destination-in";
-			lctx.drawImage(maskCanvas, 0, 0);
-			lctx.globalCompositeOperation = "source-over";
-		}
-	}
-
-	ctx.globalAlpha = opacity;
-	ctx.drawImage(layer, 0, 0);
-	ctx.globalAlpha = 1;
-}
-
 function drawTransitionPreview({
 	canvas,
 	definition,
@@ -439,6 +378,12 @@ function drawTransitionPreview({
 	ctx.clearRect(0, 0, width, height);
 	ctx.fillStyle = "#000";
 	ctx.fillRect(0, 0, width, height);
-	drawLayer({ ctx, slide: frames.a, frame: definition.outgoing(p), width, height });
-	drawLayer({ ctx, slide: frames.b, frame: definition.incoming(p), width, height });
+	const behind = behindAt(definition, p);
+	if (behind > 0) {
+		ctx.globalAlpha = behind;
+		drawBehind(ctx, { source: frames.a, width, height }, width, height);
+		ctx.globalAlpha = 1;
+	}
+	drawLayer({ ctx, picture: frames.a, frame: definition.outgoing(p), width, height });
+	drawLayer({ ctx, picture: frames.b, frame: definition.incoming(p), width, height });
 }

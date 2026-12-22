@@ -93,7 +93,7 @@ export function ScrollRow({
 	};
 
 	return (
-		<div className="relative shrink-0">
+		<div className="relative shrink-0 sideways:col-span-full">
 			<nav ref={rowRef} aria-label={label} className={className} {...rest}>
 				{children}
 			</nav>

@@ -9,28 +9,29 @@ import { type PreviewFrames, usePreviewFrames } from "@/preview-art/frames";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Slider } from "@/components/ui/slider";
-import { Switch } from "@/components/ui/switch";
 import { useEditor } from "@/editor/use-editor";
 import type { EditorCore } from "@/core";
-import type { TimelineElement, TimelineTrack } from "@/timeline";
-import { cn } from "@/utils/ui";
 import {
-	type ClipFx,
-	FX_DEFINITIONS,
 	FX_GROUPS,
+	FX_LIBRARY,
 	type FxDefinition,
 	getFxDefinition,
 } from "@/fx/definitions";
 import { applyClipFx } from "@/fx/engine";
 import { effectsFromSet, useUserPresets, type EffectSet } from "@/user-presets/store";
+import { usePanelQuery } from "@/search/panel-query";
+import { makeMatcher } from "@/search/catalog";
+import { effectFamily, toSections } from "@/library/families";
+import { LibraryCard, type Stack } from "@/library/components/library-card";
+import { LibraryGrid } from "@/library/components/library-grid";
+import { LibraryToolbar, NothingFound, useCategory } from "@/library/components/library-toolbar";
+import { useEffectsPanel } from "../panel-mode";
+import { AppliedFx, type FxTarget, setFx } from "./applied-fx";
 
 const FX_TARGET_TYPES = new Set(["video", "image", "sticker"]);
 const MAX_FX_PER_CLIP = 6;
 
-type Target = { track: TimelineTrack; element: TimelineElement };
-
-function getTargets(editor: EditorCore): Target[] {
+function getTargets(editor: EditorCore): FxTarget[] {
 	const selected = editor.timeline
 		.getElementsWithTracks({ elements: editor.selection.getSelectedElements() })
 		.filter(({ element }) => FX_TARGET_TYPES.has(element.type));
@@ -48,40 +49,24 @@ function getTargets(editor: EditorCore): Target[] {
 	return under ? [{ track: main, element: under }] : [];
 }
 
-function setFx({
-	editor,
-	targets,
-	update,
-	pushHistory = true,
-}: {
-	editor: EditorCore;
-	targets: Target[];
-	update: (current: ClipFx[]) => ClipFx[];
-	pushHistory?: boolean;
-}) {
-	editor.timeline.updateElements({
-		pushHistory,
-		updates: targets.map(({ track, element }) => {
-			const next = update(element.videoFx ?? []);
-			return {
-				trackId: track.id,
-				elementId: element.id,
-				patch: { videoFx: next.length ? next : undefined },
-			};
-		}),
-	});
-}
-
 function newId() {
 	return Math.random().toString(36).slice(2, 10);
+}
+
+/** What the effects below are on. */
+function TargetName({ targets }: { targets: FxTarget[] }) {
+	return (
+		<span className="text-muted-foreground truncate text-xs">
+			{targets.length > 1 ? `${targets.length} clips selected` : targets[0].element.name}
+		</span>
+	);
 }
 
 export function ClipFxPanel() {
 	const editor = useEditor();
 	const frames = usePreviewFrames();
 	const addEffectSet = useUserPresets((state) => state.addEffectSet);
-	const [query, setQuery] = useState("");
-	const dragStart = useRef<Map<string, number>>(new Map());
+	const [query, setQuery] = usePanelQuery();
 	const targetKey = useEditor((e) =>
 		getTargets(e)
 			.map(({ element }) => `${element.id}:${JSON.stringify(element.videoFx ?? null)}`)
@@ -89,14 +74,6 @@ export function ClipFxPanel() {
 	);
 	const targets = useMemo(() => getTargets(editor), [editor, targetKey]);
 	const applied = targets[0]?.element.videoFx ?? [];
-
-	const filtered = useMemo(() => {
-		const q = query.trim().toLowerCase();
-		if (!q) return FX_DEFINITIONS;
-		return FX_DEFINITIONS.filter(
-			(d) => d.name.toLowerCase().includes(q) || d.keywords.some((k) => k.includes(q)),
-		);
-	}, [query]);
 
 	const add = (def: FxDefinition) => {
 		const live = getTargets(editor);
@@ -127,14 +104,6 @@ export function ClipFxPanel() {
 		toast.success(`${def.name} added`);
 	};
 
-	const patchOne = (id: string, patch: Partial<ClipFx>, pushHistory = true) =>
-		setFx({
-			editor,
-			targets,
-			pushHistory,
-			update: (list) => list.map((fx) => (fx.id === id ? { ...fx, ...patch } : fx)),
-		});
-
 	return (
 		<div className="flex flex-col gap-4">
 			<div className="border-b pb-4">
@@ -144,62 +113,14 @@ export function ClipFxPanel() {
 						Tap it again to remove it.
 					</p>
 				) : applied.length === 0 ? (
-					<p className="text-muted-foreground text-xs">
-						No effects on <span className="text-foreground">{targets[0].element.name}</span> yet.
-					</p>
+					<div className="flex min-w-0 flex-col">
+						<TargetName targets={targets} />
+						<span className="text-sm font-medium">No effects</span>
+					</div>
 				) : (
 					<div className="flex flex-col gap-3">
-						<p className="text-muted-foreground text-xs">
-							On {targets.length > 1 ? `${targets.length} clips` : targets[0].element.name}
-						</p>
-						{applied.map((fx) => {
-							const def = getFxDefinition(fx.type);
-							if (!def) return null;
-							return (
-								<div key={fx.id} className="flex flex-col gap-1.5">
-									<div className="flex items-center justify-between gap-2 text-xs">
-										<div className="flex items-center gap-2">
-											<Switch
-												checked={fx.enabled}
-												onCheckedChange={(checked) => patchOne(fx.id, { enabled: checked })}
-											/>
-											<span className="font-medium">{def.name}</span>
-										</div>
-										<div className="flex items-center gap-2">
-											<span className="tabular-nums text-muted-foreground">
-												{Math.round(fx.amount * 100)}
-											</span>
-											<Button
-												variant="text"
-												size="sm"
-												className="h-auto p-0 text-xs text-muted-foreground"
-												onClick={() =>
-													setFx({ editor, targets, update: (list) => list.filter((x) => x.id !== fx.id) })
-												}
-											>
-												Remove
-											</Button>
-										</div>
-									</div>
-									<Slider
-										min={0}
-										max={1}
-										step={0.01}
-										value={[fx.amount]}
-										onValueChange={(values) => {
-											if (!dragStart.current.has(fx.id)) dragStart.current.set(fx.id, fx.amount);
-											patchOne(fx.id, { amount: values[0] }, false);
-										}}
-										onValueCommit={(values) => {
-											const start = dragStart.current.get(fx.id);
-											dragStart.current.delete(fx.id);
-											if (start !== undefined) patchOne(fx.id, { amount: start }, false);
-											patchOne(fx.id, { amount: values[0] });
-										}}
-									/>
-								</div>
-							);
-						})}
+						<TargetName targets={targets} />
+						<AppliedFx targets={targets} />
 					</div>
 				)}
 			</div>
@@ -222,42 +143,88 @@ export function ClipFxPanel() {
 				}}
 			/>
 
-			<input
-				value={query}
-				onChange={(event) => setQuery(event.target.value)}
-				placeholder="Search effects"
-				className="bg-input border-border/60 focus:border-foreground/50 h-9 rounded-md border px-3 text-sm outline-none"
+			<FxLibrary
+				query={query}
+				onQuery={setQuery}
+				frames={frames}
+				isActive={(def) => applied.some((fx) => fx.type === def.id)}
+				onPick={add}
 			/>
-
-			{FX_GROUPS.map((group) => {
-				const items = filtered.filter((d) => d.group === group.key);
-				if (items.length === 0) return null;
-				return (
-					<div key={group.key} className="flex flex-col gap-2">
-						<p className="text-muted-foreground text-xs">{group.title}</p>
-						<div className="grid gap-2" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(92px, 1fr))" }}>
-							{items.map((def) => (
-								<FxCard
-									key={def.id}
-									def={def}
-									frames={frames}
-									isActive={applied.some((fx) => fx.type === def.id)}
-									onPick={() => add(def)}
-								/>
-							))}
-						</div>
-					</div>
-				);
-			})}
-			{filtered.length === 0 && (
-				<p className="text-muted-foreground py-6 text-center text-sm">No effects match "{query}".</p>
-			)}
 		</div>
 	);
 }
 
+/** The effects themselves, for both ways of using them: on a clip, or over the timeline. */
+export function FxLibrary({
+	query,
+	onQuery,
+	frames,
+	isActive,
+	onPick,
+}: {
+	query: string;
+	onQuery: (query: string) => void;
+	frames: PreviewFrames | null;
+	isActive?: (def: FxDefinition) => boolean;
+	onPick: (def: FxDefinition) => void;
+}) {
+	const searching = query.trim().length > 0;
+	const [category, setCategory] = useCategory(searching);
+	const startAt = useEffectsPanel((state) => state.startAt);
+	useEffect(() => {
+		if (!startAt) return;
+		setCategory(startAt);
+		useEffectsPanel.setState({ startAt: null });
+	}, [startAt, setCategory]);
+	const sections = useMemo(() => {
+		const matches = makeMatcher(query);
+		const found = FX_LIBRARY.filter((d) => matches(d.name, d.keywords, d.group));
+		return toSections(found, FX_GROUPS, effectFamily);
+	}, [query]);
+
+	return (
+		<>
+			<LibraryToolbar
+				query={query}
+				onQuery={onQuery}
+				placeholder="Search effects"
+				categories={FX_GROUPS}
+				category={category}
+				onCategory={setCategory}
+			/>
+			{sections
+				.filter((section) => category === null || section.key === category)
+				.map((section) => (
+					<div key={section.key} className="flex flex-col gap-1.5">
+						<p className="text-muted-foreground text-xs">{section.title}</p>
+						<LibraryGrid items={section.items} familyOf={effectFamily} flat={searching} isActive={isActive}>
+							{(def, stack) => (
+								<FxCard def={def} frames={frames} isActive={isActive?.(def) ?? false} onPick={() => onPick(def)} stack={stack} />
+							)}
+						</LibraryGrid>
+					</div>
+				))}
+			{sections.length === 0 && (
+				<NothingFound />
+			)}
+		</>
+	);
+}
+
 // ---------------------------------------------------------------- previews
-export function FxCard({ def, frames, isActive, onPick }: { def: FxDefinition; frames: PreviewFrames | null; isActive: boolean; onPick: () => void }) {
+function FxCard({
+	def,
+	frames,
+	isActive,
+	onPick,
+	stack,
+}: {
+	def: FxDefinition;
+	frames: PreviewFrames | null;
+	isActive: boolean;
+	onPick: () => void;
+	stack?: Stack;
+}) {
 	const canvasRef = useRef<HTMLCanvasElement>(null);
 	const owner = useRef({});
 	const [isHovered, setIsHovered] = useState(false);
@@ -297,20 +264,9 @@ export function FxCard({ def, frames, isActive, onPick }: { def: FxDefinition; f
 	}, [def, animating, near, frames]);
 
 	return (
-		<button
-			type="button"
-			onClick={onPick}
-			onMouseEnter={() => setIsHovered(true)}
-			onMouseLeave={() => setIsHovered(false)}
-			className={cn(
-				"flex flex-col gap-1 rounded-md p-1 text-start transition-colors hover:bg-accent",
-				isActive && "bg-accent ring-foreground ring-1",
-			)}
-			title={def.name}
-		>
+		<LibraryCard name={def.name} active={isActive} stack={stack} onPick={onPick} onHover={setIsHovered}>
 			<canvas ref={canvasRef} width={160} height={90} className="aspect-video w-full rounded-sm bg-black" />
-			<span className="truncate px-0.5 text-[11px]">{def.name}</span>
-		</button>
+		</LibraryCard>
 	);
 }
 

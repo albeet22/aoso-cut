@@ -332,6 +332,8 @@ const OUT_NAMES: Record<string, string> = {
 	"slide-down": "Slide down",
 	rise: "Sink",
 	"drop-bounce": "Fall",
+	drift: "Drift out",
+	tilt: "Tilt out",
 };
 const OUT_MIRROR: Record<string, string> = {
 	// Out of "slide from right" should keep travelling left, etc.

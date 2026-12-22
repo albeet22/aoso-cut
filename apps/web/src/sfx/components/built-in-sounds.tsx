@@ -2,12 +2,10 @@
 // Copyright (C) 2026 AWS ALRAMMAHI
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { PauseIcon, PlayIcon, PlusSignIcon } from "@hugeicons/core-free-icons";
-import { Input } from "@/components/ui/input";
-import { ScrollArea } from "@/components/ui/scroll-area";
+import { ArrowDown01Icon, PauseIcon, PlayIcon, PlusSignIcon } from "@hugeicons/core-free-icons";
 import { useEditor } from "@/editor/use-editor";
 import { processMediaAssets } from "@/media/processing";
 import { buildElementFromMedia } from "@/timeline/element-utils";
@@ -18,12 +16,18 @@ import { SFX_RATE } from "@/sfx/synth";
 import { cn } from "@/utils/ui";
 import { usePanelQuery } from "@/search/panel-query";
 import { makeMatcher } from "@/search/catalog";
+import { groupFamilies, soundFamily } from "@/library/families";
+import { LibraryToolbar, NothingFound, useCategory } from "@/library/components/library-toolbar";
 
 
 /** Original, synthesised sound effects that work offline. */
 export function BuiltInSoundsView() {
 	const editor = useEditor();
 	const [query, setQuery] = usePanelQuery();
+	const searching = query.trim().length > 0;
+	const [category, setCategory] = useCategory(searching);
+	/** The family laid out, as "category/name". */
+	const [open, setOpen] = useState<string | null>(null);
 	const [playing, setPlaying] = useState<string | null>(null);
 	const [adding, setAdding] = useState<string | null>(null);
 	const context = useRef<AudioContext | null>(null);
@@ -108,64 +112,90 @@ export function BuiltInSoundsView() {
 		}
 	};
 
+	const row = (sfx: SfxDefinition, inFamily = false) => (
+		<div
+			key={sfx.id}
+			className={cn("hover:bg-accent flex items-center gap-2 rounded-md px-1.5 py-1", playing === sfx.id && "bg-accent", inFamily && "ms-4")}
+		>
+			<button
+				type="button"
+				aria-label={playing === sfx.id ? "Stop" : "Play"}
+				onClick={() => play(sfx)}
+				className="bg-accent flex size-8 shrink-0 items-center justify-center rounded-md"
+			>
+				<HugeiconsIcon icon={playing === sfx.id ? PauseIcon : PlayIcon} size={14} />
+			</button>
+			<span className="flex-1 truncate text-sm">{sfx.name}</span>
+			{/* The length shows once the sound has been made (played or added). */}
+			{knownSfxSeconds(sfx.id) !== null && (
+				<span className="text-muted-foreground text-xs" dir="ltr">
+					{`${(knownSfxSeconds(sfx.id) ?? 0).toFixed(1)}s`}
+				</span>
+			)}
+			<button
+				type="button"
+				aria-label="Add to timeline"
+				title="Add to timeline"
+				disabled={adding !== null}
+				onClick={() => void add(sfx)}
+				className="hover:bg-accent flex size-8 shrink-0 items-center justify-center rounded-md"
+			>
+				<HugeiconsIcon icon={PlusSignIcon} size={14} />
+			</button>
+		</div>
+	);
+
 	return (
-		<div className="flex min-h-0 flex-1 flex-col gap-3">
-			<Input
+		<div className="scrollbar-hidden -mx-3 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-3 pt-1 pb-4">
+			<LibraryToolbar
+				query={query}
+				onQuery={setQuery}
 				placeholder="Search sound effects"
-				value={query}
-				onChange={(event) => setQuery(event.target.value)}
+				categories={SFX_CATEGORIES}
+				category={category}
+				onCategory={setCategory}
 			/>
-			<p className="text-muted-foreground text-xs">
-				Made by AOSO CUT: free to use in any video, no internet needed.
-			</p>
-			<ScrollArea className="min-h-0 flex-1">
-				<div className="flex flex-col gap-4 pb-4">
-					{SFX_CATEGORIES.map((category) => {
-						const items = list.filter((s) => s.category === category.key);
-						if (items.length === 0) return null;
-						return (
-							<div key={category.key} className="flex flex-col gap-1">
-								<span className="text-muted-foreground text-xs font-medium">{category.title}</span>
-								{items.map((sfx) => (
-									<div
-										key={sfx.id}
-										className={cn(
-											"hover:bg-accent flex items-center gap-2 rounded-md px-1.5 py-1",
-											playing === sfx.id && "bg-accent",
-										)}
-									>
+			<div className="flex flex-col gap-4">
+				{category === null && !searching && (
+					<p className="text-muted-foreground text-xs">
+						Made by AOSO CUT: free to use in any video, no internet needed.
+					</p>
+				)}
+				{SFX_CATEGORIES.filter((group) => category === null || group.key === category).map((group) => {
+					const items = list.filter((s) => s.category === group.key);
+					if (items.length === 0) return null;
+					return (
+						<div key={group.key} className="flex flex-col gap-1">
+							<span className="text-muted-foreground text-xs font-medium">{group.title}</span>
+							{groupFamilies(items, searching ? () => null : soundFamily).map(({ name, items: members }) => {
+								if (members.length === 1) return row(members[0]);
+								const key = `${group.key}/${name}`;
+								const isOpen = open === key;
+								return (
+									<Fragment key={key}>
 										<button
 											type="button"
-											aria-label={playing === sfx.id ? "Stop" : "Play"}
-											onClick={() => play(sfx)}
-											className="bg-accent flex size-8 shrink-0 items-center justify-center rounded-md"
+											aria-expanded={isOpen}
+											onClick={() => setOpen(isOpen ? null : key)}
+											className={cn("hover:bg-accent flex items-center gap-2 rounded-md px-1.5 py-1 text-start", isOpen && "bg-accent")}
 										>
-											<HugeiconsIcon icon={playing === sfx.id ? PauseIcon : PlayIcon} size={14} />
-										</button>
-										<span className="flex-1 truncate text-sm">{sfx.name}</span>
-										{/* The length shows once the sound has been made (played or added). */}
-										{knownSfxSeconds(sfx.id) !== null && (
-											<span className="text-muted-foreground text-xs" dir="ltr">
-												{`${(knownSfxSeconds(sfx.id) ?? 0).toFixed(1)}s`}
+											<span className="flex size-8 shrink-0 items-center justify-center">
+												<HugeiconsIcon icon={ArrowDown01Icon} size={16} className={cn("transition-transform", isOpen && "rotate-180")} />
 											</span>
-										)}
-										<button
-											type="button"
-											aria-label="Add to timeline"
-											title="Add to timeline"
-											disabled={adding !== null}
-											onClick={() => void add(sfx)}
-											className="hover:bg-accent flex size-7 shrink-0 items-center justify-center rounded-md"
-										>
-											<HugeiconsIcon icon={PlusSignIcon} size={14} />
+											<span className="flex-1 truncate text-sm">{name}</span>
+											<span className="text-muted-foreground pe-2.5 text-xs tabular-nums">{members.length}</span>
 										</button>
-									</div>
-								))}
-							</div>
-						);
-					})}
-				</div>
-			</ScrollArea>
+										{isOpen && members.map((sfx) => row(sfx, true))}
+									</Fragment>
+								);
+							})}
+						</div>
+					);
+				})}
+				{list.length === 0 && (
+					<NothingFound />
+				)}
+			</div>
 		</div>
 	);
 }

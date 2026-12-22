@@ -37,6 +37,7 @@ const defaultTextElement: Omit<TextElement, "id"> = {
 	trimEnd: ZERO_MEDIA_TIME,
 	params: {
 		content: "Default text",
+		wrap: true,
 		fontSize: 15,
 		fontFamily: "Arial",
 		color: "#ffffff",

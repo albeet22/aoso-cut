@@ -342,6 +342,53 @@ await sleep(1000);
 	await shot("clip-actions");
 }
 
+// 3b2. A slider follows the finger, what it was let go at is kept, and one
+//      Undo takes it back. The text's outline is there while it is switched on.
+{
+	const size = () =>
+		page.evaluate(() => {
+			const cap = [...document.querySelectorAll("[data-mobile-sheet] [role=slider]")].find((x) => x.getAttribute("aria-label") === "Font size");
+			if (!cap) return null;
+			cap.scrollIntoView({ block: "center" });
+			const r = cap.getBoundingClientRect();
+			const bar = cap.closest("[data-orientation]:not([role=slider])").getBoundingClientRect();
+			return { x: r.x + r.width / 2, y: r.y + r.height / 2, left: bar.x, right: bar.right, says: cap.getAttribute("aria-valuetext") };
+		});
+	await tap("Text", "[data-clip-actions]");
+	await sleep(1500);
+	await size();
+	await sleep(400);
+	const start = await size();
+	if (!start) fail("no font size slider for the text");
+	else {
+		const goal = start.left + (start.right - start.left) * 0.7;
+		await page.touchscreen.touchStart(start.x, start.y);
+		for (let i = 1; i <= 8; i++) {
+			await page.touchscreen.touchMove(start.x + ((goal - start.x) * i) / 8, start.y);
+			await sleep(60);
+		}
+		const during = await size();
+		await page.touchscreen.touchEnd();
+		await sleep(800);
+		const after = await size();
+		log("font size slider", start.says, "->", during?.says, "->", after?.says);
+		if (!during || Math.abs(during.x - goal) > 16) fail("the slider doesn't follow the finger");
+		if (!after || after.says === start.says || Math.abs(after.x - goal) > 16) fail("what the slider was let go at isn't kept");
+		await shot("text-settings");
+		await tap("Undo");
+		await sleep(1000);
+		const undone = await size();
+		if (undone?.says !== start.says) fail(`one Undo doesn't take the slider back (${undone?.says})`);
+	}
+	const outline = () => page.evaluate(() => Boolean(document.querySelector('[data-part="stroke.width"] [role=slider]')));
+	const had = await outline();
+	await page.evaluate(() => document.querySelector('[data-part="stroke.width"] [role=switch]')?.click());
+	await sleep(800);
+	if ((await outline()) === had) fail("the outline can't be switched");
+	await tap("Close");
+	await sleep(1000);
+}
+
 // 3c. Templates start with the beat video.
 await openTool("Templates");
 await sleep(1200);
@@ -366,6 +413,40 @@ if (typeof preview.brightness === "number" && preview.brightness < 30) {
 	if (process.env.DEVTOOLS_URL) log("preview looks dark in the page screenshot (WebGL is not captured here)");
 	else fail("the preview stays black");
 }
+// 4a. Full screen shows the video alone, turned on its side when it is wide;
+//     the phone's Back button closes it.
+{
+	const state = () =>
+		page.evaluate(() => ({ width: innerWidth, height: innerHeight, watching: Boolean(document.querySelector("[data-watching]")) }));
+	const until = async (done) => {
+		let now = await state();
+		for (let i = 0; i < 20 && !done(now); i++) {
+			await sleep(500);
+			now = await state();
+		}
+		return now;
+	};
+	const before = await state();
+	const isWide = await page.evaluate(() => {
+		const r = document.querySelector("[data-preview-canvas]").getBoundingClientRect();
+		return r.width > r.height;
+	});
+	// Only the app itself can turn the screen; the stand-in has no screen to turn.
+	const turns = Boolean(process.env.DEVTOOLS_URL) && isWide;
+	await tap("Full screen");
+	const during = await until((now) => now.watching && (!turns || now.width > now.height));
+	log("full screen", JSON.stringify(before), "->", JSON.stringify(during), isWide ? "wide video" : "tall video");
+	if (!during.watching) fail("full screen didn't open");
+	if (turns && during.width < during.height) fail("a wide video didn't turn the screen");
+	await sleep(1000);
+	await shot("full-screen");
+	const back = await page.evaluate(() => window.__aosoBack?.() ?? "");
+	const after = await until((now) => !now.watching && Math.abs(now.width - before.width) < 5);
+	log("after Back", JSON.stringify(back), JSON.stringify(after));
+	if (after.watching) fail("Back didn't close full screen");
+	if (Math.abs(after.width - before.width) >= 5) fail("the screen didn't turn back");
+}
+
 await tap("Export");
 await sleep(2000);
 await shot("export-menu");

@@ -92,7 +92,7 @@ export function TextTransparencySection({ element, trackId }: { element: TextEle
 	};
 
 	const row = (kind: Kind, label: string, value: number) => (
-		<div className="flex flex-col gap-1.5" data-transparency={kind}>
+		<div className="flex flex-col gap-2.5" data-transparency={kind}>
 			<div className="flex items-center justify-between text-xs">
 				<span className="text-muted-foreground">{label}</span>
 				<span className="tabular-nums" dir="ltr">{`${Math.round(value * 100)}%`}</span>

@@ -2,9 +2,11 @@
 // Copyright (C) 2026 AWS ALRAMMAHI
 package com.aoso.cut;
 
+import android.app.Activity;
 import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Intent;
+import android.content.pm.ActivityInfo;
 import android.content.pm.PackageInfo;
 import android.media.MediaScannerConnection;
 import android.net.Uri;
@@ -15,6 +17,9 @@ import android.util.Base64;
 import android.view.WindowManager;
 
 import androidx.core.content.FileProvider;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -215,6 +220,44 @@ public class AosoMediaPlugin extends Plugin {
         getActivity().runOnUiThread(() -> {
             if (on) getActivity().getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             else getActivity().getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        });
+        call.resolve();
+    }
+
+    /** A screen with a narrower short side than this is a phone's. */
+    private static final int TABLET_DP = 600;
+
+    private static boolean isPhone(Activity activity) {
+        return activity.getResources().getConfiguration().smallestScreenWidthDp < TABLET_DP;
+    }
+
+    /** Phones stay upright, the way the editor is laid out; tablets turn as they like. */
+    static void keepUpright(Activity activity) {
+        activity.setRequestedOrientation(
+            isPhone(activity) ? ActivityInfo.SCREEN_ORIENTATION_PORTRAIT : ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        );
+    }
+
+    /** Watching full screen: hides the phone's bars, and turns the screen for a wide video. */
+    @PluginMethod
+    public void hold(PluginCall call) {
+        boolean sideways = "sideways".equals(call.getString("way", "upright"));
+        boolean full = Boolean.TRUE.equals(call.getBoolean("full", false));
+        Activity activity = getActivity();
+        activity.runOnUiThread(() -> {
+            if (sideways && isPhone(activity)) {
+                activity.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+            } else {
+                keepUpright(activity);
+            }
+            WindowInsetsControllerCompat bars =
+                WindowCompat.getInsetsController(activity.getWindow(), activity.getWindow().getDecorView());
+            if (full) {
+                bars.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                bars.hide(WindowInsetsCompat.Type.systemBars());
+            } else {
+                bars.show(WindowInsetsCompat.Type.systemBars());
+            }
         });
         call.resolve();
     }

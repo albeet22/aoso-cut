@@ -88,6 +88,7 @@ export function VoiceEffectsSection({
 								min={5}
 								max={100}
 								step={1}
+								aria-label="Strength"
 								onValueChange={([value]) => save({ ...current, amount: value / 100 }, true)}
 								onValueCommit={([value]) => save({ ...current, amount: value / 100 })}
 							/>

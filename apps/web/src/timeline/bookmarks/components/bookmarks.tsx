@@ -19,6 +19,8 @@ import {
 	PopoverContent,
 } from "@/components/ui/popover";
 import { Input } from "@/components/ui/input";
+import { NumberField } from "@/components/ui/number-field";
+import { usePropertyDraft } from "@/components/editor/panels/properties/hooks/use-property-draft";
 import { ColorPicker } from "@/components/ui/color-picker";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -345,6 +347,15 @@ function BookmarkPopoverContent({
 	const durationSeconds = mediaTimeToSeconds({
 		time: bookmark.duration ?? ZERO_MEDIA_TIME,
 	});
+	const durationDraft = usePropertyDraft({
+		displayValue: formatNumberForDisplay({ value: durationSeconds, fractionDigits: 2 }),
+		parse: (input) => {
+			const parsed = parseFloat(input);
+			return Number.isNaN(parsed) ? null : clamp({ value: parsed, min: 0, max: maxDuration });
+		},
+		onPreview: (seconds) => handleUpdate({ duration: mediaTimeFromSeconds({ seconds }) }),
+		onCommit: () => undefined,
+	});
 
 	return (
 		<>
@@ -398,26 +409,15 @@ function BookmarkPopoverContent({
 			<div className="flex flex-col gap-2">
 				<Label className="text-xs">Duration</Label>
 				<div className="flex items-center gap-1.5">
-					<Input
-						type="number"
-						min={0}
-						step={0.1}
-						value={durationSeconds}
-						onChange={(event) => {
-							const parsed = parseFloat(event.target.value);
-							const value = Number.isNaN(parsed)
-								? 0
-								: clamp({
-										value: parsed,
-										min: 0,
-										max: maxDuration,
-									});
-							handleUpdate({
-								duration: mediaTimeFromSeconds({ seconds: value }),
-							});
-						}}
-						className="h-8 text-sm"
-						containerClassName="w-full"
+					<NumberField
+						value={durationDraft.displayValue}
+						suffix="s"
+						scrubClamp={{ min: 0, max: maxDuration }}
+						onFocus={durationDraft.onFocus}
+						onChange={durationDraft.onChange}
+						onBlur={durationDraft.onBlur}
+						onScrub={durationDraft.scrubTo}
+						className="h-8"
 					/>
 				</div>
 			</div>

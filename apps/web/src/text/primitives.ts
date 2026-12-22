@@ -1,5 +1,5 @@
-import { isRtlText, type RevealFrame } from "@/text/reveal";
-import { type LetterFrame, letterPose, letterUnits, startsRightToLeft } from "@/text/letters";
+import type { RevealFrame } from "@/text/reveal";
+import { type LetterFrame, letterPose, letterUnits, paragraphDirections } from "@/text/letters";
 import type { TextCanvasContext, TextBlockMeasurement } from "@/text/layout";
 import { DEFAULTS } from "@/timeline/defaults";
 import { clamp } from "@/utils/math";
@@ -11,6 +11,7 @@ import {
 	setCanvasLetterSpacing,
 } from "./layout";
 import { FONT_SIZE_SCALE_REFERENCE } from "./typography";
+import { wrapLines } from "./wrap";
 
 export type TextAlign = "left" | "center" | "right";
 export type TextFontWeight = "normal" | "bold";
@@ -41,6 +42,10 @@ export interface ResolvedTextLayout {
 
 export interface MeasuredTextLayout extends ResolvedTextLayout {
 	lines: string[];
+	/** Index of each line's first letter in the text without its line breaks. */
+	lineStarts: number[];
+	/** Lines read from right to left: their full stops and question marks go on the left. */
+	lineRtl: boolean[];
 	lineMetrics: TextMetrics[];
 	block: TextBlockMeasurement;
 }
@@ -108,15 +113,16 @@ export function resolveTextLayout({
 export function measureTextLayout({
 	text,
 	canvasHeight,
+	maxWidth,
 	ctx,
 }: {
 	text: TextLayoutParams;
 	canvasHeight: number;
+	/** Lines wider than this break at a space (px). */
+	maxWidth?: number;
 	ctx: TextCanvasContext;
 }): MeasuredTextLayout {
 	const resolvedLayout = resolveTextLayout({ text, canvasHeight });
-	const lines = text.content.split("\n");
-
 	ctx.save();
 	ctx.font = resolvedLayout.fontString;
 	ctx.textBaseline = "middle";
@@ -124,6 +130,8 @@ export function measureTextLayout({
 		ctx,
 		letterSpacingPx: resolvedLayout.letterSpacing,
 	});
+	const { lines, starts, paragraphs } = wrapLines({ content: text.content, maxWidth, measure: (line) => ctx.measureText(line).width });
+	const rtl = paragraphDirections(text.content);
 	const lineMetrics = lines.map((line) => ctx.measureText(line));
 	ctx.restore();
 
@@ -135,6 +143,8 @@ export function measureTextLayout({
 	return {
 		...resolvedLayout,
 		lines,
+		lineStarts: starts,
+		lineRtl: paragraphs.map((paragraph) => rtl[paragraph]),
 		lineMetrics,
 		block,
 	};
@@ -240,12 +250,11 @@ export function drawMeasuredTextLayout({
 	const letterTotal = letters
 		? layout.lines.reduce((n, line) => n + letterUnits(line, letters.anim.by === "word").filter((u) => !u.space).length, 0)
 		: 0;
-	let lineStartChar = 0;
 	for (let index = 0; index < layout.lines.length; index++) {
 		const lineY = index * layout.lineHeightPx - layout.block.visualCenterOffset;
 		const line = layout.lines[index];
-		const lineFirstChar = lineStartChar;
-		lineStartChar += line.length;
+		const lineFirstChar = layout.lineStarts[index];
+		ctx.direction = layout.lineRtl[index] ? "rtl" : "ltr";
 		const revealed = reveal
 			? Math.max(0, Math.min(line.length, reveal.chars - lineFirstChar))
 			: line.length;
@@ -358,11 +367,10 @@ function drawLinePart({
 	outline: { width: number; color: string } | null | undefined;
 	shadow: { color: string; blur: number; offsetX: number; offsetY: number } | null | undefined;
 }): void {
-	const line = layout.lines[lineIndex];
 	const width = layout.lineMetrics[lineIndex].width;
 	const left =
 		layout.textAlign === "center" ? -width / 2 : layout.textAlign === "right" ? -width : 0;
-	const rtl = isRtlText(line);
+	const rtl = layout.lineRtl[lineIndex];
 	ctx.save();
 	ctx.direction = rtl ? "rtl" : "ltr";
 	ctx.textAlign = rtl ? "right" : "left";
@@ -408,6 +416,7 @@ export function strokeMeasuredTextLayout({
 
 	for (let index = 0; index < layout.lines.length; index++) {
 		const lineY = index * layout.lineHeightPx - layout.block.visualCenterOffset;
+		ctx.direction = layout.lineRtl[index] ? "rtl" : "ltr";
 		ctx.strokeText(layout.lines[index], 0, lineY);
 	}
 }
@@ -470,7 +479,7 @@ function drawLetterLine({
 	const line = layout.lines[lineIndex];
 	const width = layout.lineMetrics[lineIndex].width;
 	const left = layout.textAlign === "left" ? 0 : layout.textAlign === "right" ? -width : -width / 2;
-	const rtl = startsRightToLeft(line);
+	const rtl = layout.lineRtl[lineIndex];
 	const em = layout.scaledFontSize;
 	for (const unit of letterUnits(line, frame.anim.by === "word")) {
 		if (unit.space) continue;

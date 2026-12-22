@@ -49,6 +49,8 @@ export interface ResolvedVisualNodeState {
 	opacity: number;
 	effectPasses: EffectPass[][];
 	transition?: TransitionFrame | null;
+	/** How strongly a soft copy of the clip fills the frame behind a transition (0 or none: no copy). */
+	behind?: number;
 }
 
 export interface ResolvedVisualSourceNodeState extends ResolvedVisualNodeState {

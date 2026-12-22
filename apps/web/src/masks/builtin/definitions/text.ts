@@ -68,12 +68,13 @@ const TEXT_MASK_PARAMS: ParamDefinition<keyof TextMaskParams & string>[] = [
 	},
 	{
 		key: "rotation",
-		label: "Rotation",
+		label: "Turn",
 		type: "number",
 		default: 0,
 		min: 0,
 		max: 360,
 		step: 1,
+		look: { unit: "°" },
 	},
 	{
 		key: "scale",

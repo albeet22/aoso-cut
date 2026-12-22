@@ -10,9 +10,12 @@ import type { CreateTimelineElement } from "@/timeline";
 import { DEFAULTS } from "@/timeline/defaults";
 import { buildGraphicElement, buildTextElement } from "@/timeline/element-utils";
 import { mediaTimeFromSeconds, type MediaTime } from "@/wasm";
+import { getTextMeasurementContext, measureTextElement } from "@/text/measure-element";
 import type { TitleBoxLayer, TitleDefinition, TitleTextLayer } from "./definitions";
+import { placeTitle } from "./place";
 
 type Canvas = { width: number; height: number };
+const DEFAULT_FONT = "Inter";
 
 /** Text params for a layer (style, place). Exported for tests. */
 export function textLayerParams(layer: TitleTextLayer, canvas: Canvas): Record<string, string | number | boolean> {
@@ -20,7 +23,7 @@ export function textLayerParams(layer: TitleTextLayer, canvas: Canvas): Record<s
 		...DEFAULTS.text.element.params,
 		content: layer.content,
 		fontSize: layer.size,
-		fontFamily: layer.font ?? "Inter",
+		fontFamily: layer.font ?? DEFAULT_FONT,
 		color: layer.color,
 		fontWeight: layer.bold ? "bold" : "normal",
 		textAlign: "center",
@@ -61,10 +64,21 @@ export function boxLayerParams(layer: TitleBoxLayer, canvas: Canvas): Record<str
 	};
 }
 
+/** A text's width in the wide design, in pixels; its font has to be loaded. */
+function designWidth(layer: TitleTextLayer): number {
+	const params = { ...textLayerParams(layer, { width: 1920, height: 1080 }), wrap: false };
+	return measureTextElement({
+		element: { params, animations: undefined },
+		canvasHeight: 1080,
+		localTime: 0,
+		ctx: getTextMeasurementContext(),
+	}).block.maxWidth;
+}
+
 export async function insertTitle(editor: EditorCore, title: TitleDefinition): Promise<void> {
 	const canvas = editor.project.getActive().settings.canvasSize;
 	const fonts = new Set(
-		title.layers.flatMap((layer) => (layer.kind === "text" && layer.font && !SYSTEM_FONTS.has(layer.font) ? [layer.font] : [])),
+		title.layers.flatMap((layer) => (layer.kind === "text" && !SYSTEM_FONTS.has(layer.font ?? DEFAULT_FONT) ? [layer.font ?? DEFAULT_FONT] : [])),
 	);
 	await Promise.all([...fonts].map((family) => loadFullFont({ family }).catch(() => undefined)));
 
@@ -72,7 +86,8 @@ export async function insertTitle(editor: EditorCore, title: TitleDefinition): P
 	const at = (seconds: number) => (now + mediaTimeFromSeconds({ seconds })) as MediaTime;
 	const commands: Command[] = [];
 	// Boxes first so texts land on tracks above them.
-	const ordered = [...title.layers.filter((l) => l.kind === "box"), ...title.layers.filter((l) => l.kind === "text")];
+	const layers = placeTitle({ layers: title.layers, canvas, widthOf: designWidth });
+	const ordered = [...layers.filter((l) => l.kind === "box"), ...layers.filter((l) => l.kind === "text")];
 	for (const layer of ordered) {
 		const start = layer.start ?? 0;
 		const seconds = Math.max(0.2, layer.seconds ?? title.seconds - start);

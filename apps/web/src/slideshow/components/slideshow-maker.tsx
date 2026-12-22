@@ -50,12 +50,11 @@ function formatSeconds(total: number): string {
 }
 
 /** Photos → a finished slideshow: camera moves, transitions, music on the beat, titles. */
-export function SlideshowMaker() {
+export function SlideshowMaker({ onClose }: { onClose: () => void }) {
 	const editor = useEditor();
 	const assets = useEditor((e) => e.media.getAssets());
 	const canvasSize = useEditor((e) => e.project.getActive().settings.canvasSize);
 	const images = useMemo(() => assets.filter((a) => a.type === "image" && !a.ephemeral), [assets]);
-	const [open, setOpen] = useState(false);
 	const [picked, setPicked] = useState<string[]>([]);
 	const [shape, setShape] = useState<string>(
 		() => SHAPES.find((s) => s.width * canvasSize.height === s.height * canvasSize.width)?.id ?? "16:9",
@@ -111,7 +110,7 @@ export function SlideshowMaker() {
 				id: toastId,
 				description: "Every photo, move and text stays editable on the timeline.",
 			});
-			setOpen(false);
+			onClose();
 			setPicked([]);
 		} catch (error) {
 			toast.error("Couldn't build the slideshow", {
@@ -122,20 +121,6 @@ export function SlideshowMaker() {
 			setBusy(false);
 		}
 	};
-
-	if (!open) {
-		return (
-			<div className="flex flex-col gap-3 border-b pb-5">
-				<div className="flex flex-col">
-					<span className="text-sm font-semibold">Slideshow maker</span>
-					<span className="text-muted-foreground text-xs">Your photos with camera moves, music and a title.</span>
-				</div>
-				<Button variant="secondary" onClick={() => setOpen(true)}>
-					Make a slideshow
-				</Button>
-			</div>
-		);
-	}
 
 	return (
 		<div className="flex flex-col gap-4 border-b pb-5" data-slideshow-maker>
@@ -153,7 +138,7 @@ export function SlideshowMaker() {
 			/>
 			<div className="flex items-center justify-between">
 				<span className="text-sm font-medium">Slideshow maker</span>
-				<Button size="sm" variant="text" onClick={() => setOpen(false)}>
+				<Button size="sm" variant="text" onClick={() => onClose()}>
 					Close
 				</Button>
 			</div>

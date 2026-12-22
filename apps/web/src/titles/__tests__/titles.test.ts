@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { getMotionPreset } from "@/motion/definitions";
 import { boxLayerParams, textLayerParams } from "../apply";
-import { TITLES } from "../definitions";
+import { TITLES, type TitleTextLayer } from "../definitions";
+import { placeTitle } from "../place";
 
 describe("titles", () => {
 	test("every title uses real animations and stays on screen", () => {
@@ -41,5 +42,29 @@ describe("titles", () => {
 		expect(p.fontWeight).toBe("bold");
 		expect(p["shadow.enabled"]).toBe(true);
 		expect(p["shadow.color"]).toBe("#00ffff");
+	});
+
+	test("on tall and square frames every text stays in the frame and in its box", () => {
+		// About what a condensed bold face takes.
+		const widthOf = (layer: TitleTextLayer) => layer.content.length * (layer.size / 90) * 1080 * 0.5;
+		for (const canvas of [{ width: 1080, height: 1920 }, { width: 1080, height: 1080 }, { width: 1080, height: 1350 }, { width: 1440, height: 1080 }]) {
+			for (const title of TITLES) {
+				const placed = placeTitle({ layers: title.layers, canvas, widthOf });
+				expect(placed).toHaveLength(title.layers.length);
+				placed.forEach((layer, i) => {
+					const before = title.layers[i];
+					if (layer.kind !== "text" || before.kind !== "text") return;
+					const width = (widthOf(before) / before.size) * layer.size * (canvas.height / 1080);
+					const x = layer.x * canvas.width;
+					expect([title.id, Math.abs(x) + width / 2 <= canvas.width / 2 + 1]).toEqual([title.id, true]);
+					expect(Math.abs(layer.y)).toBeLessThan(0.5);
+				});
+			}
+		}
+	});
+
+	test("a wide frame keeps the design as it is", () => {
+		const { layers } = TITLES[0];
+		expect(placeTitle({ layers, canvas: { width: 3840, height: 2160 }, widthOf: () => 100 })).toBe(layers);
 	});
 });

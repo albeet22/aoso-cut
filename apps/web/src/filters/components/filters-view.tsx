@@ -3,26 +3,31 @@
 // Copyright (C) 2026 AWS ALRAMMAHI
 
 
-import { useMemo, useRef } from "react";
+import { useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
 import { PanelView } from "@/components/editor/panels/assets/views/base-panel";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { useEditor } from "@/editor/use-editor";
 import type { EditorCore } from "@/core";
 import type { TimelineElement, TimelineTrack } from "@/timeline";
-import { cn } from "@/utils/ui";
 import {
 	buildCssFilter,
 	DEFAULT_ADJUST,
 	DEFAULT_COLOR_FILTER,
-	FILTER_PRESETS,
+	isFilterActive,
 	type ClipColorFilter,
 	type ColorAdjust,
 } from "@/filters/definitions";
-import { useGlobalSearch } from "@/search/search-store";
 import { filmLeader } from "@/preview-art/frames";
 import { makeMatcher } from "@/search/catalog";
-import { SearchFilterBanner } from "@/search/search-everything";
+import { usePanelQuery } from "@/search/panel-query";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { cardOfFilter, FILTER_GROUPS, FILTER_LIBRARY } from "@/filters/library";
+import { filterFamily, toSections } from "@/library/families";
+import { LibraryCard, type Stack } from "@/library/components/library-card";
+import { LibraryGrid } from "@/library/components/library-grid";
+import { LibraryToolbar, NothingFound, useCategory } from "@/library/components/library-toolbar";
 
 type Target = { track: TimelineTrack; element: TimelineElement };
 
@@ -44,6 +49,17 @@ function getTargets(editor: EditorCore): Target[] {
 	return under ? [{ track: main, element: under }] : [];
 }
 
+/** Every video and picture in the scene. */
+function allClips(editor: EditorCore): Target[] {
+	const scene = editor.scenes.getActiveSceneOrNull();
+	if (!scene) return [];
+	return ([scene.tracks.main, ...scene.tracks.overlay] as TimelineTrack[]).flatMap((track) =>
+		(track.elements as TimelineElement[])
+			.filter((element) => FILTER_TARGET_TYPES.has(element.type))
+			.map((element) => ({ track, element })),
+	);
+}
+
 function readFilter(element: TimelineElement | undefined): ClipColorFilter {
 	const filter = element?.colorFilter;
 	return {
@@ -59,7 +75,7 @@ const ADJUSTMENTS: Array<{ key: keyof ColorAdjust; label: string; min: number; m
 	{ key: "saturation", label: "Saturation", min: -100, max: 100 },
 	{ key: "warmth", label: "Warmth", min: -100, max: 100 },
 	{ key: "hue", label: "Hue", min: -180, max: 180 },
-	{ key: "fade", label: "Fade", min: 0, max: 100 },
+	{ key: "fade", label: "Faded look", min: 0, max: 100 },
 ];
 
 /** Stands in for clips without a thumbnail. */
@@ -71,9 +87,20 @@ function sampleImage(): string {
 
 export function FiltersView() {
 	const editor = useEditor();
-	const query = useGlobalSearch((q) => q.query);
-	const matchesFilter = makeMatcher(query);
-	const filterHits = FILTER_PRESETS.filter((p) => matchesFilter(p.name)).length;
+	const [mode, setMode] = useState<"filters" | "adjust">("filters");
+	const [query, setQuery] = usePanelQuery();
+	const searching = query.trim().length > 0;
+	const [category, setCategory] = useCategory(searching);
+	const sections = useMemo(() => {
+		const matches = makeMatcher(query);
+		const title = new Map(FILTER_GROUPS.map((group) => [group.key, group.title]));
+		return toSections(
+			FILTER_LIBRARY.filter((choice) => matches(choice.name, title.get(choice.group))),
+			FILTER_GROUPS,
+			filterFamily,
+		);
+	}, [query]);
+	const clipCount = useEditor((e) => allClips(e).length);
 	const targetKey = useEditor((e) =>
 		getTargets(e)
 			.map(({ element }) => `${element.id}:${JSON.stringify(element.colorFilter ?? null)}`)
@@ -103,6 +130,19 @@ export function FiltersView() {
 				patch: { colorFilter: next(readFilter(element)) },
 			})),
 		});
+	};
+
+	/** Gives every video and picture these colours. One undo step. */
+	const applyToAll = () => {
+		const all = allClips(editor);
+		editor.timeline.updateElements({
+			updates: all.map(({ track, element }) => ({
+				trackId: track.id,
+				elementId: element.id,
+				patch: { colorFilter: filter },
+			})),
+		});
+		toast.success(`Applied to ${all.length} clips`);
 	};
 
 	const beginDrag = () => {
@@ -162,6 +202,8 @@ export function FiltersView() {
 				min={min}
 				max={max}
 				step={1}
+				origin={min < 0 ? 0 : undefined}
+				aria-label={label}
 				value={[value]}
 				onValueChange={(values) => {
 					beginDrag();
@@ -172,8 +214,10 @@ export function FiltersView() {
 		</div>
 	);
 
+	const card = cardOfFilter(filter.preset);
+
 	return (
-		<PanelView title="Filters & adjust" contentClassName="flex flex-col gap-5 pb-4">
+		<PanelView title="Filters & adjust" contentClassName="flex flex-col gap-4 pb-4">
 			<div className="flex items-center justify-between gap-2">
 				<p className="text-muted-foreground truncate text-xs">
 					{targets.length > 1 ? `${targets.length} clips selected` : first?.name}
@@ -188,53 +232,91 @@ export function FiltersView() {
 				</Button>
 			</div>
 
-			<div className="flex flex-col gap-2">
-				<SearchFilterBanner count={filterHits} />
-				<p className="text-muted-foreground text-xs">Filters</p>
-				<div
-					className="grid gap-2"
-					style={{ gridTemplateColumns: "repeat(auto-fill, minmax(84px, 1fr))" }}
-				>
-					<FilterCard
-						name="None"
-						image={thumbnail}
-						css=""
-						active={!filter.preset}
-						onClick={() => write((c) => ({ ...c, preset: null }), true)}
-					/>
-					{FILTER_PRESETS.filter((preset) => matchesFilter(preset.name)).map((preset) => (
-						<FilterCard
-							key={preset.id}
-							name={preset.name}
-							image={thumbnail}
-							css={buildCssFilter({ preset: preset.id, intensity: 100, adjust: DEFAULT_ADJUST })}
-							active={filter.preset === preset.id}
-							onClick={() => write((c) => ({ ...c, preset: preset.id }), true)}
-						/>
-					))}
-				</div>
-				{filter.preset &&
-					sliderRow({
-						label: "Filter strength",
-						value: filter.intensity,
-						min: 0,
-						max: 100,
-						apply: (c, v) => ({ ...c, intensity: v }),
-					})}
-			</div>
+			<Tabs value={searching ? "filters" : mode} onValueChange={(v) => setMode(v as "filters" | "adjust")} variant="underline">
+				<TabsList aria-label="Filters & adjust">
+					<TabsTrigger value="filters">Filters</TabsTrigger>
+					<TabsTrigger value="adjust">Adjust</TabsTrigger>
+				</TabsList>
+			</Tabs>
 
-			<div className="flex flex-col gap-3">
-				<p className="text-muted-foreground text-xs">Adjust</p>
-				{ADJUSTMENTS.map((adj) =>
-					sliderRow({
-						label: adj.label,
-						value: filter.adjust[adj.key],
-						min: adj.min,
-						max: adj.max,
-						apply: (c, v) => ({ ...c, adjust: { ...c.adjust, [adj.key]: v } }),
-					}),
-				)}
-			</div>
+			{isFilterActive(filter) && clipCount > 1 && (
+				<Button className="h-10 w-full" onClick={applyToAll} data-apply-all="filter">
+					{`Apply to all clips (${clipCount})`}
+				</Button>
+			)}
+
+			{mode === "adjust" && !searching ? (
+				<div className="flex flex-col gap-3">
+					{ADJUSTMENTS.map((adj) =>
+						sliderRow({
+							label: adj.label,
+							value: filter.adjust[adj.key],
+							min: adj.min,
+							max: adj.max,
+							apply: (c, v) => ({ ...c, adjust: { ...c.adjust, [adj.key]: v } }),
+						}),
+					)}
+				</div>
+			) : (
+				<>
+					{filter.preset &&
+						sliderRow({
+							label: "Filter strength",
+							value: filter.intensity,
+							min: 0,
+							max: 100,
+							apply: (c, v) => ({ ...c, intensity: v }),
+						})}
+					<LibraryToolbar
+						query={query}
+						onQuery={setQuery}
+						placeholder="Search filters"
+						categories={FILTER_GROUPS}
+						category={category}
+						onCategory={setCategory}
+					/>
+					{sections
+						.filter((section) => category === null || section.key === category)
+						.map((section, i) => (
+							<div key={section.key} className="flex flex-col gap-1.5">
+								<p className="text-muted-foreground text-xs">{section.title}</p>
+								<LibraryGrid
+									items={section.items}
+									familyOf={filterFamily}
+									flat={searching}
+									min={84}
+									isActive={(choice) => choice.id === card}
+									lead={
+										i === 0 &&
+										!searching && (
+											<FilterCard
+												name="None"
+												image={thumbnail}
+												css=""
+												active={!filter.preset}
+												onPick={() => write((c) => ({ ...c, preset: null }), true)}
+											/>
+										)
+									}
+								>
+									{(choice, stack) => (
+										<FilterCard
+											name={choice.name}
+											image={thumbnail}
+											css={buildCssFilter({ preset: choice.id, intensity: choice.strength, adjust: DEFAULT_ADJUST })}
+											active={choice.id === card}
+											onPick={() => write((c) => ({ ...c, preset: choice.id, intensity: choice.strength }), true)}
+											stack={stack}
+										/>
+									)}
+								</LibraryGrid>
+							</div>
+						))}
+					{sections.length === 0 && (
+						<NothingFound />
+					)}
+				</>
+			)}
 		</PanelView>
 	);
 }
@@ -244,26 +326,18 @@ function FilterCard({
 	image,
 	css,
 	active,
-	onClick,
+	onPick,
+	stack,
 }: {
 	name: string;
 	image: string;
 	css: string;
 	active: boolean;
-	onClick: () => void;
+	onPick: () => void;
+	stack?: Stack;
 }) {
 	return (
-		<button
-			type="button"
-			onClick={onClick}
-			title={name}
-			// Offscreen tiles are skipped by the browser until scrolled to.
-			style={{ contentVisibility: "auto", containIntrinsicSize: "auto 72px" }}
-			className={cn(
-				"flex flex-col gap-1 rounded-md p-1 text-start transition-colors hover:bg-accent",
-				active && "bg-accent ring-foreground ring-1",
-			)}
-		>
+		<LibraryCard name={name} active={active} stack={stack} onPick={onPick}>
 			{/* eslint-disable-next-line @next/next/no-img-element */}
 			<img
 				src={image}
@@ -273,7 +347,6 @@ function FilterCard({
 				className="aspect-video w-full rounded-sm bg-black object-cover"
 				style={{ filter: css || undefined }}
 			/>
-			<span className="truncate px-0.5 text-[11px]">{name}</span>
-		</button>
+		</LibraryCard>
 	);
 }

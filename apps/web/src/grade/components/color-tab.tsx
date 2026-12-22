@@ -96,8 +96,6 @@ export function ColorGradeTab({ element, trackId }: { element: Element; trackId:
 
 type SaveFn = (next: ClipGrade, commit?: boolean) => void;
 
-const WHEEL_SIZE = 84;
-
 function ColorWheel({
 	label,
 	value,
@@ -125,19 +123,16 @@ function ColorWheel({
 		return { ...latest.current, x: round2(x), y: round2(y) };
 	};
 
-	const radius = WHEEL_SIZE / 2;
 	return (
-		<div className="flex flex-col items-center gap-1.5">
+		<div className="flex min-w-0 flex-col items-center gap-1.5">
 			<div
 				ref={ref}
 				role="slider"
 				aria-label={label}
 				aria-valuenow={Math.round(Math.hypot(value.x, value.y) * 100)}
 				tabIndex={0}
-				className="relative cursor-crosshair touch-none rounded-full"
+				className="relative aspect-square w-full max-w-24 cursor-crosshair touch-none rounded-full"
 				style={{
-					width: WHEEL_SIZE,
-					height: WHEEL_SIZE,
 					background:
 						"radial-gradient(circle, rgba(128,128,128,1) 0%, rgba(128,128,128,0) 70%), conic-gradient(from 0deg, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00)",
 				}}
@@ -159,16 +154,17 @@ function ColorWheel({
 			>
 				<span
 					className="pointer-events-none absolute size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow"
-					style={{ left: radius + value.x * radius, top: radius - value.y * radius }}
+					style={{ left: `${50 + value.x * 50}%`, top: `${50 - value.y * 50}%` }}
 				/>
 			</div>
-			<span className="text-xs">{label}</span>
+			<span className="text-xs whitespace-nowrap">{label}</span>
 			<Slider
 				className="w-full"
 				value={[Math.round(value.luma * 100)]}
 				min={-100}
 				max={100}
 				step={1}
+				origin={0}
 				aria-label={`${label} brightness`}
 				onValueChange={([next]) => onChange({ ...value, luma: next / 100 }, false)}
 				onValueCommit={([next]) => onChange({ ...value, luma: next / 100 }, true)}
@@ -239,7 +235,7 @@ function CurvesSection({ grade, elementId, save }: { grade: ClipGrade; elementId
 						<Button
 							variant="ghost"
 							size="sm"
-							className="ml-auto h-7 text-xs"
+							className="ms-auto h-7 text-xs"
 							onClick={() => setPoints(IDENTITY_CURVE, true)}
 						>
 							Reset curve
@@ -387,6 +383,7 @@ function BandSlider({
 				min={-100}
 				max={100}
 				step={1}
+				origin={0}
 				aria-label={label}
 				onValueChange={([next]) => onChange(next, false)}
 				onValueCommit={([next]) => onChange(next, true)}

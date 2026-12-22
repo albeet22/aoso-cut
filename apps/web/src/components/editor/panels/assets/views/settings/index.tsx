@@ -213,25 +213,22 @@ export function SettingsView() {
 	const isCustomSelected = canvasSizeMode === "custom";
 
 	return (
-		<PanelView
-			contentClassName="px-0"
-			scrollClassName="pt-0"
-			actions={
-				<Tabs
-					value={view}
-					onValueChange={(value) => {
-						if (isSettingsView(value)) {
-							setView(value);
-						}
-					}}
-				>
-					<TabsList>
-						<TabsTrigger value="project-info">Project info</TabsTrigger>
-						<TabsTrigger value="background">Background</TabsTrigger>
-					</TabsList>
-				</Tabs>
-			}
-		>
+		<PanelView title="Settings" contentClassName="px-0" scrollClassName="pt-0">
+			<Tabs
+				value={view}
+				onValueChange={(value) => {
+					if (isSettingsView(value)) {
+						setView(value);
+					}
+				}}
+				variant="underline"
+				className="px-3 pb-2"
+			>
+				<TabsList>
+					<TabsTrigger value="project-info">Project info</TabsTrigger>
+					<TabsTrigger value="background">Background</TabsTrigger>
+				</TabsList>
+			</Tabs>
 			{view === "project-info" && (
 				<div className="flex flex-col">
 					<Section showTopBorder={false}>

@@ -1,4 +1,5 @@
 import type { TrackType } from "@/timeline";
+import { isPhoneLayout } from "@/utils/phone";
 
 export const TIMELINE_TRACK_HEIGHTS_PX: Record<TrackType, number> = {
 	video: 65,
@@ -19,8 +20,7 @@ export const PHONE_TRACK_LABELS_COLUMN_WIDTH_PX = 72;
 
 /** The track labels column's width on this screen (call it in the browser). */
 export function trackLabelsColumnWidth(): number {
-	if (typeof window === "undefined") return TIMELINE_TRACK_LABELS_COLUMN_WIDTH_PX;
-	return window.matchMedia?.("(max-width: 820px)").matches ? PHONE_TRACK_LABELS_COLUMN_WIDTH_PX : TIMELINE_TRACK_LABELS_COLUMN_WIDTH_PX;
+	return isPhoneLayout() ? PHONE_TRACK_LABELS_COLUMN_WIDTH_PX : TIMELINE_TRACK_LABELS_COLUMN_WIDTH_PX;
 }
 export const TIMELINE_RULER_HEIGHT_PX = 22;
 export const TIMELINE_BOOKMARK_ROW_HEIGHT_PX = 16;

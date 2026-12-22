@@ -7,6 +7,7 @@ import {
 	type TimeCodeFormat,
 } from "opencut-wasm";
 import { cn } from "@/utils/ui";
+import { toLatinDigits } from "@/utils/digits";
 import {
 	parseMediaTimecode,
 	snapSeekMediaTime,
@@ -91,7 +92,7 @@ export function EditableTimecode({
 	const handleInputChange = ({
 		target,
 	}: React.ChangeEvent<HTMLInputElement>) => {
-		setInputValue(target.value);
+		setInputValue(toLatinDigits(target.value));
 		setHasError(false);
 	};
 

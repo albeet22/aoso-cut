@@ -1,6 +1,5 @@
 "use client";
 
-import { useRef } from "react";
 import { useElementPlayhead } from "@/components/editor/panels/properties/hooks/use-element-playhead";
 import {
 	useKeyframedParamProperty,
@@ -17,12 +16,9 @@ import {
 	SectionFields,
 	SectionHeader,
 	SectionTitle,
+	StrengthSection,
 } from "@/components/section";
 import { PropertyParamField } from "@/components/editor/panels/properties/components/property-param-field";
-import { Button } from "@/components/ui/button";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { MinusSignIcon, PlusSignIcon } from "@hugeicons/core-free-icons";
-import { cn } from "@/utils/ui";
 import type { MediaTime } from "@/wasm";
 
 registerDefaultGraphics();
@@ -108,84 +104,31 @@ function StrokeSection({
 		localTime,
 	});
 	const strokeParams = definition.params.filter((p) => p.group === "stroke");
-	const lastStrokeWidth = useRef(DEFAULT_STROKE_WIDTH);
-	const isStrokeEnabled = Number(element.params.strokeWidth ?? 0) > 0;
-
-	const toggleStroke = () => {
-		if (isStrokeEnabled) {
-			lastStrokeWidth.current = Number(
-				element.params.strokeWidth ?? DEFAULT_STROKE_WIDTH,
-			);
-			editor.timeline.updateElements({
-				updates: [
-					{
-						trackId,
-						elementId: element.id,
-						patch: { params: { ...element.params, strokeWidth: 0 } },
-					},
-				],
-			});
-		} else {
-			editor.timeline.updateElements({
-				updates: [
-					{
-						trackId,
-						elementId: element.id,
-						patch: {
-							params: {
-								...element.params,
-								strokeWidth: lastStrokeWidth.current,
-							},
-						},
-					},
-				],
-			});
-		}
-	};
 
 	return (
-		<Section
-			collapsible
-			defaultOpen={isStrokeEnabled}
-			sectionKey={`${element.id}:stroke`}
+		<StrengthSection
+			title="Outline"
+			name="stroke"
+			strength={Number(element.params.strokeWidth ?? 0)}
+			first={DEFAULT_STROKE_WIDTH}
+			onChange={(strokeWidth) =>
+				editor.timeline.updateElements({
+					updates: [{ trackId, elementId: element.id, patch: { params: { ...element.params, strokeWidth } } }],
+				})
+			}
 		>
-			<SectionHeader
-				trailing={
-					<Button
-						variant="ghost"
-						size="icon"
-						onClick={(event) => {
-							event.stopPropagation();
-							toggleStroke();
-						}}
-					>
-						<HugeiconsIcon
-							icon={isStrokeEnabled ? MinusSignIcon : PlusSignIcon}
-							strokeWidth={1}
-						/>
-					</Button>
-				}
-			>
-				<SectionTitle>Stroke</SectionTitle>
-			</SectionHeader>
-			<SectionContent
-				className={cn(!isStrokeEnabled && "pointer-events-none opacity-50")}
-			>
-				<SectionFields>
-					{strokeParams.map((param) => (
-						<AnimatedGraphicParamField
-							key={param.key}
-							param={param}
-							trackId={trackId}
-							element={liveElement}
-							localTime={localTime}
-							isPlayheadWithinElementRange={isPlayheadWithinElementRange}
-							resolvedParams={resolvedParams}
-						/>
-					))}
-				</SectionFields>
-			</SectionContent>
-		</Section>
+			{strokeParams.map((param) => (
+				<AnimatedGraphicParamField
+					key={param.key}
+					param={param}
+					trackId={trackId}
+					element={liveElement}
+					localTime={localTime}
+					isPlayheadWithinElementRange={isPlayheadWithinElementRange}
+					resolvedParams={resolvedParams}
+				/>
+			))}
+		</StrengthSection>
 	);
 }
 

@@ -19,13 +19,14 @@ import {
 	TextFontIcon,
 	ArrowExpandIcon,
 	RainDropIcon,
-	ColorPickerIcon,
+	UserIcon,
 	MusicNote03Icon,
 	DashboardSpeed02Icon,
 	PaintBoardIcon,
 	Target02Icon,
 } from "@hugeicons/core-free-icons";
 import { ElementParamsTab } from "./components/element-params-tab";
+import { TransformTab } from "./components/transform-tab";
 import { ClipEffectsTab, StandaloneEffectTab } from "@/effects/components/effects-tab";
 import { MasksTab } from "@/masks/components/masks-tab";
 import { SpeedTab } from "@/speed/components/speed-tab";
@@ -34,9 +35,8 @@ import { ColorGradeTab } from "@/grade/components/color-tab";
 import { ClipStyleSection } from "@/clip-style/components/clip-style-section";
 import { FollowMotionSection, VideoMotionTab } from "@/tracking/components/motion-tab";
 import { VoiceEffectsSection } from "@/audio-effects/components/voice-effects-section";
-import { LetterAnimSection } from "@/text/components/letter-anim-section";
-import { ReadAloudButton } from "@/tts/read-aloud-button";
-import { TextTransparencySection } from "@/text/components/text-transparency-section";
+import { SoundSection } from "@/audio-effects/components/sound-section";
+import { TextTab } from "@/text/components/text-tab";
 import { ClipPanSection } from "@/mixer/components/pan-section";
 import { BeatsSection } from "@/audio-effects/components/beats-section";
 import { ClipToolsSection, SilenceSection } from "@/smart-cut/components/smart-cut-sections";
@@ -44,45 +44,7 @@ import { SmartAudioSection } from "@/audio-effects/components/smart-audio-sectio
 import { GraphicTab } from "@/graphics/components/graphic-tab";
 import { OcShapesIcon } from "@/components/icons";
 
-const TRANSFORM_PARAM_KEYS = [
-	"transform.positionX",
-	"transform.positionY",
-	"transform.scaleX",
-	"transform.scaleY",
-	"transform.rotate",
-] as const;
-
 const BLENDING_PARAM_KEYS = ["opacity", "blendMode"] as const;
-const AUDIO_PARAM_KEYS = ["volume", "muted"] as const;
-const TEXT_PARAM_KEYS = [
-	"content",
-	"fontFamily",
-	"fontSize",
-	"color",
-	"textAlign",
-	"fontWeight",
-	"fontStyle",
-	"textDecoration",
-	"letterSpacing",
-	"lineHeight",
-	"gradient.enabled",
-	"gradient.color",
-	"gradient.angle",
-	"glow.enabled",
-	"glow.color",
-	"glow.size",
-	"curve.amount",
-	"curve.style",
-	"extrude.depth",
-	"extrude.color",
-	"background.enabled",
-	"background.color",
-	"background.cornerRadius",
-	"background.paddingX",
-	"background.paddingY",
-	"background.offsetX",
-	"background.offsetY",
-] as const;
 
 export type TabContentProps = {
 	trackId: string;
@@ -107,16 +69,11 @@ function buildTransformTab({
 }): PropertiesTabDef {
 	return {
 		id: "transform",
-		label: "Transform",
+		label: "Position & size",
 		icon: <HugeiconsIcon icon={ArrowExpandIcon} size={16} />,
 		content: ({ trackId }) => (
 			<>
-				<ElementParamsTab
-					element={element}
-					trackId={trackId}
-					paramKeys={TRANSFORM_PARAM_KEYS}
-					sectionKey="transform"
-				/>
+				<TransformTab element={element} trackId={trackId} />
 				{element.type !== "video" && <FollowMotionSection element={element} trackId={trackId} />}
 			</>
 		),
@@ -130,7 +87,7 @@ function buildBlendingTab({
 }): PropertiesTabDef {
 	return {
 		id: "blending",
-		label: "Blending",
+		label: "Appearance",
 		icon: <HugeiconsIcon icon={RainDropIcon} size={16} />,
 		content: ({ trackId }) => (
 			<>
@@ -159,12 +116,7 @@ function buildAudioTab({
 		icon: <HugeiconsIcon icon={MusicNote03Icon} size={16} />,
 		content: ({ trackId }) => (
 			<>
-				<ElementParamsTab
-					element={element}
-					trackId={trackId}
-					paramKeys={AUDIO_PARAM_KEYS}
-					sectionKey="audio"
-				/>
+				<SoundSection element={element} trackId={trackId} />
 				<ClipPanSection element={element} trackId={trackId} />
 				<VoiceEffectsSection element={element} trackId={trackId} />
 				<SmartAudioSection element={element} trackId={trackId} />
@@ -200,8 +152,8 @@ function buildChromaTab({
 }): PropertiesTabDef {
 	return {
 		id: "chroma",
-		label: "Chroma key",
-		icon: <HugeiconsIcon icon={ColorPickerIcon} size={16} />,
+		label: "Cutout",
+		icon: <HugeiconsIcon icon={UserIcon} size={16} />,
 		content: ({ trackId }) => <ChromaKeyTab element={element} trackId={trackId} />,
 	};
 }
@@ -261,19 +213,7 @@ function buildTextTab({ element }: { element: TextElement }): PropertiesTabDef {
 		id: "text",
 		label: "Text",
 		icon: <HugeiconsIcon icon={TextFontIcon} size={16} />,
-		content: ({ trackId }) => (
-			<>
-				<ElementParamsTab
-					element={element}
-					trackId={trackId}
-					paramKeys={TEXT_PARAM_KEYS}
-					sectionKey="text"
-				/>
-				<TextTransparencySection element={element} trackId={trackId} />
-				<LetterAnimSection element={element} trackId={trackId} />
-				<ReadAloudButton element={element} />
-			</>
-		),
+		content: ({ trackId }) => <TextTab element={element} trackId={trackId} />,
 	};
 }
 
@@ -284,7 +224,7 @@ function buildGraphicTab({
 }): PropertiesTabDef {
 	return {
 		id: "graphic",
-		label: "Graphic",
+		label: "Shape",
 		icon: <OcShapesIcon size={16} />,
 		content: ({ trackId }) => <GraphicTab element={element} trackId={trackId} />,
 	};

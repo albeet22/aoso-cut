@@ -42,22 +42,24 @@ describe("search matching", () => {
 });
 
 describe("see-through templates", () => {
-	test("video through letters: a text-masked first clip, then the full clips, on the project's own shape", () => {
+	const wide = { canvas: { width: 1920, height: 1080 }, arabic: false };
+	const tall = { canvas: { width: 1080, height: 1920 }, arabic: false };
+
+	test("video through letters: a text-masked first clip, then the full clips, in the frame asked for", () => {
 		const t = getTemplate("see-through-text");
-		expect(t?.anyShape).toBe(true);
-		const plan = t!.build(3, { width: 1080, height: 1920 });
+		const plan = t!.build(3, tall);
 		expect(plan.canvas).toEqual({ width: 1080, height: 1920 });
 		expect(plan.clips[0].textMask?.content).toBe("DREAM");
 		expect(plan.clips.slice(1).every((c) => !c.textMask)).toBe(true);
 		expect(plan.clips).toHaveLength(4);
 		expect(plan.background).toBeTruthy();
 		// Letters are smaller on a tall screen.
-		const wide = t!.build(1, { width: 1920, height: 1080 });
-		expect(plan.clips[0].textMask!.size).toBeLessThan(wide.clips[0].textMask!.size);
+		expect(plan.clips[0].textMask!.size).toBeLessThan(t!.build(1, wide).clips[0].textMask!.size);
+		expect(t!.build(1, { ...wide, arabic: true }).clips[0].textMask?.content).toBe("حلم");
 	});
 
 	test("frosted glass: one panel across the whole video, with the title in it", () => {
-		const plan = getTemplate("frosted-glass")!.build(4, { width: 1920, height: 1080 });
+		const plan = getTemplate("frosted-glass")!.build(4, wide);
 		const total = plan.clips.reduce((n, c) => n + c.seconds, 0);
 		expect(plan.glass).toHaveLength(1);
 		expect(plan.glass![0].seconds).toBeCloseTo(total, 5);

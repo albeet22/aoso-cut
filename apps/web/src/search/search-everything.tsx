@@ -7,8 +7,8 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { useAssetsPanelStore, type Tab } from "@/components/editor/panels/assets/assets-panel-store";
-import { OPEN_TOOL_EVENT } from "@/timeline/components/transition-junctions";
+import { openTool } from "@/components/editor/open-tool";
+import type { Tab } from "@/components/editor/panels/assets/assets-panel-store";
 import { CATEGORY_TAB, CATEGORY_TITLE, searchEverything, type SearchCategory } from "./catalog";
 import { useGlobalSearch } from "./search-store";
 import { expectSearchTab } from "./panel-query";
@@ -20,8 +20,7 @@ const IDEAS = ["glass", "neon", "zoom", "fade", "شفاف", "حب", "whoosh", "g
 export function openFiltered(tab: Tab, query: string) {
 	expectSearchTab(tab);
 	useGlobalSearch.getState().setQuery(query);
-	useAssetsPanelStore.getState().setActiveTab(tab);
-	window.dispatchEvent(new CustomEvent(OPEN_TOOL_EVENT, { detail: tab }));
+	openTool(tab);
 }
 
 /**
@@ -58,11 +57,11 @@ export function SearchEverythingButton({ className }: { className?: string }) {
 			</Button>
 			<Dialog open={open} onOpenChange={setOpen}>
 				<DialogContent
-					className="flex max-h-[85dvh] flex-col gap-3 p-4 max-[820px]:inset-0 max-[820px]:top-0 max-[820px]:left-0 max-[820px]:h-dvh max-[820px]:max-h-none max-[820px]:w-full max-[820px]:max-w-none max-[820px]:translate-x-0 max-[820px]:translate-y-0 max-[820px]:rounded-none"
+					className="flex max-h-[85dvh] flex-col gap-3 p-4 phone:inset-0 phone:top-0 phone:left-0 phone:h-dvh phone:max-h-none phone:w-full phone:max-w-none phone:translate-x-0 phone:translate-y-0 phone:rounded-none"
 					data-rtl-region
 					data-search-dialog
 				>
-					<DialogTitle className="pr-10 text-base">Search everything</DialogTitle>
+					<DialogTitle className="pe-10 text-base">Search everything</DialogTitle>
 					<div className="relative">
 						<HugeiconsIcon icon={Search01Icon} className="text-muted-foreground pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2" />
 						<input
@@ -72,7 +71,8 @@ export function SearchEverythingButton({ className }: { className?: string }) {
 							onKeyDown={(event) => {
 								if (event.key === "Enter" && groups[0]) go(groups[0].category, query);
 							}}
-							dir="auto"
+							// An empty box follows the page, so its hint starts on the right side.
+							dir={query ? "auto" : undefined}
 							placeholder="Templates, text, effects, transitions, sounds…"
 							aria-label="Search"
 							className="bg-input border-border/60 focus-visible:border-foreground/50 h-11 w-full rounded-md border ps-9 pe-3 text-sm outline-none"

@@ -61,8 +61,6 @@ function startServer() {
       UPSTASH_REDIS_REST_URL: "http://localhost:8079",
       UPSTASH_REDIS_REST_TOKEN: "local",
       MARBLE_WORKSPACE_KEY: "local",
-      FREESOUND_CLIENT_ID: "local",
-      FREESOUND_API_KEY: "local",
     },
   });
   serverProcess.on("exit", () => {

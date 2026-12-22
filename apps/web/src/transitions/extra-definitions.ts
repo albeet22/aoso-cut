@@ -179,7 +179,8 @@ for (const d of DIRS4) {
 		},
 		incoming: (p) => {
 			const e = 1 - easeOut(p);
-			return { dx: -d.x * e * 0.5, dy: -d.y * e * 0.5, scale: 1 - 0.4 * e, blurX: 50 * e * Math.abs(d.x || 0.3), blurY: 50 * e * Math.abs(d.y || 0.3) };
+			// Starts out of the frame, so nothing of it shows before it flies in.
+			return { dx: -d.x * e, dy: -d.y * e, scale: 1 - 0.4 * e, blurX: 50 * e * Math.abs(d.x || 0.3), blurY: 50 * e * Math.abs(d.y || 0.3) };
 		},
 	});
 }
@@ -328,8 +329,9 @@ for (const [id, name, color] of [["white", "White", "#ffffff"], ["red", "Red", "
 		name: `${name} flash`,
 		group: "basic",
 		keywords: ["flash", "blink", "quick", name.toLowerCase()],
-		outgoing: (p) => ({ overlay: { color, opacity: clamp01(p * 4) } }),
-		incoming: (p) => ({ overlay: { color, opacity: clamp01((1 - p) * 4 - 1) } }),
+		// Lights up just before the cut, then fades off the new clip.
+		outgoing: (p) => ({ overlay: { color, opacity: clamp01((p - 0.3) * 5) }, opacity: p < 0.5 ? 1 : 0 }),
+		incoming: (p) => ({ overlay: { color, opacity: (1 - clamp01(p * 2 - 1)) ** 2 }, opacity: p < 0.5 ? 0 : 1 }),
 	});
 }
 add({
@@ -337,8 +339,14 @@ add({
 	name: "Overexpose",
 	group: "basic",
 	keywords: ["overexpose", "burn", "white", "bright", "light"],
-	outgoing: (p) => ({ overlay: { color: "#fff8e7", opacity: easeIn(p) }, blurX: 20 * p, blurY: 20 * p }),
-	incoming: (p) => ({ overlay: { color: "#fff8e7", opacity: 1 - easeOut(p) }, blurX: 20 * (1 - p), blurY: 20 * (1 - p) }),
+	outgoing: (p) => {
+		const e = easeIn(clamp01(p * 2));
+		return { overlay: { color: "#fff8e7", opacity: e }, blurX: 20 * e, blurY: 20 * e, opacity: p < 0.5 ? 1 : 0 };
+	},
+	incoming: (p) => {
+		const e = 1 - easeOut(clamp01(p * 2 - 1));
+		return { overlay: { color: "#fff8e7", opacity: e }, blurX: 20 * e, blurY: 20 * e, opacity: p < 0.5 ? 0 : 1 };
+	},
 });
 add({
 	id: "x-cross-zoom",
@@ -647,10 +655,18 @@ function regular(n: number, start = -Math.PI / 2): Array<[number, number]> {
 		return [Math.cos(a), Math.sin(a)] as [number, number];
 	});
 }
-const SHAPES: Array<{ id: string; name: string; ar: string; draw: (ctx: MaskCtx, cx: number, cy: number, r: number, t: number) => void }> = [
+interface ShapeDef {
+	id: string;
+	name: string;
+	ar: string;
+	draw: (ctx: MaskCtx, cx: number, cy: number, r: number, t: number) => void;
+	/** Radius that covers the whole frame, in frame diagonals (thin shapes need more). */
+	reach?: number;
+}
+const SHAPES: ShapeDef[] = [
 	{ id: "star-6", name: "Six-point star", ar: "نجمة سداسية", draw: (ctx, cx, cy, r, t) => polygonPath(ctx, cx, cy, r, starPoints(6, 0.55), t * 0.6) },
 	{ id: "star-12", name: "Twelve-point star", ar: "نجمة", draw: (ctx, cx, cy, r, t) => polygonPath(ctx, cx, cy, r, starPoints(12, 0.75), t * 0.4) },
-	{ id: "cross-x", name: "X cross", ar: "علامة X", draw: (ctx, cx, cy, r) => polygonPath(ctx, cx, cy, r, [[0, -0.3], [0.7, -1], [1, -0.7], [0.3, 0], [1, 0.7], [0.7, 1], [0, 0.3], [-0.7, 1], [-1, 0.7], [-0.3, 0], [-1, -0.7], [-0.7, -1]]) },
+	{ id: "cross-x", name: "X cross", ar: "علامة X", reach: 1.5, draw: (ctx, cx, cy, r) => polygonPath(ctx, cx, cy, r, [[0, -0.3], [0.7, -1], [1, -0.7], [0.3, 0], [1, 0.7], [0.7, 1], [0, 0.3], [-0.7, 1], [-1, 0.7], [-0.3, 0], [-1, -0.7], [-0.7, -1]]) },
 	{ id: "triangle-down", name: "Triangle down", ar: "مثلث مقلوب", draw: (ctx, cx, cy, r) => polygonPath(ctx, cx, cy, r, regular(3, Math.PI / 2)) },
 	{ id: "rhombus", name: "Wide diamond", ar: "معين عريض", draw: (ctx, cx, cy, r) => polygonPath(ctx, cx, cy, r, [[0, -0.7], [1.3, 0], [0, 0.7], [-1.3, 0]]) },
 	{ id: "squircle", name: "Rounded square", ar: "مربع دائري الحواف", draw: (ctx, cx, cy, r) => {
@@ -686,13 +702,26 @@ const SHAPES: Array<{ id: string; name: string; ar: string; draw: (ctx: MaskCtx,
 			else ctx.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr);
 		}
 	} },
-	{ id: "moon", name: "Crescent", ar: "هلال", draw: (ctx, cx, cy, r) => {
+	{ id: "moon", name: "Crescent", ar: "هلال", draw: (ctx, cx, cy, r, t) => {
+		// The shadow slides off as the moon grows, so it ends full and covers the frame.
+		const shadow = r * 0.85;
+		const away = r * (0.45 + (1.4 * t) / Math.PI);
 		ctx.beginPath();
-		ctx.arc(cx, cy, r, Math.PI * 0.3, Math.PI * 1.7, false);
-		ctx.arc(cx + r * 0.45, cy, r * 0.85, Math.PI * 1.62, Math.PI * 0.38, true);
+		if (away >= r + shadow) {
+			ctx.arc(cx, cy, r, 0, Math.PI * 2);
+			return;
+		}
+		const a = Math.acos((r * r + away * away - shadow * shadow) / (2 * r * away));
+		const b = Math.acos((away * away + shadow * shadow - r * r) / (2 * away * shadow));
+		ctx.arc(cx, cy, r, a, Math.PI * 2 - a, false);
+		ctx.arc(cx + away, cy, shadow, Math.PI + b, Math.PI - b, true);
 	} },
-	{ id: "bolt", name: "Lightning", ar: "برق", draw: (ctx, cx, cy, r) => polygonPath(ctx, cx, cy, r, [[0.1, -1], [-0.55, 0.12], [-0.05, 0.12], [-0.25, 1], [0.55, -0.2], [0.05, -0.2], [0.35, -1]]) },
+	{ id: "bolt", name: "Lightning", ar: "برق", reach: 4.4, draw: (ctx, cx, cy, r) => polygonPath(ctx, cx, cy, r, [[0.1, -1], [-0.55, 0.12], [-0.05, 0.12], [-0.25, 1], [0.55, -0.2], [0.05, -0.2], [0.35, -1]]) },
 ];
+/** The shape at e (0..1) of its way to covering the frame. */
+function drawShape({ draw, reach = 0.85 }: ShapeDef, ctx: MaskCtx, w: number, h: number, e: number): void {
+	draw(ctx, w / 2, h / 2, Math.hypot(w, h) * (0.85 * e + (reach - 0.85) * e ** 4), e * Math.PI);
+}
 for (const shape of SHAPES) {
 	add({
 		id: `x-shape-${shape.id}`,
@@ -703,7 +732,7 @@ for (const shape of SHAPES) {
 		incoming: (p) =>
 			reveal(`shape-${shape.id}`, p, (ctx, w, h) => {
 				const e = easeInOut(p);
-				shape.draw(ctx, w / 2, h / 2, Math.hypot(w, h) * 0.85 * e, e * Math.PI);
+				drawShape(shape, ctx, w, h, e);
 				ctx.fill();
 			}),
 	});
@@ -718,7 +747,7 @@ for (const shape of SHAPES) {
 			const q = 1 - p * 2;
 			return reveal(`shape-close-out-${shape.id}`, q, (ctx, w, h) => {
 				const e = easeInOut(q);
-				shape.draw(ctx, w / 2, h / 2, Math.hypot(w, h) * 0.85 * e, e * Math.PI);
+				drawShape(shape, ctx, w, h, e);
 				ctx.fill();
 			});
 		},
@@ -727,7 +756,7 @@ for (const shape of SHAPES) {
 			const q = (p - 0.5) * 2;
 			return reveal(`shape-close-in-${shape.id}`, q, (ctx, w, h) => {
 				const e = easeInOut(q);
-				shape.draw(ctx, w / 2, h / 2, Math.hypot(w, h) * 0.85 * e, e * Math.PI);
+				drawShape(shape, ctx, w, h, e);
 				ctx.fill();
 			});
 		},
@@ -766,8 +795,9 @@ for (const count of [6, 14, 30]) {
 		incoming: (p) =>
 			reveal(`bubbles-${count}`, p, (ctx, w, h) => {
 				const maxR = (Math.hypot(w, h) / Math.sqrt(count)) * 1.25;
+				// One after the other, evenly, so few big bubbles don't all come at once.
 				for (let i = 0; i < count; i++) {
-					const delay = hash(i * 5 + count) * 0.5;
+					const delay = (i / count) * 0.6;
 					const e = easeOut(clamp01((p - delay) / 0.5));
 					if (e <= 0) continue;
 					ctx.beginPath();

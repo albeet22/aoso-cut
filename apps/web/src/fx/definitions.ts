@@ -16,8 +16,9 @@ import { MORE_FX } from "./more-definitions";
 import { LIBRARY_FX } from "./library-definitions";
 import { EXTRA_FX } from "./extra-definitions";
 import { OVERLAY_FX, OVERLAY_MEMBERS } from "./overlay-definitions";
+import { SKIN_FX } from "./skin-definitions";
 
-export type FxGroup = "overlay" | "party" | "retro" | "glitch" | "distort" | "light" | "stylize" | "motion" | "frame" | "key";
+export type FxGroup = "overlay" | "skin" | "party" | "retro" | "glitch" | "distort" | "light" | "stylize" | "motion" | "frame" | "key";
 
 export interface FxDefinition {
 	id: string;
@@ -63,6 +64,7 @@ export interface FxRegion {
 
 export const FX_GROUPS: Array<{ key: FxGroup; title: string }> = [
 	{ key: "overlay", title: "Overlays" },
+	{ key: "skin", title: "Skin" },
 	{ key: "party", title: "Party" },
 	{ key: "retro", title: "Retro" },
 	{ key: "glitch", title: "Glitch" },
@@ -943,7 +945,7 @@ vec4 fx(vec2 uv) {
 		vec2 f = fract(p) - 0.5;
 		float h = hash(cell + fl * 9.0);
 		vec2 off = (vec2(hash(cell + 2.2), hash(cell + 6.6)) - 0.5) * 0.7;
-		s += step(0.75, h) * smoothstep(0.06, 0.0, length(f - off)) * (0.5 + 0.5 * sin(u_time * 2.0 + h * 20.0));
+		s += step(0.7, h) * smoothstep(0.1, 0.0, length(f - off)) * (0.5 + 0.5 * sin(u_time * 2.0 + h * 20.0));
 	}
 	c.rgb += vec3(1.0, 0.95, 0.85) * s * u_amount * 0.8;
 	return c;
@@ -1287,11 +1289,22 @@ vec4 fx(vec2 uv) {
 // The chroma key stays last so it remains the final entry, as before.
 export const FX_DEFINITIONS: FxDefinition[] = [
 	...OVERLAY_FX,
+	...SKIN_FX,
 	...[...BASE_FX.filter((d) => d.group !== "key"), ...MORE_FX, ...LIBRARY_FX, ...EXTRA_FX].map((d) =>
 		OVERLAY_MEMBERS.includes(d.id) ? { ...d, group: "overlay" as const } : d,
 	),
 	...BASE_FX.filter((d) => d.group === "key"),
 ];
+
+/** The same picture under another name; kept so that saved projects find them. */
+const REPEATS = new Set([
+	"mirror", // x-mirror-left
+	"mirror-vertical", // x-mirror-top
+	"split-2", // x-split-2v
+]);
+
+/** The effects the panel offers. The "key" ones live in the inspector. */
+export const FX_LIBRARY: FxDefinition[] = FX_DEFINITIONS.filter((d) => d.group !== "key" && !REPEATS.has(d.id));
 
 const byId = new Map(FX_DEFINITIONS.map((d) => [d.id, d]));
 

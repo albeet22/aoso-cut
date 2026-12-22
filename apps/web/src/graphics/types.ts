@@ -27,6 +27,11 @@ export interface GraphicDefinition {
 	 * seconds as `params.__t` (absent in thumbnails, which show the end state).
 	 */
 	animated?: boolean;
+	/**
+	 * Drawn at the clip's real width and height instead of being stretched from
+	 * a square: corners stay round and the border the same all around.
+	 */
+	keepsProportions?: boolean;
 	/** Hidden from the shapes library (e.g. freehand drawings, which need the draw tool). */
 	hidden?: boolean;
 	/** Moves with the project's sound (needs the audio analysis). */

@@ -19,7 +19,8 @@ const Switch = React.forwardRef<
 	>
 		<SwitchPrimitives.Thumb
 			className={cn(
-				"data-[state=unchecked]:bg-muted-foreground data-[state=checked]:bg-background pointer-events-none block size-4 rounded-[3px] ring-0 data-[state=checked]:translate-x-4 data-[state=unchecked]:translate-x-0",
+				// Moved by a margin, not a shift: it then goes the other way in Arabic, inside its slot.
+				"data-[state=unchecked]:bg-muted-foreground data-[state=checked]:bg-background pointer-events-none block size-4 rounded-[3px] ring-0 transition-[margin] duration-100 data-[state=checked]:ms-4",
 			)}
 		/>
 	</SwitchPrimitives.Root>

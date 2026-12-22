@@ -1,4 +1,6 @@
 import { drawCssBackground } from "@/gradients";
+import { useFontsVersion } from "@/fonts/fonts-version";
+import { DEFAULT_GRAPHIC_SOURCE_SIZE } from "@/graphics";
 import { getMaskDefinition } from "@/masks";
 import { incrementCounter } from "@/diagnostics/render-perf";
 import type { AnyBaseNode } from "../nodes/base-node";
@@ -26,6 +28,8 @@ import type {
 	TextureUploadDescriptor,
 } from "./types";
 import type { TransitionFrame } from "@/transitions/definitions";
+import { drawBehind } from "@/transitions/gaps";
+import { TICKS_PER_SECOND } from "@/wasm";
 
 export async function buildFrameDescriptor({
 	node,
@@ -225,29 +229,48 @@ async function collectVisualSourceNode({
 
 	const source =
 		node instanceof GraphicNode
-			? node.getSource({ resolvedParams: node.resolved.resolvedParams })
+			? node.getSource(node.resolved)
 			: node.resolved.source;
 	if (!source) {
 		return;
 	}
 
+	// A graphic is placed as the square it is made in, however it is drawn.
 	const sourceWidth =
 		node instanceof GraphicNode
-			? (source as OffscreenCanvas).width
+			? DEFAULT_GRAPHIC_SOURCE_SIZE
 			: (node.resolved as ResolvedVisualSourceNodeState).sourceWidth;
 	const sourceHeight =
 		node instanceof GraphicNode
-			? (source as OffscreenCanvas).height
+			? DEFAULT_GRAPHIC_SOURCE_SIZE
 			: (node.resolved as ResolvedVisualSourceNodeState).sourceHeight;
+	const texture =
+		node instanceof GraphicNode
+			? { width: (source as OffscreenCanvas).width, height: (source as OffscreenCanvas).height }
+			: { width: sourceWidth, height: sourceHeight };
 
 	const textureId = `${path}:source`;
 	textures.set(textureId, {
 		kind: "external",
 		id: textureId,
 		source,
-		width: sourceWidth,
-		height: sourceHeight,
+		...texture,
 	});
+
+	if (node.resolved.behind) {
+		pushBehindLayer({
+			source,
+			sourceWidth: texture.width,
+			sourceHeight: texture.height,
+			opacity: node.resolved.behind,
+			localTime: node.resolved.localTime,
+			renderer,
+			path,
+			items,
+			textures,
+		});
+		if (node.resolved.opacity <= 0.001) return;
+	}
 
 	const transform = computeVisualTransform({
 		renderer,
@@ -316,6 +339,56 @@ async function collectVisualSourceNode({
 	if (strokeLayer) {
 		items.push(strokeLayer);
 	}
+}
+
+/** Longest side of the soft copy behind a transition: it is only seen blurred. */
+const BEHIND_SIZE = 72;
+/** The copy follows a playing video this many times a second. */
+const BEHIND_FPS = 10;
+
+/** A soft copy of the clip over the whole frame, under a transition that would show black. */
+function pushBehindLayer({
+	source,
+	sourceWidth,
+	sourceHeight,
+	opacity,
+	localTime,
+	renderer,
+	path,
+	items,
+	textures,
+}: {
+	source: CanvasImageSource;
+	sourceWidth: number;
+	sourceHeight: number;
+	opacity: number;
+	localTime: number;
+	renderer: CanvasRenderer;
+	path: string;
+	items: FrameItemDescriptor[];
+	textures: Map<string, TextureUploadDescriptor>;
+}) {
+	const shrink = BEHIND_SIZE / Math.max(renderer.width, renderer.height);
+	const width = Math.max(8, Math.round(renderer.width * shrink));
+	const height = Math.max(8, Math.round(renderer.height * shrink));
+	const textureId = `${path}:behind`;
+	textures.set(textureId, {
+		kind: "rendered",
+		id: textureId,
+		contentHash: `behind:${identityKey(source)}:${Math.floor((localTime * BEHIND_FPS) / TICKS_PER_SECOND)}:${width}x${height}`,
+		width,
+		height,
+		draw: (ctx) => drawBehind(ctx, { source, width: sourceWidth, height: sourceHeight }, width, height),
+	});
+	items.push({
+		type: "layer",
+		textureId,
+		transform: fullCanvasTransform(renderer),
+		opacity,
+		blendMode: "normal",
+		effectPassGroups: [],
+		mask: null,
+	});
 }
 
 /**
@@ -415,6 +488,7 @@ function collectTextNode({
 	const contentHash = `text:${width}x${height}:${JSON.stringify({
 		params: node.params,
 		resolved: node.resolved,
+		fonts: useFontsVersion.getState().version,
 	})}`;
 	textures.set(textureId, {
 		kind: "rendered",

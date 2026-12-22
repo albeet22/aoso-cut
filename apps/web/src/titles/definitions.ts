@@ -158,7 +158,7 @@ export const TITLES: TitleDefinition[] = [
 		seconds: 3.5,
 		layers: [
 			{ kind: "box", x: 0, y: 0, w: 0.62, h: 0.3, fill: "#facc15", radius: 24, motion: inOut("in-elastic", "out-zoom-in", 0.6, 0.35) },
-			{ kind: "text", x: 0, y: -0.02, content: "LET'S GO!", size: 11, color: "#111111", font: "Anton", start: 0.25, seconds: 3.25, motion: inOut("in-pop", "out-zoom-in", 0.5, 0.35) },
+			{ kind: "text", x: 0, y: 0.018, content: "LET'S GO!", size: 11, color: "#111111", font: "Anton", start: 0.25, seconds: 3.25, motion: inOut("in-pop", "out-zoom-in", 0.5, 0.35) },
 		],
 	},
 	{

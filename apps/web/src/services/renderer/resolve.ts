@@ -30,6 +30,7 @@ import { resolveTransformAtTime } from "@/rendering/animation-values";
 import { videoCache } from "@/services/video-cache/service";
 import { mergeFrames, resolveClipTransition } from "@/transitions/runtime";
 import type { TransitionFrame } from "@/transitions/definitions";
+import { fillsFrame } from "@/transitions/gaps";
 import { applyColorFilter } from "@/filters/apply";
 import { resolveMotionFrame } from "@/motion/runtime";
 import { revealFrame } from "@/text/reveal";
@@ -181,7 +182,8 @@ function resolveVisualState({
 		state.frame && motionFrame
 			? mergeFrames(state.frame, motionFrame)
 			: (state.frame ?? motionFrame);
-	if (frame && (frame.opacity ?? 1) <= 0.001) {
+	const isGone = frame !== null && (frame.opacity ?? 1) <= 0.001;
+	if (isGone && state.behind === 0) {
 		return null;
 	}
 
@@ -211,6 +213,21 @@ function resolveVisualState({
 		context.renderer.width / sourceWidth,
 		context.renderer.height / sourceHeight,
 	);
+	const fills =
+		state.behind > 0 &&
+		opacity >= 0.99 * (frame?.opacity ?? 1) &&
+		(params.masks ?? []).length === 0 &&
+		(params.blendMode ?? "normal") === "normal" &&
+		!params.clipStyle &&
+		fillsFrame({
+			transform: baseTransform,
+			width: Math.abs(sourceWidth * containScale * baseTransform.scaleX),
+			height: Math.abs(sourceHeight * containScale * baseTransform.scaleY),
+			canvas: context.renderer,
+		});
+	if (isGone && !fills) {
+		return null;
+	}
 	const effectWidth = Math.round(
 		Math.abs(sourceWidth * containScale * transform.scaleX),
 	);
@@ -237,6 +254,7 @@ function resolveVisualState({
 		opacity,
 		effectPasses,
 		transition: frame,
+		behind: fills ? state.behind : 0,
 	};
 }
 
@@ -283,7 +301,7 @@ async function resolveVideoNode({
 	if (!transitionState) {
 		return null;
 	}
-	if ((transitionState.frame?.opacity ?? 1) <= 0.001) {
+	if ((transitionState.frame?.opacity ?? 1) <= 0.001 && transitionState.behind === 0) {
 		return null;
 	}
 	const clipTime = transitionState.clipTime;
@@ -510,7 +528,13 @@ function resolveGraphicNode({
 	if (definition.animated) {
 		resolvedParams[GRAPHIC_DURATION_PARAM] = Math.round((node.params.duration / TICKS_PER_SECOND) * 1000) / 1000;
 	}
-	return { ...visualState, resolvedParams };
+	// Its own shape, not the one a transition squashes it to.
+	const { scaleX, scaleY } = resolveTransformAtTime({
+		baseTransform: node.params.transform,
+		animations: node.params.animations,
+		localTime: visualState.localTime,
+	});
+	return { ...visualState, resolvedParams, aspect: Math.abs(scaleX / scaleY) || 1 };
 }
 
 function resolveTextNode({
@@ -589,6 +613,7 @@ function resolveTextNode({
 		effectPasses: textEffectPasses,
 		measuredText: measureTextElement({
 			element: node.params,
+			canvasWidth: node.params.canvasCenter.x * 2,
 			canvasHeight: node.params.canvasHeight,
 			localTime,
 			ctx: getTextMeasurementContext(),

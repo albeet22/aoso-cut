@@ -12,6 +12,23 @@ interface PanelViewProps extends React.HTMLAttributes<HTMLDivElement> {
 	scrollRef?: React.Ref<HTMLDivElement>;
 }
 
+/** The panel's name. The phone's sheet already carries it, so there only the actions show. */
+export function PanelHeader({ title, actions }: { title?: string; actions?: React.ReactNode }) {
+	return (
+		<div
+			className={cn(
+				"@container/head bg-background h-11 shrink-0 ps-4 pe-2.5 flex items-center justify-between gap-2",
+				!actions && "[[data-mobile-sheet]_&]:hidden",
+			)}
+		>
+			{title && (
+				<span className={cn("text-sm font-semibold [[data-mobile-sheet]_&]:invisible", actions && "@max-[15rem]/head:hidden")}>{title}</span>
+			)}
+			{actions}
+		</div>
+	);
+}
+
 export function PanelView({
 	title,
 	actions,
@@ -31,20 +48,7 @@ export function PanelView({
 			ref={ref}
 			{...rest}
 		>
-			{!hideHeader && (
-				// The phone's sheet already carries the title: don't spend a second row on it.
-				<div
-					className={cn(
-						"@container/head bg-background h-11 shrink-0 ps-4 pe-2.5 flex items-center justify-between gap-2",
-						!actions && "[[data-mobile-sheet]_&]:hidden",
-					)}
-				>
-					{title && (
-						<span className="text-sm font-semibold [[data-mobile-sheet]_&]:invisible">{title}</span>
-					)}
-					{actions}
-				</div>
-			)}
+			{!hideHeader && <PanelHeader title={title} actions={actions} />}
 			<div
 				className={cn(
 					"scrollbar-hidden size-full overflow-y-auto",

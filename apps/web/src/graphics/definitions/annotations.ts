@@ -479,7 +479,7 @@ export const bubbleAnnotation: GraphicDefinition = {
 	animated: true,
 	params: [
 		{ key: "text", label: "Text", type: "text", default: "Look here!" },
-		COLOR("fill", "Fill", "#ffffff"),
+		COLOR("fill", "Fill color", "#ffffff"),
 		COLOR("textColor", "Text color", "#111111"),
 		{
 			key: "tail",
@@ -595,7 +595,7 @@ export const stepAnnotation: GraphicDefinition = {
 	animated: true,
 	params: [
 		{ key: "text", label: "Text", type: "text", default: "1" },
-		COLOR("fill", "Fill", "#2563eb"),
+		COLOR("fill", "Fill color", "#2563eb"),
 		COLOR("textColor", "Text color", "#ffffff"),
 		COLOR("stroke", "Color", "#ffffff"),
 		{ key: "strokeWidth", label: "Width", type: "number", default: 14, min: 0, max: 40, step: 1, shortLabel: "W", group: "stroke" },

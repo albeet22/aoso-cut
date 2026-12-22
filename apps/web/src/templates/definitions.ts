@@ -3,14 +3,15 @@
 /**
  * Ready-made project templates. A template is a plan: which of the user's
  * photos/videos go where, for how long, with which transitions, effects,
- * texts and sounds. The plan is pure data (tested); ./apply.ts turns it into
- * timeline clips.
+ * texts and sounds, for a frame of any shape and with sample words in Arabic
+ * or English. The plan is pure data (tested); ./apply.ts turns it into
+ * timeline clips and ./preview.ts plays it on the cards.
  */
 import type { ClipFx } from "@/fx/definitions";
 import type { ClipMotion } from "@/motion/definitions";
-import { MORE_TEMPLATES } from "./more-definitions";
-import { EXTRA_TEMPLATES } from "./extra-definitions";
+import type { SceneName } from "@/preview-art/scenes";
 import { SEE_THROUGH_TEMPLATES } from "./see-through-definitions";
+import { THEME_TEMPLATES } from "./themes";
 
 export interface TemplateClip {
 	/** Which picked media (0-based, wraps around). */
@@ -64,6 +65,9 @@ export interface TemplateText {
 	/** Vertical place on screen, 0 = top, 1 = bottom. */
 	y?: number;
 	motion?: ClipMotion;
+	/** Room it has, as a share of the frame's width (nearly all of it). */
+	maxWidth?: number;
+	maxLines?: number;
 }
 
 export interface TemplateSound {
@@ -73,7 +77,7 @@ export interface TemplateSound {
 }
 
 export interface TemplatePlan {
-	canvas: { width: number; height: number };
+	canvas: Canvas;
 	clips: TemplateClip[];
 	texts: TemplateText[];
 	sounds: TemplateSound[];
@@ -83,62 +87,68 @@ export interface TemplatePlan {
 	background?: string;
 }
 
+export interface Canvas {
+	width: number;
+	height: number;
+}
+
+export interface TemplateOptions {
+	/** The frame to fill; any shape. */
+	canvas: Canvas;
+	/** Sample words in Arabic rather than English. */
+	arabic: boolean;
+}
+
+/** Sample words in one language, and the text style they are set in. */
+export interface Words {
+	preset: string;
+	text: string;
+}
+export interface Bilingual {
+	en: Words;
+	ar: Words;
+}
+export const wordsFor = ({ en, ar }: Bilingual, arabic: boolean): Words => (arabic ? ar : en);
+
+export type TemplateGroup = "social" | "occasions" | "business" | "travel" | "energy" | "see-through";
+
+export const TEMPLATE_GROUPS: Array<{ key: TemplateGroup; title: string }> = [
+	{ key: "social", title: "Everyday and social" },
+	{ key: "occasions", title: "Occasions and family" },
+	{ key: "travel", title: "Travel and cinema" },
+	{ key: "business", title: "Business and food" },
+	{ key: "energy", title: "Sport and music" },
+	{ key: "see-through", title: "See-through and glass" },
+];
+
 export interface ProjectTemplate {
 	id: string;
 	name: string;
 	hint: string;
+	group: TemplateGroup;
 	/** Photos/videos it uses: at least `min`, at most `max`. */
 	min: number;
 	max: number;
-	build: (mediaCount: number, canvas?: { width: number; height: number }) => TemplatePlan;
-	/** Uses the project's own canvas (any shape) instead of setting one. */
-	anyShape?: boolean;
+	build: (mediaCount: number, options: TemplateOptions) => TemplatePlan;
 	/** Words for search beyond the name and hint. */
 	keywords?: string[];
+	/** Pictures that stand in on its card while the project has none. */
+	scenes: SceneName[];
 }
-
-const LANDSCAPE = { width: 1920, height: 1080 };
-const PORTRAIT = { width: 1080, height: 1920 };
 
 const fx = (type: string, amount: number): Omit<ClipFx, "id"> => ({ type, amount, enabled: true });
 const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
 
-export const PROJECT_TEMPLATES: ProjectTemplate[] = [
-	...SEE_THROUGH_TEMPLATES,
-	{
-		id: "slideshow",
-		name: "Photo slideshow",
-		hint: "Soft zooms and dissolves, title and ending",
-		min: 2,
-		max: 20,
-		build: (count) => {
-			const n = clamp(count, 2, 20);
-			const each = 3;
-			const clips: TemplateClip[] = Array.from({ length: n }, (_, i) => ({
-				media: i,
-				seconds: each,
-				transition: i > 0 ? { type: i % 3 === 0 ? "zoom-in" : "dissolve", duration: 0.8 } : undefined,
-				motion: { loop: { type: i % 2 ? "loop-pan" : "loop-zoom-slow", speed: 1 } },
-			}));
-			const total = n * each;
-			return {
-				canvas: LANDSCAPE,
-				clips,
-				texts: [
-					{ preset: "elegant", content: "Our Memories", start: 0.3, seconds: 2.6, y: 0.78, motion: { in: { type: "in-fade", duration: 0.8 }, out: { type: "out-fade", duration: 0.6 } } },
-					{ preset: "elegant", content: "Thank you for watching", start: total - 2.5, seconds: 2.4, y: 0.5, motion: { in: { type: "in-fade", duration: 0.8 } } },
-				],
-				sounds: [],
-			};
-		},
-	},
+const BASE_TEMPLATES: ProjectTemplate[] = [
 	{
 		id: "reels-cuts",
 		name: "Reels quick cuts",
-		hint: "9:16, fast cuts with punchy zooms",
+		hint: "Fast cuts with punchy zooms",
+		group: "social",
+		scenes: ["city", "portrait", "stage", "sea"],
 		min: 3,
 		max: 12,
-		build: (count) => {
+		build: (count, { canvas, arabic }) => {
 			const n = clamp(count, 3, 12);
 			const clips: TemplateClip[] = Array.from({ length: n }, (_, i) => ({
 				media: i,
@@ -146,12 +156,14 @@ export const PROJECT_TEMPLATES: ProjectTemplate[] = [
 				transition: i > 0 ? { type: i % 2 ? "zoom-punch" : "whip-pan", duration: 0.35 } : undefined,
 				motion: { loop: { type: "loop-zoom-slow", speed: 2 } },
 			}));
+			const title = wordsFor({ en: { preset: "yellow-punch", text: "WATCH THIS" }, ar: { preset: "gen-ar-lalezar-bold", text: "شاهد هذا" } }, arabic);
+			const ending = wordsFor({ en: { preset: "bold-outline", text: "FOLLOW FOR MORE" }, ar: { preset: "ar-title", text: "تابع للمزيد" } }, arabic);
 			return {
-				canvas: PORTRAIT,
+				canvas,
 				clips,
 				texts: [
-					{ preset: "yellow-punch", content: "WATCH THIS", start: 0, seconds: 1.6, y: 0.2, motion: { in: { type: "in-pop", duration: 0.35 } } },
-					{ preset: "bold-outline", content: "FOLLOW FOR MORE", start: n * 1.1 - 1.4, seconds: 1.4, y: 0.75, motion: { in: { type: "in-pop", duration: 0.3 } } },
+					{ preset: title.preset, content: title.text, start: 0, seconds: 1.6, y: 0.24, motion: { in: { type: "in-pop", duration: 0.35 } } },
+					{ preset: ending.preset, content: ending.text, start: n * 1.1 - 1.4, seconds: 1.4, y: 0.72, motion: { in: { type: "in-pop", duration: 0.3 } } },
 				],
 				sounds: [
 					{ id: "riser", start: 0 },
@@ -164,49 +176,30 @@ export const PROJECT_TEMPLATES: ProjectTemplate[] = [
 		id: "youtube-intro",
 		name: "YouTube intro",
 		hint: "Glitchy, energetic opening with your channel name",
+		group: "social",
+		scenes: ["city", "stage", "portrait"],
 		min: 3,
 		max: 3,
-		build: () => ({
-			canvas: LANDSCAPE,
-			clips: [0, 1, 2].map((i) => ({
-				media: i,
-				seconds: 1.4,
-				transition: i > 0 ? { type: "glitch", duration: 0.4 } : undefined,
-				fx: i === 2 ? [fx("rgb-split", 0.35)] : undefined,
-			})),
-			texts: [
-				{ preset: "neon-green", content: "MY CHANNEL", start: 1.4, seconds: 2.8, y: 0.5, motion: { in: { type: "in-zoom-out", duration: 0.4 }, loop: { type: "loop-flicker", speed: 0.6 } } },
-				{ preset: "bold-outline", content: "SUBSCRIBE", start: 3.2, seconds: 1, y: 0.8, motion: { in: { type: "in-pop", duration: 0.3 } } },
-			],
-			sounds: [
-				{ id: "whoosh", start: 1.2 },
-				{ id: "glitch", start: 2.6 },
-				{ id: "boom", start: 1.4 },
-			],
-		}),
-	},
-	{
-		id: "travel",
-		name: "Travel memories",
-		hint: "Cinematic bars, film grain and calm titles",
-		min: 3,
-		max: 12,
-		build: (count) => {
-			const n = clamp(count, 3, 12);
-			const each = 3.5;
+		build: (_count, { canvas, arabic }) => {
+			const title = wordsFor({ en: { preset: "neon-green", text: "MY CHANNEL" }, ar: { preset: "ar-neon-green", text: "قناتي" } }, arabic);
+			const ending = wordsFor({ en: { preset: "bold-outline", text: "SUBSCRIBE" }, ar: { preset: "ar-title", text: "اشترك الآن" } }, arabic);
 			return {
-				canvas: LANDSCAPE,
-				clips: Array.from({ length: n }, (_, i) => ({
+				canvas,
+				clips: [0, 1, 2].map((i) => ({
 					media: i,
-					seconds: each,
-					transition: i > 0 ? { type: i % 2 ? "dissolve" : "light-flash", duration: 1 } : undefined,
-					motion: { loop: { type: "loop-zoom-slow", speed: 0.7 } },
-					fx: [fx("cinema-bars", 0.6), fx("film-grain", 0.35)],
+					seconds: 1.4,
+					transition: i > 0 ? { type: "glitch", duration: 0.4 } : undefined,
+					fx: i === 2 ? [fx("rgb-split", 0.35)] : undefined,
 				})),
 				texts: [
-					{ preset: "cinematic", content: "THE JOURNEY", start: 0.5, seconds: 3, y: 0.5, motion: { in: { type: "in-fade", duration: 1 }, out: { type: "out-fade", duration: 0.8 } } },
+					{ preset: title.preset, content: title.text, start: 1.4, seconds: 2.8, y: 0.46, motion: { in: { type: "in-zoom-out", duration: 0.4 }, loop: { type: "loop-flicker", speed: 0.6 } } },
+					{ preset: ending.preset, content: ending.text, start: 3.2, seconds: 1, y: 0.76, motion: { in: { type: "in-pop", duration: 0.3 } } },
 				],
-				sounds: [{ id: "reverse-swell", start: 0 }],
+				sounds: [
+					{ id: "whoosh", start: 1.2 },
+					{ id: "glitch", start: 2.6 },
+					{ id: "boom", start: 1.4 },
+				],
 			};
 		},
 	},
@@ -214,50 +207,63 @@ export const PROJECT_TEMPLATES: ProjectTemplate[] = [
 		id: "before-after",
 		name: "Before / After",
 		hint: "Two clips one after the other with labels and a flash",
+		group: "social",
+		scenes: ["dunes", "forest"],
 		min: 2,
 		max: 2,
-		build: () => ({
-			canvas: LANDSCAPE,
-			clips: [
-				{ media: 0, seconds: 3 },
-				{ media: 1, seconds: 3, transition: { type: "flash-zoom", duration: 0.5 } },
-			],
-			texts: [
-				{ preset: "caption-box", content: "BEFORE", start: 0, seconds: 3, y: 0.12 },
-				{ preset: "caption-box", content: "AFTER", start: 3, seconds: 3, y: 0.12 },
-			],
-			sounds: [{ id: "whoosh", start: 2.65 }],
-		}),
-	},
-	{
-		id: "eid",
-		name: "تهنئة عيد",
-		hint: "Gold Arabic greeting over your photos",
-		min: 1,
-		max: 6,
-		build: (count) => {
-			const n = clamp(count, 1, 6);
-			const each = 2.5;
+		build: (_count, { canvas, arabic }) => {
+			const preset = arabic ? "ar-box" : "caption-box";
 			return {
-				canvas: PORTRAIT,
-				clips: Array.from({ length: n }, (_, i) => ({
-					media: i,
-					seconds: each,
-					transition: i > 0 ? { type: "dissolve", duration: 0.8 } : undefined,
-					motion: { loop: { type: "loop-zoom-slow", speed: 1 } },
-					fx: [fx("sparkles", 0.5)],
-				})),
-				texts: [
-					{ preset: "ar-gold-3d", content: "عيد مبارك", start: 0.2, seconds: n * each - 0.2, y: 0.3, motion: { in: { type: "in-pop", duration: 0.6 } } },
-					{ preset: "ar-caption", content: "كل عام وأنتم بخير", start: 1, seconds: n * each - 1, y: 0.75, motion: { in: { type: "in-fade", duration: 0.8 } } },
+				canvas,
+				clips: [
+					{ media: 0, seconds: 3 },
+					{ media: 1, seconds: 3, transition: { type: "flash-zoom", duration: 0.5 } },
 				],
-				sounds: [{ id: "sparkle", start: 0.1 }],
+				texts: [
+					{ preset, content: arabic ? "قبل" : "BEFORE", start: 0, seconds: 3, y: 0.16 },
+					{ preset, content: arabic ? "بعد" : "AFTER", start: 3, seconds: 3, y: 0.16 },
+				],
+				sounds: [{ id: "whoosh", start: 2.65 }],
 			};
 		},
 	},
-	...MORE_TEMPLATES,
-	...EXTRA_TEMPLATES,
+	{
+		id: "slideshow",
+		name: "Photo slideshow",
+		hint: "Soft zooms and dissolves, title and ending",
+		group: "occasions",
+		scenes: ["garden", "hills", "portrait", "sea"],
+		min: 2,
+		max: 20,
+		build: (count, { canvas, arabic }) => {
+			const n = clamp(count, 2, 20);
+			const each = 3;
+			const clips: TemplateClip[] = Array.from({ length: n }, (_, i) => ({
+				media: i,
+				seconds: each,
+				transition: i > 0 ? { type: i % 3 === 0 ? "zoom-in" : "dissolve", duration: 0.8 } : undefined,
+				motion: { loop: { type: i % 2 ? "loop-pan" : "loop-zoom-slow", speed: 1 } },
+			}));
+			const total = n * each;
+			const title = wordsFor({ en: { preset: "elegant", text: "Our Memories" }, ar: { preset: "ar-gold", text: "ذكرياتنا" } }, arabic);
+			const ending = wordsFor({ en: { preset: "elegant", text: "Thank you for watching" }, ar: { preset: "ar-classic", text: "شكراً للمشاهدة" } }, arabic);
+			return {
+				canvas,
+				clips,
+				texts: [
+					{ preset: title.preset, content: title.text, start: 0.3, seconds: 2.6, y: 0.72, motion: { in: { type: "in-fade", duration: 0.8 }, out: { type: "out-fade", duration: 0.6 } } },
+					{ preset: ending.preset, content: ending.text, start: total - 2.5, seconds: 2.4, y: 0.5, motion: { in: { type: "in-fade", duration: 0.8 } } },
+				],
+				sounds: [],
+			};
+		},
+	},
 ];
+
+/** By group, in the order the panel shows them. */
+export const PROJECT_TEMPLATES: ProjectTemplate[] = TEMPLATE_GROUPS.flatMap(({ key }) =>
+	[...BASE_TEMPLATES, ...THEME_TEMPLATES, ...SEE_THROUGH_TEMPLATES].filter((template) => template.group === key),
+);
 
 export function getTemplate(id: string): ProjectTemplate | null {
 	return PROJECT_TEMPLATES.find((t) => t.id === id) ?? null;

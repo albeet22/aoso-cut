@@ -24,7 +24,8 @@ import {
 } from "@hugeicons/core-free-icons";
 import { cn } from "@/utils/ui";
 import { Separator } from "@/components/ui/separator";
-import { useAssetsPanelStore } from "@/components/editor/panels/assets/assets-panel-store";
+import { AppliedFx } from "@/fx/components/applied-fx";
+import { openClipEffects } from "@/fx/panel-mode";
 
 export function StandaloneEffectTab({
 	element,
@@ -84,6 +85,8 @@ export function ClipEffectsTab({
 	});
 
 	const effects: Effect[] = element.effects ?? [];
+	const track = useEditor((e) => e.timeline.getElementsWithTracks({ elements: [{ trackId, elementId: element.id }] })[0]?.track ?? null);
+	const hasFx = track !== null && (element.videoFx ?? []).length > 0;
 
 	const getRenderParams = ({ effectId }: { effectId: string }): ParamValues => {
 		return (
@@ -144,10 +147,20 @@ export function ClipEffectsTab({
 			<div className="border-b px-3.5 h-11 shrink-0 flex items-center">
 				<SectionTitle>Effects</SectionTitle>
 			</div>
-			{effects.length === 0 ? (
-				<EmptyView />
-			) : (
-				<ul className="flex flex-col">
+			<div className="flex flex-col items-start gap-4 p-4">
+				{hasFx ? (
+					<div className="w-full">
+						<AppliedFx targets={[{ track, element }]} />
+					</div>
+				) : (
+					effects.length === 0 && <p className="text-muted-foreground text-sm">This clip has no effects yet.</p>
+				)}
+				<Button variant="secondary" size="sm" onClick={() => openClipEffects()}>
+					{hasFx || effects.length > 0 ? "Add an effect" : "Open effects"}
+				</Button>
+			</div>
+			{effects.length > 0 && (
+				<ul className="flex flex-col border-t">
 					{effects.map((effect, index) => {
 						const resolvedDragIndex = dragIndex ?? -1;
 						const isDragging = dragIndex === index;
@@ -198,23 +211,6 @@ export function ClipEffectsTab({
 					})}
 				</ul>
 			)}
-		</div>
-	);
-}
-
-function EmptyView() {
-	const setActiveTab = useAssetsPanelStore((s) => s.setActiveTab);
-
-	return (
-		<div className="flex flex-col items-start gap-3 p-4">
-			<p className="text-muted-foreground text-sm">This clip has no effects yet.</p>
-			<Button
-				variant="secondary"
-				size="sm"
-				onClick={() => setActiveTab("effects")}
-			>
-				Open effects
-			</Button>
 		</div>
 	);
 }

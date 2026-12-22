@@ -3,18 +3,16 @@
 import { useState, useEffect } from "react";
 import { useEditor } from "@/editor/use-editor";
 import { formatTimecode } from "opencut-wasm";
-import { invokeAction } from "@/actions";
 import { EditableTimecode } from "@/components/editable-timecode";
 import { Button } from "@/components/ui/button";
 import {
-	ArrowTurnBackwardIcon,
-	ArrowTurnForwardIcon,
 	FullScreenIcon,
 	MoreHorizontalIcon,
 } from "@hugeicons/core-free-icons";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Switch } from "@/components/ui/switch";
-import { useIsPhone, usePhoneUi } from "@/components/editor/phone-ui-store";
+import { usePhoneUi } from "@/components/editor/phone-ui-store";
+import { useIsPhone } from "@/utils/phone";
 import { mediaTimeToSeconds } from "@/wasm";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
@@ -31,7 +29,7 @@ import { PreviewQualityButton } from "./quality-button";
 import { SaveFrameButton } from "@/export/components/images-section";
 import { ScopesButton } from "@/scopes/components/scopes-panel";
 import type { MediaTime } from "@/wasm";
-import { PauseSolidIcon, PlaySolidIcon } from "@/components/editor/tool-icons";
+import { HistoryButtons, PlayButton } from "@/components/editor/transport";
 
 export function PreviewToolbar({
 	onToggleFullscreen,
@@ -42,19 +40,21 @@ export function PreviewToolbar({
 	const phone = useIsPhone();
 	if (phone) return <PhonePreviewBar onToggleFullscreen={onToggleFullscreen} />;
 	return (
-		<div className="border-well grid h-12 shrink-0 grid-cols-[1fr_auto_1fr] items-center border-t-2 px-3">
-			<TimecodeDisplay />
-			<PlayPauseButton />
-			<div className="justify-self-end flex items-center gap-1.5">
-				<PreviewQualityButton />
-				<SaveFrameButton />
-				<ScopesButton />
-				<DrawButton />
-				<RatioSelect />
-				<ZoomSelect />
-				<Button variant="text" onClick={onToggleFullscreen} aria-label="Full screen" title="Full screen">
-					<HugeiconsIcon icon={FullScreenIcon} />
-				</Button>
+		<div className="border-well @container/bar h-12 shrink-0 border-t-2">
+			<div className="grid h-full grid-cols-[1fr_auto_1fr] items-center px-3">
+				<TimecodeDisplay />
+				<PlayButton className="hover:bg-accent size-9" />
+				<div className="justify-self-end flex items-center gap-1.5">
+					<PreviewQualityButton />
+					<SaveFrameButton />
+					<ScopesButton />
+					<DrawButton />
+					<RatioSelect />
+					<ZoomSelect />
+					<Button variant="text" onClick={onToggleFullscreen} aria-label="Full screen" title="Full screen">
+						<HugeiconsIcon icon={FullScreenIcon} />
+					</Button>
+				</div>
 			</div>
 		</div>
 	);
@@ -94,32 +94,15 @@ function PhoneTime() {
  * a big play button, then "More" (the less used preview tools) and full screen.
  */
 function PhonePreviewBar({ onToggleFullscreen }: { onToggleFullscreen: () => void }) {
-	const isPlaying = useEditor((e) => e.playback.getIsPlaying());
-	const canUndo = useEditor((e) => e.command.canUndo());
-	const canRedo = useEditor((e) => e.command.canRedo());
 	const timelineTools = usePhoneUi((s) => s.timelineTools);
 	const setTimelineTools = usePhoneUi((s) => s.setTimelineTools);
 	return (
 		<div className="grid grid-cols-[1fr_auto_1fr] items-center px-2 py-1.5" dir="ltr" data-phone-preview-bar>
 			<div className="flex items-center gap-0.5">
-				<Button variant="text" size="icon" className="size-10" aria-label="Undo" title="Undo" disabled={!canUndo} onClick={() => invokeAction("undo")}>
-					<HugeiconsIcon icon={ArrowTurnBackwardIcon} className="!size-6" />
-				</Button>
-				<Button variant="text" size="icon" className="size-10" aria-label="Redo" title="Redo" disabled={!canRedo} onClick={() => invokeAction("redo")}>
-					<HugeiconsIcon icon={ArrowTurnForwardIcon} className="!size-6" />
-				</Button>
+				<HistoryButtons className="size-10" iconClassName="!size-6" />
 				<PhoneTime />
 			</div>
-			<Button
-				variant="text"
-				size="icon"
-				className="size-12"
-				aria-label={isPlaying ? "Pause" : "Play"}
-				title={isPlaying ? "Pause" : "Play"}
-				onClick={() => invokeAction("toggle-play")}
-			>
-				{isPlaying ? <PauseSolidIcon className="!size-7" /> : <PlaySolidIcon className="!size-7" />}
-			</Button>
+			<PlayButton className="size-12" iconClassName="!size-7" />
 			<div className="flex items-center justify-end gap-0.5">
 				<Popover>
 					<PopoverTrigger asChild>
@@ -140,14 +123,12 @@ function PhonePreviewBar({ onToggleFullscreen }: { onToggleFullscreen: () => voi
 						</div>
 						<label className="flex items-center justify-between gap-3 text-sm">
 							<span>Show timeline tools</span>
-							<span dir="ltr" className="flex">
-								<Switch
-									checked={timelineTools}
-									onCheckedChange={setTimelineTools}
-									aria-label="Show timeline tools"
-									className="data-[state=unchecked]:bg-muted-foreground/40"
-								/>
-							</span>
+							<Switch
+								checked={timelineTools}
+								onCheckedChange={setTimelineTools}
+								aria-label="Show timeline tools"
+								className="data-[state=unchecked]:bg-muted-foreground/40"
+							/>
 						</label>
 					</PopoverContent>
 				</Popover>
@@ -186,8 +167,9 @@ function TimecodeDisplay() {
 				onTimeChange={({ time }) => editor.playback.seek({ time })}
 				className="text-center"
 			/>
-			<span className="text-muted-foreground px-1.5 font-mono text-xs">/</span>
-			<span className="text-muted-foreground font-mono text-xs">
+			{/* A narrow preview keeps the place in the video and drops its length. */}
+			<span className="text-muted-foreground px-1.5 font-mono text-xs @max-[33rem]/bar:hidden">/</span>
+			<span className="text-muted-foreground font-mono text-xs @max-[33rem]/bar:hidden">
 				{formatTimecode({
 					time: totalDuration,
 					format: "HH:MM:SS:FF",
@@ -293,19 +275,3 @@ function ZoomSelect() {
 	);
 }
 
-function PlayPauseButton() {
-	const isPlaying = useEditor((e) => e.playback.getIsPlaying());
-
-	return (
-		<Button
-			variant="ghost"
-			size="icon"
-			className="size-9"
-			aria-label={isPlaying ? "Pause" : "Play"}
-			title={isPlaying ? "Pause" : "Play"}
-			onClick={() => invokeAction("toggle-play")}
-		>
-			{isPlaying ? <PauseSolidIcon className="!size-5" /> : <PlaySolidIcon className="!size-5" />}
-		</Button>
-	);
-}

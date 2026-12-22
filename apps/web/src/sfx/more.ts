@@ -122,7 +122,7 @@ SPEEDS.forEach(([speedName, seconds], i) => {
 		for (const dir of [1, -1]) {
 			add({
 				id: `whoosh-${speedName.toLowerCase()}-${colour}-${dir > 0 ? "lr" : "rl"}`,
-				name: `${speedName} ${colour} whoosh ${dir > 0 ? "→" : "←"}`,
+				name: `${speedName} ${colour} whoosh, ${dir > 0 ? "right" : "left"}`,
 				category: "transitions",
 				keywords: ["whoosh", "swoosh", "transition", speedName.toLowerCase(), colour, dir > 0 ? "right" : "left"],
 				render: () => {
@@ -185,7 +185,7 @@ for (const [name, freq] of [["Sub drop", 70], ["Deep sub drop", 45], ["Bass drop
 
 // Impacts.
 const HITS: Array<[string, number, number, number]> = [
-	["Punch", 90, 1.5, 0.35], ["Thud", 60, 0.8, 0.5], ["Slam", 120, 2, 0.6], ["Body hit", 75, 1.2, 0.3],
+	["Soft punch", 90, 1.5, 0.35], ["Deep thud", 60, 0.8, 0.5], ["Slam", 120, 2, 0.6], ["Body hit", 75, 1.2, 0.3],
 	["Big hit", 50, 1, 0.9], ["Trailer hit", 40, 0.7, 1.4], ["Short hit", 140, 2.5, 0.2], ["Heavy hit", 55, 1.2, 1.1],
 ];
 HITS.forEach(([name, pitch, punch, tail], i) => {
@@ -273,7 +273,7 @@ add({ id: "cowbell", name: "Cowbell", category: "drums", keywords: ["cowbell", "
 	filter(o, "lowpass", 4000);
 	return done(st(o));
 } });
-add({ id: "rim", name: "Rimshot", category: "drums", keywords: ["rim", "rimshot", "click", "drum"], render: () => {
+add({ id: "rim", name: "Rim click", category: "drums", keywords: ["rim", "rimshot", "click", "drum"], render: () => {
 	const o = buffer(0.15);
 	tone(o, { seconds: 0.15, freq: 1700, gain: env.decay(40) });
 	noise(o, { seconds: 0.03, gain: (t) => 0.4 * (1 - t), seed: 442 });
@@ -351,7 +351,7 @@ for (const [name, steps] of ARPS) {
 for (const [name, seq] of [["Ta-da", [[60, 0], [64, 0.12], [67, 0.24], [72, 0.36]]], ["Victory", [[67, 0], [67, 0.12], [67, 0.24], [72, 0.4]]], ["Level complete", [[72, 0], [76, 0.1], [79, 0.2], [84, 0.3]]]] as const) {
 	add({
 		id: `fanfare-${name.toLowerCase().replace(/\W+/g, "-")}`,
-		name,
+		name: name === "Ta-da" ? "Ta-da fanfare" : name,
 		category: "musical",
 		keywords: ["fanfare", "win", "success", "ta-da"],
 		render: () => {
@@ -378,13 +378,13 @@ for (const [name, dir] of [["Harp up", 1], ["Harp down", -1]] as const) {
 	} });
 }
 for (const n of [60, 64, 67, 72]) {
-	add({ id: `pad-${n}`, name: `Soft pad ${NOTE_NAMES[n % 12]}`, category: "musical", keywords: ["pad", "ambient", "background", "dream"], render: () => {
+	add({ id: `pad-${n}`, name: `Soft pad ${NOTE_NAMES[n % 12]}${n === 72 ? " high" : ""}`, category: "musical", keywords: ["pad", "ambient", "background", "dream"], render: () => {
 		const o = buffer(3.5);
 		for (const iv of [0, 7, 12, 16]) mix(o, note(NOTE(n + iv - 12), 3.5, "pad", 0.3));
 		return done(st(room(o, 0.4, 1.5)));
 	} });
 }
-add({ id: "sad-trombone-2", name: "Sad horn", category: "funny", keywords: ["sad", "fail", "wah wah", "trombone"], render: () => {
+add({ id: "sad-trombone-2", name: "Sad horn 2", category: "funny", keywords: ["sad", "fail", "wah wah", "trombone"], render: () => {
 	const o = buffer(2.2);
 	[[67, 0], [66, 0.45], [65, 0.9], [64, 1.35]].forEach(([n, at], i) => {
 		const v = buffer(i === 3 ? 0.85 : 0.45);
@@ -554,7 +554,7 @@ MELODIES.forEach((seq, i) => {
 	}
 });
 for (const [name, ok] of [["Correct", true], ["Success", true], ["Done", true], ["Wrong", false], ["Error", false], ["Denied", false]] as const) {
-	add({ id: `answer-${name.toLowerCase()}`, name, category: "ui", keywords: [ok ? "correct" : "wrong", ok ? "success" : "error", "answer", "quiz"], render: () => {
+	add({ id: `answer-${name.toLowerCase()}`, name: name === "Success" ? "Right answer" : name === "Wrong" ? "Wrong answer" : name, category: "ui", keywords: [ok ? "correct" : "wrong", ok ? "success" : "error", "answer", "quiz"], render: () => {
 		const o = buffer(0.7);
 		if (ok) {
 			const seq = name === "Correct" ? [76, 84] : name === "Success" ? [72, 76, 79, 84] : [79, 84];

@@ -2,8 +2,8 @@
 // Copyright (C) 2026 AWS ALRAMMAHI
 /** What "Search everything" looks through: every built-in list, by panel. */
 import type { Tab } from "@/components/editor/panels/assets/assets-panel-store";
-import { FX_DEFINITIONS } from "@/fx/definitions";
-import { FILTER_PRESETS } from "@/filters/definitions";
+import { FX_LIBRARY } from "@/fx/definitions";
+import { FILTER_GROUPS, FILTER_LIBRARY } from "@/filters/library";
 import { MOTION_PRESETS } from "@/motion/definitions";
 import { SFX_LIBRARY } from "@/sfx/library";
 import { PROJECT_TEMPLATES } from "@/templates/definitions";
@@ -59,10 +59,10 @@ export function searchIndex(): SearchItem[] {
 		...PROJECT_TEMPLATES.map((t) => item("templates", t.id, t.name, t.hint, t.keywords)),
 		...TEXT_PRESETS.map((p) => item("text", p.id, p.name, p.sample, groupTitle.get(p.group))),
 		...TITLES.map((t) => item("titles", t.id, t.name, t.group)),
-		...FX_DEFINITIONS.map((f) => item("effects", f.id, f.name, f.group, f.keywords)),
+		...FX_LIBRARY.map((f) => item("effects", f.id, f.name, f.group, f.keywords)),
 		...TRANSITIONS.map((t) => item("transitions", t.id, t.name, t.group, t.keywords)),
 		...MOTION_PRESETS.map((m) => item("animation", m.id, m.name, m.kind, m.keywords)),
-		...FILTER_PRESETS.map((f) => item("filters", f.id, f.name)),
+		...FILTER_LIBRARY.map((f) => item("filters", f.id, f.name, FILTER_GROUPS.find((g) => g.key === f.group)?.title)),
 		...SFX_LIBRARY.map((s) => item("sounds", s.id, s.name, s.category, s.keywords)),
 	];
 	return index;

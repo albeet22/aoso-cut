@@ -16,8 +16,6 @@ import { getAndroid } from "@/android/bridge";
 import { InterchangeSection } from "@/export/components/interchange-section";
 import { ChaptersDialog } from "@/chapters/components/chapters-dialog";
 import { toast } from "sonner";
-import { TransitionTopIcon } from "@hugeicons/core-free-icons";
-import { HugeiconsIcon } from "@hugeicons/react";
 import {
 	Popover,
 	PopoverContent,
@@ -34,7 +32,7 @@ import {
 	getExportFileExtension,
 	downloadBuffer,
 } from "@/export";
-import { Check, Copy, Download, RotateCcw } from "lucide-react";
+import { Check, Copy, RotateCcw } from "lucide-react";
 import {
 	AUDIO_ONLY_FORMATS,
 	EXPORT_FORMAT_VALUES,
@@ -120,7 +118,7 @@ export function ExportButton() {
 			<PopoverTrigger asChild>
 				<Button
 					variant="mark"
-					className="h-8 px-4 text-sm max-[820px]:h-10 max-[820px]:px-5 max-[820px]:text-base"
+					className="h-8 px-4 text-sm phone:h-10 phone:px-5 phone:text-base"
 					onClick={hasProject ? () => setIsExportPopoverOpen(true) : undefined}
 					disabled={!hasProject}
 				>
@@ -456,7 +454,7 @@ function ExportPopover({
 	return (
 		<PopoverContent
 			onOpenAutoFocus={(event) => event.preventDefault()}
-			className="mr-4 flex max-h-[calc(100dvh-5rem)] w-[23rem] max-w-[calc(100vw-1rem)] flex-col overflow-y-auto p-0">
+			className="me-4 flex max-h-[calc(100dvh-5rem)] w-[23rem] max-w-[calc(100vw-1rem)] flex-col overflow-y-auto p-0">
 			{exportResult && !exportResult.success ? (
 				<ExportError
 					error={exportResult.error || "Unknown error occurred"}
@@ -664,7 +662,7 @@ function ExportPopover({
 															<Label htmlFor={`res-${option.value}`}>
 																{option.label}
 																{size && (
-																	<span className="text-muted-foreground ml-1.5 text-xs">
+																	<span className="text-muted-foreground ms-1.5 text-xs">
 																		{size.width}×{size.height}
 																	</span>
 																)}
@@ -798,7 +796,7 @@ function ExportPopover({
 										Export
 									</Button>
 									{/* A computer feature: on a phone it would run with nothing to show how far it is. */}
-									<Button variant="outline" onClick={() => void handleBackgroundExport()} className="h-9 w-full max-[820px]:hidden">
+									<Button variant="outline" onClick={() => void handleBackgroundExport()} className="h-9 w-full phone:hidden">
 										Export in background
 									</Button>
 								</div>

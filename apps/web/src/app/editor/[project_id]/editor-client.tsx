@@ -8,7 +8,9 @@ import {
 	ResizableHandle,
 } from "@/components/ui/resizable";
 import { AssetsPanel } from "@/components/editor/panels/assets";
-import { PropertiesPanel } from "@/components/editor/panels/properties";
+import { TabBar } from "@/components/editor/panels/assets/tabbar";
+import { SafeProperties } from "@/components/editor/panels/properties/safe-properties";
+import { SafePanel } from "@/components/safe-panel";
 import { Timeline } from "@/timeline/components";
 import { PreviewPanel } from "@/preview/components";
 import { EditorHeader } from "@/components/editor/editor-header";
@@ -149,9 +151,11 @@ function EditorLayout() {
 	}
 
 	return (
+		<div className="flex size-full">
+		<TabBar />
 		<ResizablePanelGroup
 			direction="vertical"
-			className="size-full"
+			className="min-w-0 flex-1"
 			onLayout={(sizes) => {
 				setPanel({
 					panel: "mainContent",
@@ -183,7 +187,7 @@ function EditorLayout() {
 				>
 					<ResizablePanel
 						defaultSize={panels.tools}
-						minSize={22}
+						minSize={18}
 						maxSize={42}
 						className="min-w-0"
 					>
@@ -197,11 +201,13 @@ function EditorLayout() {
 						minSize={30}
 						className="min-h-0 min-w-0 flex-1"
 					>
-						<PreviewPanel
-							overlayControls={overlayControls}
-							overlayInstances={overlaySource.instances}
-							onOverlayVisibilityChange={setOverlayVisibility}
-						/>
+						<SafePanel>
+							<PreviewPanel
+								overlayControls={overlayControls}
+								overlayInstances={overlaySource.instances}
+								onOverlayVisibilityChange={setOverlayVisibility}
+							/>
+						</SafePanel>
 					</ResizablePanel>
 
 					<ResizableHandle withHandle />
@@ -212,7 +218,7 @@ function EditorLayout() {
 						maxSize={40}
 						className="min-w-0"
 					>
-						<PropertiesPanel />
+						<SafeProperties />
 					</ResizablePanel>
 				</ResizablePanelGroup>
 			</ResizablePanel>
@@ -225,8 +231,11 @@ function EditorLayout() {
 				maxSize={70}
 				className="min-h-0"
 			>
-				<Timeline />
+				<SafePanel>
+					<Timeline />
+				</SafePanel>
 			</ResizablePanel>
 		</ResizablePanelGroup>
+		</div>
 	);
 }

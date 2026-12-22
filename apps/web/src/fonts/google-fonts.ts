@@ -1,10 +1,12 @@
 import { BUNDLED_FONT_FAMILIES, ensureBundledFontStylesheet } from "./bundled-fonts";
 import type { FontAtlas } from "@/fonts/types";
+import { isOwnFont, loadOwnFont, readOwnFonts } from "@/fonts/own-fonts";
 import { SYSTEM_FONTS } from "@/fonts/system-fonts";
 
 const GOOGLE_FONTS_CSS = "https://fonts.googleapis.com/css2";
 const FONT_ATLAS_PATH = "/fonts/font-atlas.json";
 const FONT_CHUNK_PATH_PREFIX = "/fonts/font-chunk-";
+const MAX_WAIT_MS = 5000;
 
 const fullLoaded = new Set<string>();
 
@@ -60,6 +62,7 @@ export async function loadFullFont({
 	family: string;
 	weights?: number[];
 }): Promise<void> {
+	if (await loadOwnFont(family)) return;
 	if (fullLoaded.has(family)) return;
 	if (BUNDLED_FONT_FAMILIES.has(family)) {
 		// Shipped with the app: works offline, no request to Google.
@@ -73,14 +76,24 @@ export async function loadFullFont({
 		return;
 	}
 
+	// A font nobody knows (another person's own) isn't asked for.
+	const atlas = await loadFontAtlas();
+	if (atlas && !atlas.fonts[family]) return;
+
 	const url = `${GOOGLE_FONTS_CSS}?family=${encodeGoogleFontsFamily(family)}:wght@${weights.join(";")}&display=swap`;
 	const link = document.createElement("link");
 	link.rel = "stylesheet";
 	link.href = url;
 	document.head.appendChild(link);
+	// On a bad connection the work goes on; the text changes when the font comes.
 	await new Promise<void>((resolve) => {
-		link.addEventListener("load", () => resolve(), { once: true });
-		link.addEventListener("error", () => resolve(), { once: true });
+		const giveUp = setTimeout(resolve, MAX_WAIT_MS);
+		const done = () => {
+			clearTimeout(giveUp);
+			resolve();
+		};
+		link.addEventListener("load", done, { once: true });
+		link.addEventListener("error", done, { once: true });
 	});
 	await Promise.all(
 		weights.map((weight) =>
@@ -97,4 +110,13 @@ export async function loadFonts({
 }): Promise<void> {
 	const googleFonts = families.filter((family) => !SYSTEM_FONTS.has(family));
 	await Promise.all(googleFonts.map((family) => loadFullFont({ family })));
+}
+
+/** Families that are neither in the app, nor in its font list, nor among the person's own fonts. */
+export async function findMissingFonts(families: string[]): Promise<string[]> {
+	await readOwnFonts();
+	const unknown = families.filter((family) => !SYSTEM_FONTS.has(family) && !BUNDLED_FONT_FAMILIES.has(family) && !isOwnFont(family));
+	if (unknown.length === 0) return [];
+	const atlas = await loadFontAtlas();
+	return atlas ? unknown.filter((family) => !atlas.fonts[family]) : [];
 }

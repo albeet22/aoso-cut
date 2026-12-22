@@ -9,9 +9,12 @@ import { getSfx } from "@/sfx/library";
 import { getMotionPreset } from "@/motion/definitions";
 
 test("every template refers only to things that exist", () => {
+	const shapes = [{ width: 1920, height: 1080 }, { width: 1080, height: 1920 }, { width: 1080, height: 1080 }];
 	for (const template of PROJECT_TEMPLATES) {
-		for (const count of [template.min, template.max, template.max + 5]) {
-			const plan = template.build(count);
+		for (const [i, count] of [template.min, template.max, template.max + 5].entries()) {
+			const canvas = shapes[i];
+			const plan = template.build(count, { canvas, arabic: i % 2 === 1 });
+			expect(plan.canvas).toEqual(canvas);
 			const total = planDuration(plan);
 			// A clip can use the same video twice (the letters intro), so count videos.
 			const media = new Set(plan.clips.map((c) => c.media));
@@ -40,4 +43,24 @@ test("every template refers only to things that exist", () => {
 			}
 		}
 	}
+});
+
+test("one template per idea, each in both languages", () => {
+	const options = { canvas: { width: 1080, height: 1920 } };
+	const names = PROJECT_TEMPLATES.map((template) => template.name);
+	expect(new Set(names).size).toBe(names.length);
+	expect(new Set(PROJECT_TEMPLATES.map((template) => template.id)).size).toBe(names.length);
+	const titles: string[] = [];
+	for (const template of PROJECT_TEMPLATES) {
+		expect(template.scenes.length).toBeGreaterThan(0);
+		const words = (arabic: boolean) => {
+			const plan = template.build(4, { ...options, arabic });
+			return [...plan.texts.map((text) => text.content), ...plan.clips.flatMap((clip) => clip.textMask?.content ?? [])].join(" ");
+		};
+		expect([template.id, /[\u0600-\u06ff]/.test(words(true))]).toEqual([template.id, true]);
+		expect([template.id, /[\u0600-\u06ff]/.test(words(false))]).toEqual([template.id, false]);
+		titles.push(words(true));
+	}
+	// No two templates say the same thing.
+	expect(titles.filter((title, i) => titles.indexOf(title) !== i)).toEqual([]);
 });

@@ -222,7 +222,7 @@ export function ClipToolsSection({ element, trackId }: { element: VideoElement; 
 				<SectionContent>
 					<div className="flex flex-col gap-2">
 						<div className="grid grid-cols-2 gap-2">
-							<Button size="sm" disabled={busy} onClick={() => void boomerang(1)}>
+							<Button size="sm" variant="outline" disabled={busy} onClick={() => void boomerang(1)}>
 								Boomerang
 							</Button>
 							<Button size="sm" variant="outline" disabled={busy} onClick={() => void boomerang(2)}>

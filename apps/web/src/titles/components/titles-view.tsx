@@ -9,6 +9,9 @@ import { toast } from "sonner";
 import { useEditor } from "@/editor/use-editor";
 import { insertTitle } from "@/titles/apply";
 import { TITLE_GROUPS, TITLES, type TitleDefinition } from "@/titles/definitions";
+import { titleFamily } from "@/library/families";
+import { LibraryCard, type Stack } from "@/library/components/library-card";
+import { LibraryGrid } from "@/library/components/library-grid";
 
 const W = 192;
 const H = 108;
@@ -77,7 +80,19 @@ function drawTitle(canvas: HTMLCanvasElement, title: TitleDefinition) {
 	}
 }
 
-function TitleCard({ title, onPick, busy }: { title: TitleDefinition; onPick: () => void; busy: boolean }) {
+function TitleCard({
+	title,
+	onPick,
+	busy,
+	stack,
+	label,
+}: {
+	title: TitleDefinition;
+	onPick: () => void;
+	busy: boolean;
+	stack?: Stack;
+	label?: string;
+}) {
 	const canvas = useRef<HTMLCanvasElement>(null);
 	const near = useNearViewport(canvas);
 	// Drawn through the shared queue; drawn again once web fonts arrive.
@@ -98,22 +113,23 @@ function TitleCard({ title, onPick, busy }: { title: TitleDefinition; onPick: ()
 		draw: (el) => drawTitle(el, title),
 	});
 	return (
-		<button
-			type="button"
-			disabled={busy}
-			onClick={onPick}
-			title={title.name}
-			className="hover:bg-accent flex flex-col gap-1 overflow-hidden rounded-md p-1 text-start disabled:opacity-50"
-		>
-			<canvas ref={canvas} style={{ width: "100%", aspectRatio: `${W} / ${H}` }} />
-			<span className="truncate px-1.5 pb-1 text-xs">{title.name}</span>
-		</button>
+		<LibraryCard name={label ?? title.name} stack={stack} disabled={busy} onPick={onPick}>
+			<canvas ref={canvas} className="block rounded-sm" style={{ width: "100%", aspectRatio: `${W} / ${H}` }} />
+		</LibraryCard>
 	);
 }
 
-/** Lower thirds, intros and outros: tap to add at the playhead; every part stays editable. */
-/** `only`: show just these titles (a search), without the group headings that have none. */
-export function TitlesView({ only }: { only?: (title: TitleDefinition) => boolean } = {}) {
+/** "Tag, Red" among its own colours is just "Red". */
+function colourOf(title: TitleDefinition): string | undefined {
+	const [, colour] = title.name.split(", ");
+	return colour;
+}
+
+/**
+ * Lower thirds, intros and outros: tap to add at the playhead; every part
+ * stays editable. `only` shows just these titles (a search), `group` one kind.
+ */
+export function TitlesView({ only, group: shown = null }: { only?: (title: TitleDefinition) => boolean; group?: string | null }) {
 	const editor = useEditor();
 	const [busy, setBusy] = useState(false);
 
@@ -134,17 +150,23 @@ export function TitlesView({ only }: { only?: (title: TitleDefinition) => boolea
 			<p className="text-muted-foreground text-xs">
 				Tap a title to add it at the playhead. It arrives as separate texts and shapes you can edit.
 			</p>
-			{TITLE_GROUPS.map((group) => {
+			{TITLE_GROUPS.filter((group) => shown === null || group.key === shown).map((group) => {
 				const items = TITLES.filter((t) => t.group === group.key && (!only || only(t)));
 				if (items.length === 0) return null;
 				return (
-					<div key={group.key} className="flex flex-col gap-2">
+					<div key={group.key} className="flex flex-col gap-1.5">
 						<p className="text-muted-foreground text-xs">{group.title}</p>
-						<div className="grid gap-2" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(130px, 1fr))" }}>
-							{items.map((title) => (
-								<TitleCard key={title.id} title={title} busy={busy} onPick={() => void pick(title)} />
-							))}
-						</div>
+						<LibraryGrid items={items} familyOf={titleFamily} flat={only !== undefined} min={120}>
+							{(title, stack) => (
+								<TitleCard
+									title={title}
+									busy={busy}
+									stack={stack}
+									label={only ? undefined : colourOf(title)}
+									onPick={() => void pick(title)}
+								/>
+							)}
+						</LibraryGrid>
 					</div>
 				);
 			})}

@@ -1,11 +1,11 @@
 "use client";
 
+import { getLanguage } from "@/i18n/language";
 import { useNearViewport } from "@/hooks/use-near-viewport";
 import { useQueuedPreview } from "@/hooks/preview-queue";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { DraggableItem } from "@/components/editor/panels/assets/draggable-item";
 import { PanelView } from "@/components/editor/panels/assets/views/base-panel";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TitlesView } from "@/titles/components/titles-view";
@@ -18,22 +18,31 @@ import type { TextElement } from "@/timeline";
 import type { MediaTime } from "@/wasm";
 import { loadFullFont } from "@/fonts/google-fonts";
 import { SYSTEM_FONTS } from "@/fonts/system-fonts";
-import { cn } from "@/utils/ui";
 import {
 	presetStyleParams,
 	TEXT_PRESET_GROUPS,
 	TEXT_PRESETS,
 	type TextPreset,
 } from "@/text/presets";
-import { TITLES } from "@/titles/definitions";
-import { useGlobalSearch } from "@/search/search-store";
+import { TITLE_GROUPS, TITLES } from "@/titles/definitions";
+import { drawText } from "@/preview-art/text";
+import { fitFontSize, fitTextParams } from "@/text/fit";
+import { textFamily } from "@/library/families";
+import { LibraryCard, type Stack } from "@/library/components/library-card";
+import { LibraryGrid } from "@/library/components/library-grid";
+import { LibraryToolbar, NothingFound, useCategory } from "@/library/components/library-toolbar";
+import { usePanelQuery } from "@/search/panel-query";
 import { makeMatcher } from "@/search/catalog";
-import { SearchFilterBanner } from "@/search/search-everything";
 
 function selectedTexts(editor: EditorCore) {
 	return editor.timeline
 		.getElementsWithTracks({ elements: editor.selection.getSelectedElements() })
 		.filter(({ element }) => element.type === "text");
+}
+
+/** What a new plain text says until its writer changes it. */
+function firstWords(): string {
+	return getLanguage() === "ar" ? "اكتب هنا" : "Your text";
 }
 
 export function TextView() {
@@ -45,8 +54,11 @@ export function TextView() {
 	);
 	const hasSelectedText = selectionKey.length > 0;
 	const [mode, setMode] = useState<"styles" | "titles">("styles");
-	const query = useGlobalSearch((q) => q.query);
+	const [query, setQuery] = usePanelQuery();
 	const searching = query.trim().length > 0;
+	const [category, setCategory] = useCategory(searching);
+	// Each tab has its own categories.
+	useEffect(() => setCategory(null), [mode, setCategory]);
 	const matches = makeMatcher(query);
 	const groupTitle = new Map(TEXT_PRESET_GROUPS.map((g) => [g.key as string, g.title]));
 	const presetHits = TEXT_PRESETS.filter((p) => matches(p.name, p.sample, groupTitle.get(p.group)));
@@ -56,8 +68,12 @@ export function TextView() {
 		const activeScene = editor.scenes.getActiveScene();
 		if (!activeScene) return;
 
+		const canvas = editor.project.getActive().settings.canvasSize;
 		const element = buildTextElement({
-			raw: DEFAULTS.text.element,
+			raw: {
+				...DEFAULTS.text.element,
+				params: fitTextParams({ params: { ...DEFAULTS.text.element.params, content: firstWords() }, canvas }),
+			},
 			startTime: currentTime,
 		});
 
@@ -77,13 +93,14 @@ export function TextView() {
 			}
 		}
 		const style = presetStyleParams(preset);
+		const canvas = editor.project.getActive().settings.canvasSize;
 		const targets = selectedTexts(editor);
 		if (targets.length > 0) {
 			editor.timeline.updateElements({
 				updates: targets.map(({ track, element }) => ({
 					trackId: track.id,
 					elementId: element.id,
-					patch: { params: { ...element.params, ...style } } as Partial<TextElement>,
+					patch: { params: fitTextParams({ params: { ...element.params, ...style }, canvas }) } as Partial<TextElement>,
 				})),
 			});
 			toast.success(`${preset.name} style applied`);
@@ -93,7 +110,7 @@ export function TextView() {
 			raw: {
 				...DEFAULTS.text.element,
 				name: preset.name,
-				params: { ...DEFAULTS.text.element.params, ...style, content: preset.sample },
+				params: fitTextParams({ params: { ...DEFAULTS.text.element.params, ...style, content: preset.sample }, canvas }),
 			},
 			startTime: editor.playback.getCurrentTime(),
 		});
@@ -107,83 +124,117 @@ export function TextView() {
 		});
 	};
 
+	const groups = category === null ? TEXT_PRESET_GROUPS : TEXT_PRESET_GROUPS.filter((group) => group.key === category);
+
 	return (
 		<PanelView title="Text" contentClassName="flex flex-col gap-4 pb-4">
+			{!searching && (
+				<Tabs value={mode} onValueChange={(v) => setMode(v as "styles" | "titles")} variant="underline">
+					<TabsList aria-label="Text type">
+						<TabsTrigger value="styles">Styles</TabsTrigger>
+						<TabsTrigger value="titles">Titles & intros</TabsTrigger>
+					</TabsList>
+				</Tabs>
+			)}
+			{!searching && mode === "styles" && (
+				// Tap to add it at the playhead, or drag it to its place on the timeline.
+				<Button
+					variant="secondary"
+					className="h-10 w-full"
+					onClick={() => handleAddToTimeline({ currentTime: editor.playback.getCurrentTime() })}
+					draggable
+					onDragStart={(event) =>
+						editor.timeline.dragSource.begin({
+							dataTransfer: event.dataTransfer,
+							dragData: {
+								id: "temp-text-id",
+								type: DEFAULTS.text.element.type,
+								name: DEFAULTS.text.element.name,
+								content: firstWords(),
+							},
+						})
+					}
+					onDragEnd={() => editor.timeline.dragSource.end()}
+				>
+					Add plain text
+				</Button>
+			)}
+			<LibraryToolbar
+				query={query}
+				onQuery={setQuery}
+				placeholder="Search text styles"
+				categories={mode === "titles" ? TITLE_GROUPS : TEXT_PRESET_GROUPS}
+				category={category}
+				onCategory={setCategory}
+			/>
 			{searching ? (
 				<>
-					<SearchFilterBanner count={presetHits.length + titleHits.length} />
 					{presetHits.length > 0 && (
-						<div className="grid gap-2" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(120px, 1fr))" }}>
-							{presetHits.map((preset) => (
-								<PresetCard key={preset.id} preset={preset} onPick={() => void applyPreset(preset)} />
-							))}
-						</div>
+						<LibraryGrid items={presetHits} flat min={120}>
+							{(preset) => <PresetCard preset={preset} onPick={() => void applyPreset(preset)} />}
+						</LibraryGrid>
 					)}
 					{titleHits.length > 0 && <TitlesView only={(t) => titleHits.includes(t)} />}
+					{presetHits.length + titleHits.length === 0 && (
+						<NothingFound />
+					)}
 				</>
+			) : mode === "titles" ? (
+				<TitlesView group={category} />
 			) : (
-			<>
-			<Tabs value={mode} onValueChange={(v) => setMode(v as "styles" | "titles")} variant="underline">
-				<TabsList aria-label="Text type">
-					<TabsTrigger value="styles">Styles</TabsTrigger>
-					<TabsTrigger value="titles">Titles & intros</TabsTrigger>
-				</TabsList>
-			</Tabs>
-			{mode === "titles" ? (
-				<TitlesView />
-			) : (
-			<>
-			<div className="w-28">
-				<DraggableItem
-				addOnClick
-					name="Default text"
-					preview={
-						<div className="bg-accent flex size-full items-center justify-center rounded">
-							<span className="text-xs select-none">Default text</span>
+				<>
+					<p className="text-muted-foreground text-xs">
+						{hasSelectedText
+							? "Tap a style to restyle the selected text."
+							: "Tap a style to add it. Select a text first to restyle it instead."}
+					</p>
+					{category === null && <MyTextStyles onPick={(preset) => void applyPreset(preset)} />}
+					{groups.map((group) => (
+						<div key={group.key} className="flex flex-col gap-1.5">
+							<p className="text-muted-foreground text-xs">{group.title}</p>
+							<LibraryGrid items={PRESETS_BY_GROUP.get(group.key) ?? []} familyOf={textFamily} min={120}>
+								{(preset, stack) => (
+									<PresetCard
+										preset={preset}
+										onPick={() => void applyPreset(preset)}
+										stack={stack}
+										label={isVariant(preset) ? String(preset.params.fontFamily ?? preset.name) : undefined}
+									/>
+								)}
+							</LibraryGrid>
 						</div>
-					}
-					dragData={{
-						id: "temp-text-id",
-						type: DEFAULTS.text.element.type,
-						name: DEFAULTS.text.element.name,
-						content: "Default text",
-					}}
-					aspectRatio={1}
-					onAddToTimeline={handleAddToTimeline}
-					shouldShowLabel={false}
-				/>
-			</div>
-
-			<p className="text-muted-foreground text-xs">
-				{hasSelectedText
-					? "Tap a style to restyle the selected text."
-					: "Tap a style to add it. Select a text first to restyle it instead."}
-			</p>
-
-			<MyTextStyles onPick={(preset) => void applyPreset(preset)} />
-
-			{TEXT_PRESET_GROUPS.map((group) => {
-				const items = TEXT_PRESETS.filter((preset) => preset.group === group.key);
-				return (
-					<div key={group.key} className="flex flex-col gap-2">
-						<p className="text-muted-foreground text-xs">{group.title}</p>
-						<div className="grid gap-2" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(120px, 1fr))" }}>
-							{items.map((preset) => (
-								<PresetCard key={preset.id} preset={preset} onPick={() => void applyPreset(preset)} />
-							))}
-						</div>
-					</div>
-				);
-			})}
-			</>
-			)}
-			</>
+					))}
+				</>
 			)}
 		</PanelView>
 	);
 }
 
-export function PresetCard({ preset, onPick }: { preset: TextPreset; onPick: () => void }) {
+const PRESETS_BY_GROUP = new Map(
+	TEXT_PRESET_GROUPS.map((group) => [group.key, TEXT_PRESETS.filter((preset) => preset.group === group.key)]),
+);
+const FAMILY_SIZES = new Map<string, number>();
+for (const preset of TEXT_PRESETS) {
+	const family = textFamily(preset);
+	if (family) FAMILY_SIZES.set(`${preset.group}/${family}`, (FAMILY_SIZES.get(`${preset.group}/${family}`) ?? 0) + 1);
+}
+/** One of several fonts in one style: its card is named by the font. */
+function isVariant(preset: TextPreset): boolean {
+	return (FAMILY_SIZES.get(`${preset.group}/${textFamily(preset)}`) ?? 0) > 1;
+}
+
+export function PresetCard({
+	preset,
+	onPick,
+	stack,
+	label,
+}: {
+	preset: TextPreset;
+	onPick: () => void;
+	stack?: Stack;
+	/** Shown instead of the style's name. */
+	label?: string;
+}) {
 	const canvasRef = useRef<HTMLCanvasElement>(null);
 	const [fontReady, setFontReady] = useState(false);
 	const family = String(preset.params.fontFamily ?? "Arial");
@@ -219,15 +270,9 @@ export function PresetCard({ preset, onPick }: { preset: TextPreset; onPick: () 
 	});
 
 	return (
-		<button
-			type="button"
-			onClick={onPick}
-			className={cn("flex flex-col gap-1 rounded-md p-1 text-start transition-colors hover:bg-accent")}
-			title={preset.name}
-		>
+		<LibraryCard name={label ?? shortName(preset)} stack={stack} onPick={onPick}>
 			<canvas ref={canvasRef} width={240} height={120} className="aspect-[2/1] w-full rounded-sm" />
-			<span className="text-muted-foreground truncate px-0.5 text-[11px]">{shortName(preset)}</span>
-		</button>
+		</LibraryCard>
 	);
 }
 
@@ -237,109 +282,24 @@ function shortName(preset: TextPreset): string {
 	return preset.name.endsWith(ending) && ending.length > 2 ? preset.name.slice(0, -ending.length) : preset.name;
 }
 
-function drawPresetPreview({
-	canvas,
-	preset,
-	style,
-}: {
-	canvas: HTMLCanvasElement;
-	preset: TextPreset;
-	style: Record<string, string | number | boolean>;
-}) {
+/** The card shows the text as on a strip of a 1080p frame. */
+const CARD = { width: 1440, height: 720 };
+
+function drawPresetPreview({ canvas, preset, style }: { canvas: HTMLCanvasElement; preset: TextPreset; style: TextElement["params"] }) {
 	const ctx = canvas.getContext("2d");
 	if (!ctx) return;
-	const { width: w, height: h } = canvas;
 	ctx.fillStyle = "#2f2f2d";
-	ctx.fillRect(0, 0, w, h);
-
-	const family = String(style.fontFamily ?? "Arial");
-	const weight = style.fontWeight === "bold" ? "bold" : "normal";
-	const fontStyle = style.fontStyle === "italic" ? "italic" : "normal";
-	let size = 40;
-	const setFont = () => {
-		ctx.font = `${fontStyle} ${weight} ${size}px "${family}", sans-serif`;
-	};
-	setFont();
-	const spacing = Number(style.letterSpacing ?? 0) * (size / 40);
-	if ("letterSpacing" in ctx) {
-		(ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = `${spacing}px`;
-	}
-	// Shrink to fit the card.
-	const maxW = w * 0.84;
-	while (size > 10 && ctx.measureText(preset.sample).width > maxW) {
-		size -= 2;
-		setFont();
-	}
-	ctx.textAlign = "center";
-	ctx.textBaseline = "middle";
-	const x = w / 2;
-	const y = h / 2 + 2;
-	const unit = size / 100;
-
-	if (style["background.enabled"] === true) {
-		const tw = ctx.measureText(preset.sample).width;
-		const padX = Number(style["background.paddingX"] ?? 20) * (size / 60);
-		const padY = Number(style["background.paddingY"] ?? 10) * (size / 60);
-		const bw = tw + padX * 2;
-		const bh = size * 1.1 + padY * 2;
-		const radius = (Math.min(bw, bh) / 2) * (Number(style["background.cornerRadius"] ?? 0) / 100);
-		ctx.fillStyle = String(style["background.color"] ?? "#000000");
-		ctx.beginPath();
-		ctx.roundRect(x - bw / 2, y - bh / 2, bw, bh, radius);
-		ctx.fill();
-	}
-
-	const extrudeDepth = Number(style["extrude.depth"] ?? 0) * unit;
-	if (extrudeDepth > 0.5) {
-		ctx.save();
-		ctx.fillStyle = String(style["extrude.color"] ?? "#7a1fa2");
-		const steps = Math.max(1, Math.round(extrudeDepth));
-		for (let i = steps; i >= 1; i--) {
-			const offset = (i * extrudeDepth) / steps;
-			ctx.fillText(preset.sample, x + offset * 0.7, y + offset);
-		}
-		ctx.restore();
-	}
-	if (style["glow.enabled"] === true) {
-		ctx.save();
-		ctx.shadowColor = String(style["glow.color"] ?? "#00e5ff");
-		ctx.shadowBlur = Number(style["glow.size"] ?? 25) * unit;
-		ctx.fillStyle = String(style["glow.color"] ?? "#00e5ff");
-		ctx.fillText(preset.sample, x, y);
-		ctx.restore();
-	}
-
-	const outlineW = Number(style["stroke.width"] ?? 0) * unit;
-	ctx.lineJoin = "round";
-	ctx.strokeStyle = String(style["stroke.color"] ?? "#000000");
-	ctx.lineWidth = outlineW * 2;
-	if (style["shadow.enabled"] === true) {
-		ctx.save();
-		ctx.shadowColor = String(style["shadow.color"] ?? "#000000");
-		ctx.shadowBlur = Number(style["shadow.blur"] ?? 0) * unit;
-		ctx.shadowOffsetX = Number(style["shadow.offsetX"] ?? 0) * unit;
-		ctx.shadowOffsetY = Number(style["shadow.offsetY"] ?? 0) * unit;
-		ctx.fillStyle = String(style.color ?? "#ffffff");
-		if (outlineW > 0) ctx.strokeText(preset.sample, x, y);
-		else ctx.fillText(preset.sample, x, y);
-		ctx.restore();
-	} else if (outlineW > 0) {
-		ctx.strokeText(preset.sample, x, y);
-	}
-	let fill: string | CanvasGradient = String(style.color ?? "#ffffff");
-	if (style["gradient.enabled"] === true) {
-		const tw = ctx.measureText(preset.sample).width;
-		const angle = (Number(style["gradient.angle"] ?? 90) * Math.PI) / 180;
-		const dx = Math.sin(angle);
-		const dy = -Math.cos(angle);
-		const half = (Math.abs(tw * dx) + Math.abs(size * dy)) / 2 || 1;
-		const gradient = ctx.createLinearGradient(x - dx * half, y - dy * half, x + dx * half, y + dy * half);
-		gradient.addColorStop(0, fill);
-		gradient.addColorStop(1, String(style["gradient.color"] ?? "#ff4fd8"));
-		fill = gradient;
-	}
-	ctx.fillStyle = fill;
-	ctx.fillText(preset.sample, x, y);
+	ctx.fillRect(0, 0, canvas.width, canvas.height);
+	const params = { ...DEFAULTS.text.element.params, ...style, content: preset.sample, fontSize: 30 };
+	const fontSize = fitFontSize({ params, canvas: CARD, maxWidth: 0.86, maxLines: 1 });
+	drawText({
+		ctx,
+		params: { ...params, fontSize, wrap: false },
+		canvas: CARD,
+		x: CARD.width / 2,
+		y: CARD.height / 2,
+		scale: canvas.width / CARD.width,
+	});
 }
 
 /** Your saved text styles, and a button to save the selected text's look. */
@@ -378,7 +338,7 @@ function MyTextStyles({ onPick }: { onPick: (preset: TextPreset) => void }) {
 								type="button"
 								aria-label={`Remove ${preset.name}`}
 								onClick={() => remove(preset.id)}
-								className="bg-background/90 hover:text-destructive absolute top-1 right-1 hidden rounded px-1 text-xs group-hover/style:block"
+								className="bg-background/90 hover:text-destructive absolute top-1 end-1 hidden rounded px-1 text-xs group-hover/style:block"
 							>
 								×
 							</button>

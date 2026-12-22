@@ -17,12 +17,10 @@ export async function importFilesToTimeline({
 	editor,
 	files,
 	audioAt,
-	beforeInsert,
 }: {
 	editor: EditorCore;
 	files: File[];
 	audioAt?: MediaTime;
-	beforeInsert?: () => void;
 }): Promise<void> {
 	const project = editor.project.getActive();
 	if (!project || files.length === 0) return;
@@ -35,7 +33,6 @@ export async function importFilesToTimeline({
 				const saved = await editor.media.addMediaAsset({ projectId: project.metadata.id, asset });
 				if (saved) added.push(saved);
 			}
-			beforeInsert?.();
 			let audioStart = (audioAt ?? editor.playback.getCurrentTime()) as number;
 			for (const asset of added) {
 				if (asset.type === "audio") {

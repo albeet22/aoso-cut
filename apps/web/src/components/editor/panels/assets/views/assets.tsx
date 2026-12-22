@@ -211,7 +211,7 @@ export function MediaView() {
 			<input {...fileInputProps} />
 
 			<PanelView
-				title="Assets"
+				title="Media"
 				actions={
 					<MediaActions
 						mediaViewMode={mediaViewMode}

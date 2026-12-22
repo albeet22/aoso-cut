@@ -6,6 +6,7 @@ const MAX_SINGLE_PASS_SIGMA = 10;
 const MAX_STEP = 4;
 const MAX_EFFECTIVE_SIGMA = MAX_SINGLE_PASS_SIGMA * MAX_STEP;
 const MAX_ITERATIONS = 8;
+const MIN_SIGMA = 0.001;
 
 export function buildGaussianBlurPasses({
 	sigmaX,
@@ -15,7 +16,7 @@ export function buildGaussianBlurPasses({
 	sigmaY: number;
 }): EffectPass[] {
 	const maxSigma = Math.max(sigmaX, sigmaY);
-	if (maxSigma < 0.001) return [];
+	if (maxSigma < MIN_SIGMA) return [];
 
 	const iterations = Math.min(
 		MAX_ITERATIONS,
@@ -32,24 +33,30 @@ export function buildGaussianBlurPasses({
 	const stepX = Math.max(1, perPassSigmaX / MAX_SINGLE_PASS_SIGMA);
 	const stepY = Math.max(1, perPassSigmaY / MAX_SINGLE_PASS_SIGMA);
 
+	// A direction without blur gets no pass: the shader divides by sigma, so a
+	// sigma of 0 turned the whole clip black (whip pans blur only sideways).
 	const passes: EffectPass[] = [];
 	for (let i = 0; i < iterations; i++) {
-		passes.push({
-			shader: GAUSSIAN_BLUR_SHADER,
-			uniforms: {
-				u_sigma: perPassSigmaX,
-				u_step: stepX,
-				u_direction: [1, 0],
-			},
-		});
-		passes.push({
-			shader: GAUSSIAN_BLUR_SHADER,
-			uniforms: {
-				u_sigma: perPassSigmaY,
-				u_step: stepY,
-				u_direction: [0, 1],
-			},
-		});
+		if (perPassSigmaX >= MIN_SIGMA) {
+			passes.push({
+				shader: GAUSSIAN_BLUR_SHADER,
+				uniforms: {
+					u_sigma: perPassSigmaX,
+					u_step: stepX,
+					u_direction: [1, 0],
+				},
+			});
+		}
+		if (perPassSigmaY >= MIN_SIGMA) {
+			passes.push({
+				shader: GAUSSIAN_BLUR_SHADER,
+				uniforms: {
+					u_sigma: perPassSigmaY,
+					u_step: stepY,
+					u_direction: [0, 1],
+				},
+			});
+		}
 	}
 	return passes;
 }

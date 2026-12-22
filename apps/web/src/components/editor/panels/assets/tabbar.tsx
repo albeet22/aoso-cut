@@ -7,14 +7,18 @@ import {
 	useAssetsPanelStore,
 } from "@/components/editor/panels/assets/assets-panel-store";
 
-/** The tool rail: every tool with its name, so nothing has to be guessed. */
+/**
+ * The tool rail: every tool with its name, so nothing has to be guessed. It
+ * runs the full height of the window, so all of them show on a small laptop.
+ */
 export function TabBar() {
 	const { activeTab, setActiveTab } = useAssetsPanelStore();
 
 	return (
 		<nav
 			aria-label="Tools"
-			className="scrollbar-hidden flex border-well w-[4.75rem] shrink-0 flex-col overflow-y-auto border-r-2"
+			data-rtl-region
+			className="scrollbar-hidden bg-background border-well flex w-[4.75rem] shrink-0 flex-col overflow-y-auto border-r-2"
 		>
 			{TAB_KEYS.map((tabKey) => {
 				const tab = tabs[tabKey];

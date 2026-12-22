@@ -258,12 +258,13 @@ export const splitMaskDefinition: MaskDefinition<"split"> = {
 		},
 		{
 			key: "rotation",
-			label: "Rotation",
+			label: "Turn",
 			type: "number",
 			default: 0,
 			min: 0,
 			max: 360,
 			step: 1,
+			look: { unit: "°" },
 		},
 	],
 	renderer: {

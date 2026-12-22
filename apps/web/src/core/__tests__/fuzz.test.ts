@@ -20,7 +20,7 @@ mock.module("@/services/storage/service", () => ({
 	},
 }));
 
-import type { SceneTracks, TimelineElement, TimelineTrack, VideoElement } from "@/timeline";
+import type { SceneTracks, TimelineElement, TimelineTrack } from "@/timeline";
 import type { MediaAsset } from "@/media/types";
 import type { MediaTime } from "@/wasm";
 
@@ -285,8 +285,9 @@ function step(editor: Core, rand: () => number): string {
 	}
 	const scenes = editor.scenes.getScenes();
 	if (scenes.length < 3 && rand() < 0.4) {
-		void editor.scenes.createScene({ name: "Scene", isMain: false });
-		return "new scene";
+		const copyOf = rand() < 0.5 ? pick(scenes).id : undefined;
+		void editor.scenes.createScene({ name: "Scene", copyOf });
+		return copyOf ? "copy scene" : "new scene";
 	}
 	void editor.scenes.switchToScene({ sceneId: pick(scenes).id });
 	return "switch scene";
@@ -337,4 +338,49 @@ describe("random editing", () => {
 		if (failures.size > 0) console.log([...failures].map(([k, v]) => `✗ ${k}\n    ${v}`).join("\n"));
 		expect([...failures.keys()]).toEqual([]);
 	}, 120_000);
+});
+
+describe("the project's frame", () => {
+	const addFirst = (editor: Core, id: string) => {
+		const asset = ASSETS.find((a) => a.id === id) as MediaAsset;
+		editor.timeline.insertElement({
+			element: modules.buildElementFromMedia({
+				mediaId: asset.id,
+				mediaType: asset.type as "video" | "image",
+				name: asset.name,
+				duration: (3 * modules.TICKS) as MediaTime,
+				startTime: 0 as MediaTime,
+			}),
+			placement: { mode: "auto" },
+		});
+	};
+	const shape = (editor: Core) => {
+		const { width, height } = editor.project.getActive().settings.canvasSize;
+		return width > height ? "wide" : width < height ? "tall" : "square";
+	};
+
+	test("the first clip sets it when nobody has", () => {
+		const editor = freshEditor();
+		addFirst(editor, "v2");
+		expect(shape(editor)).toBe("tall");
+	});
+
+	test("a frame someone chose, anywhere, survives the first clip", async () => {
+		const editor = freshEditor();
+		await editor.project.updateSettings({ settings: { canvasSize: { width: 1080, height: 1080 } } });
+		addFirst(editor, "v2");
+		expect(shape(editor)).toBe("square");
+		editor.command.undo();
+		addFirst(editor, "v1");
+		expect(shape(editor)).toBe("square");
+	});
+
+	test("undoing the choice lets the first clip set it again", async () => {
+		const editor = freshEditor();
+		await editor.project.updateSettings({ settings: { canvasSize: { width: 1080, height: 1080 } } });
+		editor.command.undo();
+		expect(shape(editor)).toBe("wide");
+		addFirst(editor, "v2");
+		expect(shape(editor)).toBe("tall");
+	});
 });

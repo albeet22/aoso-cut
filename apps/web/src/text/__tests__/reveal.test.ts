@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 // Copyright (C) 2026 AWS ALRAMMAHI
 import { describe, expect, test } from "bun:test";
-import { isRtlText, revealFrame, wordEnds } from "@/text/reveal";
+import { revealFrame, wordEnds } from "@/text/reveal";
 import { buildSrt } from "@/subtitles/export-srt";
 import { parseSrt } from "@/subtitles/srt";
 
@@ -38,10 +38,6 @@ describe("caption animations", () => {
 		expect(frame?.chars).toBeGreaterThan(0);
 	});
 
-	test("Arabic is detected as right to left", () => {
-		expect(isRtlText("مرحبا بالعالم")).toBe(true);
-		expect(isRtlText("Hello")).toBe(false);
-	});
 
 	test("SRT export round-trips through the importer", () => {
 		const srt = buildSrt([

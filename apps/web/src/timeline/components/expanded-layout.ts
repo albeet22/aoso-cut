@@ -17,7 +17,7 @@ interface PropertyGroupDefinition {
 
 const PROPERTY_GROUPS: PropertyGroupDefinition[] = [
 	{ matchesPath: (path) => path.startsWith("transform.") || path === "opacity" },
-	{ matchesPath: (path) => path === "volume" || path === "color" },
+	{ matchesPath: (path) => ["volume", "color", "fontSize", "letterSpacing", "lineHeight"].includes(path) },
 	{ matchesPath: (path) => path.startsWith("background.") },
 	{ matchesPath: (path) => path.startsWith("params.") },
 	{ matchesPath: (path) => path.startsWith("effects.") },
@@ -32,6 +32,9 @@ const PROPERTY_LABELS: Partial<Record<string, string>> = {
 	opacity: "Opacity",
 	volume: "Volume",
 	color: "Color",
+	fontSize: "Font size",
+	letterSpacing: "Letter spacing",
+	lineHeight: "Line height",
 	"background.color": "BG Color",
 	"background.paddingX": "BG Pad X",
 	"background.paddingY": "BG Pad Y",

@@ -7,7 +7,6 @@ import type { ImageElement, VideoElement } from "@/timeline";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { Section, SectionContent, SectionHeader, SectionTitle } from "@/components/section";
-import { cn } from "@/utils/ui";
 import { CLIP_STYLE_PRESETS, type ClipStyle, DEFAULT_CLIP_STYLE, isStyled } from "@/clip-style/style";
 
 /** Rounded corners, border and shadow for a video or picture. */
@@ -63,7 +62,7 @@ export function ClipStyleSection({ element, trackId }: { element: VideoElement |
 								key={preset.id}
 								type="button"
 								onClick={() => save({ ...DEFAULT_CLIP_STYLE, ...preset.style })}
-								className={cn("border-border hover:bg-accent rounded-md border px-1 py-1 text-xs")}
+								className="bg-accent hover:bg-muted rounded-md px-1 py-1.5 text-xs"
 							>
 								{preset.name}
 							</button>
@@ -86,7 +85,7 @@ export function ClipStyleSection({ element, trackId }: { element: VideoElement |
 					)}
 					<div className="flex items-center justify-between">
 						<span className="text-sm">Shadow</span>
-						<Switch checked={style.shadow} onCheckedChange={(checked) => set({ shadow: checked })} />
+						<Switch checked={style.shadow} aria-label="Shadow" onCheckedChange={(checked) => set({ shadow: checked })} />
 					</div>
 					{style.shadow && (
 						<>

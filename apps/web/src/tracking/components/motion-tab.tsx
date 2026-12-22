@@ -26,7 +26,7 @@ import type { ClipFx } from "@/fx/definitions";
 import { generateUUID } from "@/utils/id";
 
 const STRENGTHS: Array<{ id: StabilizeStrength; label: string }> = [
-	{ id: "light", label: "Light" },
+	{ id: "light", label: "Mild" },
 	{ id: "medium", label: "Medium" },
 	{ id: "strong", label: "Strong" },
 ];
@@ -196,23 +196,32 @@ export function VideoMotionTab({ element, trackId }: { element: VideoElement; tr
 		toast.success(follow ? "The blur follows the tracked object" : "Area blurred");
 	};
 
-	/** New settings apply to every area of this clip, so they all match. */
-	const changePrivacy = (next: Partial<typeof privacy>) => {
+	/** New settings apply to every area of this clip, so they all match. A drag is one step of the history. */
+	const changePrivacy = (next: Partial<typeof privacy>, isDragging = false) => {
 		const merged = { ...privacy, ...next };
 		setPrivacy(merged);
 		if (areas.length === 0) return;
-		patch({
-			videoFx: (element.videoFx ?? []).map((fx) =>
-				isPrivacyFx(fx) && fx.region
-					? {
-							...fx,
-							type: merged.type,
-							amount: merged.amount,
-							region: { ...fx.region, w: merged.size, h: merged.size * 1.15, oval: merged.oval },
-						}
-					: fx,
-			),
+		editor.timeline.previewElements({
+			updates: [
+				{
+					trackId,
+					elementId: element.id,
+					updates: {
+						videoFx: (element.videoFx ?? []).map((fx) =>
+							isPrivacyFx(fx) && fx.region
+								? {
+										...fx,
+										type: merged.type,
+										amount: merged.amount,
+										region: { ...fx.region, w: merged.size, h: merged.size * 1.15, oval: merged.oval },
+									}
+								: fx,
+						),
+					},
+				},
+			],
 		});
+		if (!isDragging) editor.timeline.commitPreview();
 	};
 
 	return (
@@ -380,7 +389,8 @@ export function VideoMotionTab({ element, trackId }: { element: VideoElement; tr
 								max={70}
 								step={1}
 								aria-label="Area size"
-								onValueChange={([v]) => changePrivacy({ size: v / 100 })}
+								onValueChange={([v]) => changePrivacy({ size: v / 100 }, true)}
+								onValueCommit={([v]) => changePrivacy({ size: v / 100 })}
 							/>
 						</div>
 						<div className="flex flex-col gap-1.5">
@@ -394,7 +404,8 @@ export function VideoMotionTab({ element, trackId }: { element: VideoElement; tr
 								max={100}
 								step={5}
 								aria-label="Strength"
-								onValueChange={([v]) => changePrivacy({ amount: v / 100 })}
+								onValueChange={([v]) => changePrivacy({ amount: v / 100 }, true)}
+								onValueCommit={([v]) => changePrivacy({ amount: v / 100 })}
 							/>
 						</div>
 						{tracked && (

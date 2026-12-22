@@ -8,6 +8,7 @@ import type { CSSProperties } from "react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { DraggableItem } from "@/components/editor/panels/assets/draggable-item";
+import { PanelHeader } from "@/components/editor/panels/assets/views/base-panel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
@@ -64,13 +65,11 @@ export function StickersView() {
 	}, [globalQuery, setSearchQuery, searchStickers]);
 
 	return (
-		<div className="flex h-full flex-col py-2">
-			<StickerMotionPicker />
-			<div className="px-2">
+		<div className="flex h-full flex-col">
+			<PanelHeader title="Stickers" />
+			<div className="px-3 pt-1 pb-3">
 				<Input
-					size="sm"
-					variant="default"
-					placeholder="Search"
+					placeholder="Search stickers"
 					value={searchQuery}
 					onChange={(e) => {
 						setSearchQuery({ query: e.target.value });
@@ -85,6 +84,7 @@ export function StickersView() {
 					containerClassName="w-full"
 				/>
 			</div>
+			<StickerMotionPicker />
 
 			<Tabs
 				value={selectedCategory}
@@ -94,14 +94,14 @@ export function StickersView() {
 				variant="underline"
 				className="mt-2 flex min-h-0 flex-1 flex-col"
 			>
-				<TabsList aria-label="Sticker categories">
+				<TabsList aria-label="Sticker categories" className="px-1">
 					{Object.entries(STICKER_CATEGORIES).map(([key, label]) => (
 						<TabsTrigger key={key} value={key}>
 							{label}
 						</TabsTrigger>
 					))}
 				</TabsList>
-				<div className="min-h-0 flex-1 overflow-y-auto px-4 pt-4">
+				<div className="scrollbar-hidden min-h-0 flex-1 overflow-y-auto px-3 pt-3 pb-4">
 					<StickersContentView />
 				</div>
 			</Tabs>
@@ -163,27 +163,9 @@ function EmptyView({ message }: { message: string }) {
 	);
 }
 
+/** Flags found by a place's name go under it. */
 function RegionBanner({ region }: { region: string }) {
-	return (
-		<div className="flex h-7 items-center gap-1.5 rounded-lg border border-sky-100 bg-sky-50 px-2">
-			<svg
-				width="12"
-				height="12"
-				viewBox="0 0 24 24"
-				fill="none"
-				stroke="currentColor"
-				strokeWidth="2"
-				strokeLinecap="round"
-				strokeLinejoin="round"
-				className="shrink-0 text-sky-600"
-				aria-hidden="true"
-			>
-				<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
-				<circle cx="12" cy="10" r="3" />
-			</svg>
-			<span className="text-xs font-semibold text-sky-600">{region}</span>
-		</div>
-	);
+	return <p className="text-sm font-semibold">{region}</p>;
 }
 
 function StickersContentView() {
@@ -295,7 +277,7 @@ function StickerSection({
 						<div />
 					)}
 
-					<div className="ml-auto flex items-center gap-2">
+					<div className="ms-auto flex items-center gap-2">
 						{section.id === "recent" && (
 							<Button
 								onClick={onClearRecent}
@@ -481,7 +463,7 @@ function StickerItem({
 function StickerMotionPicker() {
 	const { id, set } = useStickerMotion();
 	return (
-		<div className="flex flex-col gap-1.5 px-2 pb-2" data-sticker-motion>
+		<div className="flex flex-col gap-1.5 px-3 pb-2" data-sticker-motion>
 			<span className="text-muted-foreground text-xs">Animate new stickers</span>
 			<div className="flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none]">
 				{STICKER_MOTIONS.map((motion) => (

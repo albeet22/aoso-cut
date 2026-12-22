@@ -80,7 +80,12 @@ export function LetterAnimSection({ element, trackId }: { element: TextElement; 
 									max={20}
 									step={1}
 									aria-label="Letter speed"
-									onValueChange={([v]) => save({ ...anim, speed: v / 10 })}
+									onValueChange={([v]) =>
+										editor.timeline.previewElements({
+											updates: [{ trackId, elementId: element.id, updates: { letterAnim: { ...anim, speed: v / 10 } } }],
+										})
+									}
+									onValueCommit={() => editor.timeline.commitPreview()}
 								/>
 							</div>
 							<label htmlFor={`${element.id}-letters-words`} className="flex items-center justify-between gap-3 text-sm">

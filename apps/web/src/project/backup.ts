@@ -12,6 +12,8 @@
  * Media is streamed in and out, and the manifest sits at the end, so a backup
  * of a 4GB video never has to fit in memory.
  */
+import { ownFontsOf, readOwnFonts, restoreOwnFonts } from "@/fonts/own-fonts";
+import { getElementFontFamilies } from "@/timeline/element-utils";
 import { savePicker } from "@/utils/file-pickers";
 import { storageService } from "@/services/storage/service";
 import type { TProject } from "@/project/types";
@@ -39,6 +41,17 @@ export interface BackupMediaEntry {
 	ephemeral?: boolean;
 }
 
+/** A font the person added themselves, used by the project's texts. */
+export interface BackupFontEntry {
+	family: string;
+	weight: string;
+	italic: boolean;
+	fileName: string;
+	mimeType: string;
+	offset: number;
+	size: number;
+}
+
 export interface BackupManifest {
 	format: "aosocut";
 	version: number;
@@ -46,6 +59,8 @@ export interface BackupManifest {
 	/** The project with dates as ISO strings. */
 	project: unknown;
 	media: BackupMediaEntry[];
+	/** Absent in backups made before 1.22. */
+	fonts?: BackupFontEntry[];
 }
 
 interface ByteSink {
@@ -94,11 +109,13 @@ export async function writeBackup({
 	sink,
 	project,
 	media,
+	fonts = [],
 	onProgress,
 }: {
 	sink: ByteSink;
 	project: unknown;
 	media: Array<Omit<BackupMediaEntry, "offset" | "size" | "mimeType"> & { file: Blob }>;
+	fonts?: Array<Omit<BackupFontEntry, "offset" | "size" | "mimeType"> & { file: Blob }>;
 	onProgress?: (progress: number) => void;
 }): Promise<void> {
 	let position = 0;
@@ -108,11 +125,11 @@ export async function writeBackup({
 	};
 
 	await write(ascii(HEAD_MAGIC));
-	const totalBytes = media.reduce((sum, item) => sum + item.file.size, 0) || 1;
+	const totalBytes = [...media, ...fonts].reduce((sum, item) => sum + item.file.size, 0) || 1;
 	let doneBytes = 0;
 
-	const entries: BackupMediaEntry[] = [];
-	for (const item of media) {
+	/** Copies the item's file into the backup and says where it lies. */
+	const store = async <T extends { file: Blob }>(item: T) => {
 		const offset = position;
 		const reader = item.file.stream().getReader();
 		for (;;) {
@@ -123,13 +140,12 @@ export async function writeBackup({
 			onProgress?.(Math.min(0.99, doneBytes / totalBytes));
 		}
 		const { file, ...rest } = item;
-		entries.push({
-			...rest,
-			mimeType: file.type,
-			offset,
-			size: position - offset,
-		});
-	}
+		return { ...rest, mimeType: file.type, offset, size: position - offset };
+	};
+	const entries: BackupMediaEntry[] = [];
+	for (const item of media) entries.push(await store(item));
+	const fontEntries: BackupFontEntry[] = [];
+	for (const font of fonts) fontEntries.push(await store(font));
 
 	const manifest: BackupManifest = {
 		format: "aosocut",
@@ -137,6 +153,7 @@ export async function writeBackup({
 		createdAt: new Date().toISOString(),
 		project,
 		media: entries,
+		...(fontEntries.length > 0 && { fonts: fontEntries }),
 	};
 	const manifestBytes = new TextEncoder().encode(JSON.stringify(manifest));
 	const manifestOffset = position;
@@ -278,6 +295,8 @@ export async function saveProjectBackup({
 	if (!loaded) throw new Error("Project not found");
 	const { project } = loaded;
 	const media = await storageService.loadAllMediaAssets({ projectId });
+	await readOwnFonts();
+	const fonts = ownFontsOf(project.scenes.flatMap((scene) => getElementFontFamilies({ tracks: scene.tracks })));
 	const safeName =
 		project.metadata.name.replace(/[<>:"/\\|?*]/g, "-").trim() || "project";
 	const fileName = `${safeName}${BACKUP_EXTENSION}`;
@@ -348,6 +367,7 @@ export async function saveProjectBackup({
 				ephemeral: item.ephemeral,
 				file: item.file,
 			})),
+			fonts: fonts.map(({ family, weight, italic, fileName, file }) => ({ family, weight, italic, fileName, file })),
 			onProgress,
 		});
 		await sink.close();
@@ -407,6 +427,13 @@ export async function restoreProjectBackup({
 			doneBytes += entry.size;
 			onProgress?.(Math.min(0.99, doneBytes / totalBytes));
 		}
+		// A font that can't be kept only changes how a text looks.
+		await restoreOwnFonts(
+			(manifest.fonts ?? []).map(({ offset, size, mimeType, ...font }) => ({
+				...font,
+				file: file.slice(offset, offset + size, mimeType),
+			})),
+		).catch((error) => console.warn("The backup's fonts couldn't be kept:", error));
 		await storageService.saveProject({
 			project: reviveProject(manifest.project, projectId, name),
 		});

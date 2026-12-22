@@ -21,6 +21,7 @@ import {
 	StreamTarget,
 	getFirstEncodableVideoCodec,
 } from "mediabunny";
+import { isPhoneLayout } from "@/utils/phone";
 
 const PROXY_TRIGGER_SIZE = 1400;
 const FAST_TRIGGER_SIZE = 800;
@@ -49,7 +50,7 @@ function readQuality(): PreviewQuality {
 		const saved = typeof localStorage === "undefined" ? null : localStorage.getItem(QUALITY_KEY);
 		if (saved === "fast" || saved === "original" || saved === "auto") return saved;
 		// Phones decode less video at once: lighter preview copies by default.
-		const phone = typeof window !== "undefined" && (window.matchMedia?.("(max-width: 820px)").matches || Boolean(getAndroid()));
+		const phone = isPhoneLayout() || Boolean(getAndroid());
 		return phone ? "fast" : "auto";
 	} catch {
 		return "auto";

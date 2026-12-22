@@ -41,6 +41,24 @@ describe("project backup", () => {
 		expect(v.mimeType).toBe("video/mp4");
 	});
 
+	test("the person's own fonts travel with the project", async () => {
+		const chunks: Uint8Array<ArrayBuffer>[] = [];
+		const font = new Blob([new Uint8Array(5000).map((_, i) => i % 13)], { type: "font/ttf" });
+		await writeBackup({
+			sink: { write: async (data) => void chunks.push(new Uint8Array(data)) },
+			project: { metadata: { name: "Trip" }, scenes: [] },
+			media: [],
+			fonts: [{ family: "Waha", weight: "700", italic: false, fileName: "Waha-Bold.ttf", file: font }],
+		});
+		const file = new Blob(chunks);
+		const manifest = await readBackupManifest(file);
+		const [entry] = manifest.fonts ?? [];
+		expect(entry).toMatchObject({ family: "Waha", weight: "700", italic: false, fileName: "Waha-Bold.ttf", mimeType: "font/ttf" });
+		expect(new Uint8Array(await file.slice(entry.offset, entry.offset + entry.size).arrayBuffer())).toEqual(new Uint8Array(await font.arrayBuffer()));
+		// Backups without fonts look as they always did.
+		expect((await readBackupManifest((await buildBackup()).file)).fonts).toBeUndefined();
+	});
+
 	test("a file that is not a backup is refused", async () => {
 		await expect(readBackupManifest(new Blob(["hello world, not a backup at all"]))).rejects.toThrow(
 			"not an AOSO CUT backup",

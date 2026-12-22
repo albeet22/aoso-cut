@@ -47,7 +47,7 @@ export function MyTemplates() {
 	};
 
 	return (
-		<div className="flex flex-col gap-3 border-b pb-5" data-my-templates>
+		<div className="flex flex-col gap-3" data-my-templates>
 			<div className="flex items-center justify-between gap-2">
 				<span className="text-sm font-semibold">My templates</span>
 				<Button size="sm" variant="outline" disabled={busy || !activeId} onClick={() => void save()}>

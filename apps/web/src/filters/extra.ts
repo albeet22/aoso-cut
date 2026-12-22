@@ -15,7 +15,7 @@ const LOOKS: Look[] = [
 	["beach", "Beach", { brightness: 0.1, saturate: 0.35, hue: 8, contrast: 0.05 }],
 	["snow", "Snow", { brightness: 0.14, saturate: -0.25, hue: 16, contrast: 0.06 }],
 	["autumn", "Autumn", { sepia: 0.3, saturate: 0.35, hue: -14, contrast: 0.08 }],
-	["spring", "Spring", { saturate: 0.3, brightness: 0.08, hue: -6, contrast: -0.04 }],
+	["spring", "Springtime", { saturate: 0.3, brightness: 0.08, hue: -6, contrast: -0.04 }],
 	["summer", "Summer", { saturate: 0.45, brightness: 0.06, sepia: 0.12, hue: -8 }],
 	["winter", "Winter", { saturate: -0.3, hue: 22, brightness: 0.04, contrast: 0.1 }],
 	["coffee", "Coffee", { sepia: 0.45, contrast: 0.12, brightness: -0.04, saturate: -0.1 }],

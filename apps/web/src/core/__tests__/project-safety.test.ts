@@ -173,4 +173,24 @@ describe("projects are safe", () => {
 		for (let i = 0; i < 2; i++) editor.command.redo();
 		expect(editor.scenes.getActiveScene().tracks.overlay[0].elements).toHaveLength(1);
 	});
+
+	test("a copied scene is its own: changing it leaves the first one as it was, and is saved", async () => {
+		const editor = await openApp();
+		const id = await editor.project.createNewProject({ name: "A" });
+		addText(editor, "one");
+		const first = editor.scenes.getActiveScene();
+		const copy = await editor.scenes.createScene({ name: "Scene 2", copyOf: first.id });
+		await editor.scenes.switchToScene({ sceneId: copy });
+		addText(editor, "two");
+		const texts = () =>
+			editor.scenes.getScenes().map((s) => clipsOf({ scenes: [s] } as never).map((c) => c.params.content));
+		expect(texts()).toEqual([["one"], expect.arrayContaining(["one", "two"])]);
+		await editor.save.flush();
+		expect(disk.get(id)?.scenes.map((s) => clipsOf({ scenes: [s] } as never).length)).toEqual([1, 2]);
+		expect(disk.get(id)?.currentSceneId).toBe(copy);
+		editor.command.undo();
+		editor.command.undo();
+		expect(editor.scenes.getScenes().map((s) => s.id)).toEqual([first.id]);
+		expect(editor.scenes.getActiveScene().id).toBe(first.id);
+	});
 });

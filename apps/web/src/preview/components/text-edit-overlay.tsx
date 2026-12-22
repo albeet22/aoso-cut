@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef } from "react";
 import { usePreviewViewport } from "@/preview/components/preview-viewport";
 import { useEditor } from "@/editor/use-editor";
 import type { TextElement } from "@/timeline";
+import { cn } from "@/utils/ui";
 import { DEFAULTS } from "@/timeline/defaults";
 import {
 	getElementLocalTime,
@@ -13,7 +14,8 @@ import { buildTransformFromParams } from "@/rendering";
 import { resolveTextLayout } from "@/text/primitives";
 import {
 	buildTextBackgroundFromElement,
-	buildTextLayoutParamsFromElement,
+	resolveTextLayoutParamsAtTime,
+	textMaxWidth,
 } from "@/text/measure-element";
 
 export function TextEditOverlay({
@@ -85,7 +87,7 @@ export function TextEditOverlay({
 	});
 
 	const { x: displayScaleX } = viewport.getDisplayScale();
-	const textParams = buildTextLayoutParamsFromElement({ element });
+	const textParams = resolveTextLayoutParamsAtTime({ element, localTime });
 	const resolvedTextLayout = resolveTextLayout({
 		text: textParams,
 		canvasHeight: canvasSize.height,
@@ -106,6 +108,8 @@ export function TextEditOverlay({
 		? (bg.paddingY ?? DEFAULTS.text.background.paddingY) * fontSizeRatio
 		: 0;
 
+	const maxWidth = textMaxWidth({ element, canvasWidth: canvasSize.width, fontSize: textParams.fontSize });
+
 	return (
 		<div
 			className="absolute"
@@ -123,7 +127,7 @@ export function TextEditOverlay({
 				tabIndex={0}
 				role="textbox"
 				aria-label="Edit text"
-				className="cursor-text select-text outline-none whitespace-pre"
+				className={cn("cursor-text select-text outline-none", maxWidth ? "whitespace-pre-wrap" : "whitespace-pre")}
 				style={{
 					fontSize: resolvedTextLayout.scaledFontSize,
 					fontFamily: textParams.fontFamily,
@@ -144,6 +148,9 @@ export function TextEditOverlay({
 						? `${canvasPaddingY}px ${canvasPaddingX}px`
 						: 0,
 					minWidth: 1,
+					// Each line reads its own way, as in the picture.
+					unicodeBidi: "plaintext",
+					...(maxWidth && { width: "max-content", maxWidth: maxWidth + canvasPaddingX * 2 }),
 				}}
 				onInput={handleInput}
 				onBlur={onCommit}

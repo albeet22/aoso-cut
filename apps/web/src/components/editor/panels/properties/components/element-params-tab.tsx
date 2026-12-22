@@ -5,16 +5,15 @@ import { Section, SectionContent, SectionFields } from "@/components/section";
 import { useElementPlayhead } from "@/components/editor/panels/properties/hooks/use-element-playhead";
 import { useKeyframedParamProperty } from "@/components/editor/panels/properties/hooks/use-keyframed-param-property";
 import { PropertyParamField } from "@/components/editor/panels/properties/components/property-param-field";
-import type { ParamValue, ParamValues } from "@/params";
 import {
-	getElementParams,
+	getElementParam,
 	readElementParamValue,
 	writeElementParamValue,
 	type ElementParamDefinition,
 } from "@/params/registry";
 import type { TimelineElement } from "@/timeline";
-import type { MediaTime } from "@/wasm";
 
+/** The settings with these names, one under the other. */
 export function ElementParamsTab({
 	element,
 	trackId,
@@ -23,61 +22,67 @@ export function ElementParamsTab({
 }: {
 	element: TimelineElement;
 	trackId: string;
-	paramKeys?: readonly string[];
+	paramKeys: readonly string[];
 	sectionKey: string;
 }) {
-	const { localTime, isPlayheadWithinElementRange } = useElementPlayhead({
-		startTime: element.startTime,
-		duration: element.duration,
-	});
-	const params = getElementParams({ element }).filter(
-		(param) => !paramKeys || paramKeys.includes(param.key),
-	);
-	const baseValues = buildValues({ element, params });
-
 	return (
 		<Section sectionKey={`${element.id}:${sectionKey}`}>
 			<SectionContent className="pt-4">
 				<SectionFields>
-					{params
-						.filter((param) => isVisible({ param, values: baseValues }))
-						.map((param) => (
-							<ElementParamField
-								key={param.key}
-								element={element}
-								trackId={trackId}
-								param={param}
-								baseValue={baseValues[param.key] ?? param.default}
-								localTime={localTime}
-								isPlayheadWithinElementRange={isPlayheadWithinElementRange}
-							/>
-						))}
+					{paramKeys.map((key) => (
+						<ElementSetting key={key} element={element} trackId={trackId} name={key} />
+					))}
 				</SectionFields>
 			</SectionContent>
 		</Section>
 	);
 }
 
+/** One setting of a clip, by its name in the registry. */
+export function ElementSetting({
+	name,
+	...props
+}: {
+	element: TimelineElement;
+	trackId: string;
+	name: string;
+	/** Another name, where the heading above already says half of it. */
+	label?: string;
+	/** Other ends for a number's slider. */
+	ends?: readonly [number, number];
+}) {
+	const { element } = props;
+	const param = getElementParam({ element, key: name });
+	if (!param) return null;
+	const isWanted = (param.dependencies ?? []).every((dependency) => {
+		const other = getElementParam({ element, key: dependency.param });
+		return other !== null && readElementParamValue({ element, param: other }) === dependency.equals;
+	});
+	return isWanted ? <ElementParamField param={param} {...props} /> : null;
+}
+
 function ElementParamField({
 	element,
 	trackId,
 	param,
-	baseValue,
-	localTime,
-	isPlayheadWithinElementRange,
+	label,
+	ends,
 }: {
 	element: TimelineElement;
 	trackId: string;
 	param: ElementParamDefinition;
-	baseValue: ParamValue;
-	localTime: MediaTime;
-	isPlayheadWithinElementRange: boolean;
+	label?: string;
+	ends?: readonly [number, number];
 }) {
+	const { localTime, isPlayheadWithinElementRange } = useElementPlayhead({
+		startTime: element.startTime,
+		duration: element.duration,
+	});
 	const resolvedValue = resolveAnimationPathValueAtTime({
 		animations: element.animations,
 		propertyPath: param.key,
 		localTime,
-		fallbackValue: baseValue,
+		fallbackValue: readElementParamValue({ element, param }) ?? param.default,
 	});
 	const animatedParam = useKeyframedParamProperty({
 		param,
@@ -95,6 +100,8 @@ function ElementParamField({
 	return (
 		<PropertyParamField
 			param={param}
+			label={label}
+			ends={ends}
 			value={resolvedValue}
 			onPreview={animatedParam.onPreview}
 			onCommit={animatedParam.onCommit}
@@ -109,46 +116,4 @@ function ElementParamField({
 			}
 		/>
 	);
-}
-
-function buildValues({
-	element,
-	params,
-}: {
-	element: TimelineElement;
-	params: readonly ElementParamDefinition[];
-}): ParamValues {
-	const values: ParamValues = {};
-	for (const param of params) {
-		const value = readElementParamValue({ element, param });
-		if (value !== null) {
-			values[param.key] = value;
-		}
-	}
-	return values;
-}
-
-function isVisible({
-	param,
-	values,
-}: {
-	param: ElementParamDefinition;
-	values: ParamValues;
-}): boolean {
-	return (param.dependencies ?? []).every((dependency) =>
-		areParamValuesEqual({
-			left: values[dependency.param],
-			right: dependency.equals,
-		}),
-	);
-}
-
-function areParamValuesEqual({
-	left,
-	right,
-}: {
-	left: ParamValue | undefined;
-	right: ParamValue;
-}): boolean {
-	return left === right;
 }

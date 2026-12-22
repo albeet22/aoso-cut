@@ -955,10 +955,30 @@ add({
 	}),
 });
 
-export const TRANSITIONS: TransitionDefinition[] = defs;
 for (const def of SHAPE_TRANSITIONS) add(def);
 for (const def of MORE_TRANSITIONS) add(def);
 for (const def of EXTRA_TRANSITIONS) add(def);
+
+/**
+ * These draw the same as another one. They are not offered any more, but a
+ * project that uses one still finds it, and plays as it did.
+ */
+const REPEATS = new Set([
+	"push-smooth-left", "push-smooth-right", "push-smooth-up", "push-smooth-down", // push-*
+	"hard-wipe-left", "hard-wipe-right", "hard-wipe-up", "hard-wipe-down", // wipe-*
+	"barn-door", // split
+	"split-vertical", // barn-door-h
+	"pinwheel", // x-fan-4
+	"clock-double", // x-fan-2
+	"wipe-diagonal", // x-wipe-down-right
+	"zigzag", // x-zigzag-right
+	"wave-wipe", // x-wave-right
+	"elastic-slide", // x-back-slide-left
+	"x-jitter-2", // between x-jitter-1 and x-jitter-3
+]);
+
+/** Everything the panel offers. */
+export const TRANSITIONS: TransitionDefinition[] = defs.filter((d) => !REPEATS.has(d.id));
 
 const byId = new Map(defs.map((d) => [d.id, d]));
 

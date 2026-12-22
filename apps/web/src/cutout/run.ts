@@ -12,6 +12,7 @@ import type { ImageElement, VideoElement } from "@/timeline";
 import { TICKS_PER_SECOND, type MediaTime } from "@/wasm";
 import { CUTOUT_MODELS, type CutoutSubject } from "./models";
 import type { CutoutMessage, CutoutRequest } from "./worker";
+import { isPhoneLayout } from "@/utils/phone";
 
 export type CutoutProgress = { step: "download"; loaded: number; total: number } | { step: "working"; progress: number };
 
@@ -78,7 +79,7 @@ export async function removeBackground({
 		const sourceSeconds = asset.duration ?? element.duration / TICKS_PER_SECOND;
 		const start = Math.max(0, element.trimStart / TICKS_PER_SECOND);
 		const end = Math.max(start + 0.1, sourceSeconds - element.trimEnd / TICKS_PER_SECOND);
-		const phone = window.matchMedia?.("(max-width: 820px)").matches;
+		const phone = isPhoneLayout();
 		const result = await runWorker(
 			{
 				type: "video",

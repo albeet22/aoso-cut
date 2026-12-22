@@ -118,6 +118,7 @@ export function ChromaKeyTab({
 						<span className="text-sm">Remove background colour</span>
 						<Switch
 							checked={enabled}
+							aria-label="Remove background colour"
 							onCheckedChange={(checked) => patch({ enabled: checked })}
 						/>
 					</div>
@@ -213,6 +214,7 @@ function KeySlider({
 				min={0}
 				max={100}
 				step={1}
+				aria-label={label}
 				onValueChange={([next]) => onChange(next / 100, false)}
 				onValueCommit={([next]) => onChange(next / 100, true)}
 			/>

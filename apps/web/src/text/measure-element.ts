@@ -15,6 +15,7 @@ import {
 	type TextFontWeight,
 	type TextLayoutParams,
 } from "./primitives";
+import { WRAP_SHARE } from "./wrap";
 
 export interface ResolvedTextBackground extends TextBackground {
 	paddingX: number;
@@ -64,23 +65,27 @@ export function getTextMeasurementContext():
 
 export function measureTextElement({
 	element,
+	canvasWidth,
 	canvasHeight,
 	localTime,
 	ctx,
 }: {
-	element: TextElement;
+	element: Pick<TextElement, "params" | "animations">;
+	/** Needed to keep a text inside the frame. */
+	canvasWidth?: number;
 	canvasHeight: number;
 	localTime: number;
 	ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 }): MeasuredTextElement {
-	const text = buildTextLayoutParamsFromElement({ element });
+	const text = resolveTextLayoutParamsAtTime({ element, localTime });
+	const bg = buildTextBackgroundFromElement({ element });
 	const measuredLayout = measureTextLayout({
 		text,
 		canvasHeight,
+		maxWidth: textMaxWidth({ element, canvasWidth, fontSize: text.fontSize }),
 		ctx,
 	});
 
-	const bg = buildTextBackgroundFromElement({ element });
 	const resolvedBackground: ResolvedTextBackground = {
 		...bg,
 		paddingX: resolveNumberAtTime({
@@ -129,10 +134,50 @@ export function measureTextElement({
 	};
 }
 
+/**
+ * The widest a line may get before it breaks, or undefined for a text that
+ * only breaks where its writer did. Background padding counts too.
+ */
+export function textMaxWidth({
+	element,
+	canvasWidth,
+	fontSize = readNumberParam({ params: element.params, key: "fontSize", fallback: 15 }),
+}: {
+	element: Pick<TextElement, "params">;
+	canvasWidth?: number;
+	/** The size right now, for a text whose size has keyframes. */
+	fontSize?: number;
+}): number | undefined {
+	if (element.params.wrap !== true || !canvasWidth) return undefined;
+	const bg = buildTextBackgroundFromElement({ element });
+	const padding = bg.enabled ? (bg.paddingX ?? DEFAULTS.text.background.paddingX) * (fontSize / 15) * 2 : 0;
+	return Math.max(canvasWidth * 0.2, canvasWidth * WRAP_SHARE - padding);
+}
+
+/** The text's layout at this moment of its clip: size and spacing may have keyframes. */
+export function resolveTextLayoutParamsAtTime({
+	element,
+	localTime,
+}: {
+	element: Pick<TextElement, "params" | "animations">;
+	localTime: number;
+}): TextLayoutParams {
+	const text = buildTextLayoutParamsFromElement({ element });
+	if (!element.animations) return text;
+	const at = (propertyPath: "fontSize" | "letterSpacing" | "lineHeight", baseValue: number) =>
+		resolveNumberAtTime({ baseValue, animations: element.animations, propertyPath, localTime });
+	return {
+		...text,
+		fontSize: at("fontSize", text.fontSize),
+		letterSpacing: at("letterSpacing", text.letterSpacing ?? DEFAULTS.text.letterSpacing),
+		lineHeight: at("lineHeight", text.lineHeight ?? DEFAULTS.text.lineHeight),
+	};
+}
+
 export function buildTextLayoutParamsFromElement({
 	element,
 }: {
-	element: TextElement;
+	element: Pick<TextElement, "params">;
 }): TextLayoutParams {
 	return {
 		content: readStringParam({
@@ -182,7 +227,7 @@ export function buildTextLayoutParamsFromElement({
 export function buildTextBackgroundFromElement({
 	element,
 }: {
-	element: TextElement;
+	element: Pick<TextElement, "params">;
 }): TextBackground {
 	return {
 		enabled: readBooleanParam({

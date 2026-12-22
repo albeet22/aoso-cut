@@ -13,6 +13,8 @@ import { useEditor } from "@/editor/use-editor";
 import { useRafLoop } from "@/hooks/use-raf-loop";
 import { useContainerSize } from "@/hooks/use-container-size";
 import { useFullscreen } from "@/hooks/use-fullscreen";
+import { useFontsVersion, watchFonts } from "@/fonts/fonts-version";
+import { getElementFontFamilies } from "@/timeline/element-utils";
 import { CanvasRenderer } from "@/services/renderer/canvas-renderer";
 import { TICKS_PER_SECOND } from "@/wasm";
 import type { RootNode } from "@/services/renderer/nodes/root-node";
@@ -37,6 +39,8 @@ import {
 	PreviewViewportProvider,
 	usePreviewViewportState,
 } from "./preview-viewport";
+import { WatchControls } from "./watch-controls";
+import { cn } from "@/utils/ui";
 
 /** With window.__renderPerf on, keeps preview frame counts and times in window.__previewStats. */
 function notePreviewFrame(ms: number) {
@@ -127,7 +131,11 @@ export function PreviewPanel({
 }) {
 	const containerRef = useRef<HTMLDivElement>(null);
 	const [container, setContainer] = useState<HTMLDivElement | null>(null);
-	const { toggleFullscreen } = useFullscreen({ containerRef });
+	const wide = useEditor((e) => {
+		const { width, height } = e.project.getActive().settings.canvasSize;
+		return width > height;
+	});
+	const { fills, toggleFullscreen } = useFullscreen({ containerRef, wide });
 	const handleContainerRef = useCallback((node: HTMLDivElement | null) => {
 		containerRef.current = node;
 		setContainer(node);
@@ -136,10 +144,15 @@ export function PreviewPanel({
 	return (
 		<div
 			ref={handleContainerRef}
-			className="bg-background relative flex size-full min-h-0 min-w-0 flex-col"
+			className={cn(
+				"flex min-h-0 min-w-0 flex-col",
+				fills ? "fixed inset-0 z-[90] bg-black" : "bg-background relative size-full",
+			)}
+			data-watching={fills || undefined}
 		>
 			<PreviewCanvas
 				container={container}
+				watching={fills}
 				onToggleFullscreen={toggleFullscreen}
 				overlayControls={overlayControls}
 				overlayInstances={overlayInstances}
@@ -179,6 +192,16 @@ function RenderTreeController() {
 	const { width, height } = usePreviewSize();
 	// Rebuild when a preview proxy becomes ready so playback switches to it.
 	const proxyVersion = useProxyVersion();
+	// Texts are laid out again when a font they use arrives, or goes.
+	const fontsVersion = useFontsVersion((state) => state.version);
+	useEffect(
+		() =>
+			watchFonts(() => {
+				const scene = editor.scenes.getActiveSceneOrNull();
+				return scene ? getElementFontFamilies({ tracks: scene.tracks }) : [];
+			}),
+		[editor],
+	);
 
 	// Optimise heavy videos as soon as they are imported, before they are edited.
 	useEffect(() => {
@@ -211,19 +234,22 @@ function RenderTreeController() {
 		});
 
 		editor.renderer.setRenderTree({ renderTree });
-	}, [tracks, mediaAssets, activeProject?.settings.background, width, height, proxyVersion, soundVersion]);
+	}, [tracks, mediaAssets, activeProject?.settings.background, width, height, proxyVersion, soundVersion, fontsVersion]);
 
 	return null;
 }
 
 function PreviewCanvas({
 	container,
+	watching,
 	onToggleFullscreen,
 	overlayControls,
 	overlayInstances,
 	onOverlayVisibilityChange,
 }: {
 	container: HTMLElement | null;
+	/** Filling a phone's screen: only the video and a player's controls. */
+	watching: boolean;
 	onToggleFullscreen: () => void;
 	overlayControls: PreviewOverlayControl[];
 	overlayInstances: PreviewOverlayInstance[];
@@ -416,7 +442,7 @@ function PreviewCanvas({
 	return (
 		<PreviewViewportProvider value={viewport}>
 			<div className="flex size-full min-h-0 min-w-0 flex-col">
-				<div className="bg-well flex min-h-0 min-w-0 flex-1 p-4 max-[820px]:p-0">
+				<div className={cn("flex min-h-0 min-w-0 flex-1", watching ? "bg-black" : "bg-well p-4 phone:p-0")}>
 					<ContextMenu>
 						<ContextMenuTrigger asChild>
 							<div
@@ -442,7 +468,7 @@ function PreviewCanvas({
 									instances={overlayInstances}
 									plane="under-interaction"
 								/>
-								<PreviewInteractionOverlay />
+								{!watching && <PreviewInteractionOverlay />}
 								<PreviewOverlayLayer
 									instances={overlayInstances}
 									plane="over-interaction"
@@ -457,7 +483,7 @@ function PreviewCanvas({
 						/>
 					</ContextMenu>
 				</div>
-				<PreviewToolbar onToggleFullscreen={onToggleFullscreen} />
+				{watching ? <WatchControls onClose={onToggleFullscreen} /> : <PreviewToolbar onToggleFullscreen={onToggleFullscreen} />}
 			</div>
 		</PreviewViewportProvider>
 	);

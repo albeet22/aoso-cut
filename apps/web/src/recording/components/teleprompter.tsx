@@ -80,7 +80,7 @@ export function PrompterSetup({
 						onChange={(event) => set({ script: event.target.value })}
 						placeholder="Paste or type what you want to say…"
 						className="min-h-28 text-sm"
-						dir="auto"
+						dir={value.script ? "auto" : undefined}
 					/>
 					{seconds > 0 && (
 						<span className="text-muted-foreground text-xs">{`About ${seconds}s to read`}</span>

@@ -3,7 +3,7 @@
 /** Builds a photo slideshow on the timeline from a plan (one undo step). */
 import { upsertPathKeyframe } from "@/animation";
 import type { ElementAnimations } from "@/animation/types";
-import { BatchCommand, InsertElementCommand } from "@/commands";
+import { BatchCommand, InsertElementCommand, UpdateProjectSettingsCommand } from "@/commands";
 import type { Command } from "@/commands/base-command";
 import type { EditorCore } from "@/core";
 import { encodeWav } from "@/audio-effects/voiceover";
@@ -11,6 +11,7 @@ import { loadFullFont } from "@/fonts/google-fonts";
 import { processMediaAssets } from "@/media/processing";
 import type { MediaAsset } from "@/media/types";
 import { generateMusic, MUSIC_MOODS, MUSIC_RATE, type MusicMood } from "@/music/generator";
+import { fitTextParams } from "@/text/fit";
 import { TEXT_PRESETS, presetStyleParams } from "@/text/presets";
 import type { CreateTimelineElement, TimelineElement } from "@/timeline";
 import { resolveAnimationTarget } from "@/timeline/animation-targets";
@@ -60,9 +61,6 @@ export async function buildSlideshow(editor: EditorCore, request: SlideshowReque
 	if (photos.length === 0) throw new Error("Choose at least one photo");
 	const project = editor.project.getActive();
 	const { canvas } = request;
-	if (project.settings.canvasSize.width !== canvas.width || project.settings.canvasSize.height !== canvas.height) {
-		await editor.project.updateSettings({ settings: { canvasSize: canvas, canvasSizeMode: "preset" } });
-	}
 	const bpm = request.mood ? (MUSIC_MOODS.find((m) => m.id === request.mood)?.bpm ?? null) : null;
 	const plan = planSlideshow({
 		count: photos.length,
@@ -139,11 +137,14 @@ export async function buildSlideshow(editor: EditorCore, request: SlideshowReque
 					...DEFAULTS.text.element,
 					name: text.content,
 					duration: mediaTimeFromSeconds({ seconds: text.seconds }),
-					params: { ...DEFAULTS.text.element.params, ...presetStyleParams(preset), content: text.content },
+					params: fitTextParams({
+						params: { ...DEFAULTS.text.element.params, ...presetStyleParams(preset), content: text.content },
+						canvas: request.canvas,
+					}),
 				},
 				startTime: mediaTimeFromSeconds({ seconds: base + text.start }),
 			});
-			const motion = preset.motion ?? { in: { type: "fade", duration: 0.6 }, out: { type: "fade", duration: 0.6 } };
+			const motion = preset.motion ?? { in: { type: "in-fade", duration: 0.6 }, out: { type: "out-fade", duration: 0.6 } };
 			commands.push(
 				new InsertElementCommand({
 					element: { ...element, motion } as CreateTimelineElement,
@@ -182,7 +183,8 @@ export async function buildSlideshow(editor: EditorCore, request: SlideshowReque
 		}
 	}
 
-	const batch = new BatchCommand(commands);
+	// The frame first: one undo takes it back too, and the first photo doesn't set its own.
+	const batch = new BatchCommand([new UpdateProjectSettingsCommand({ canvasSize: canvas, canvasSizeMode: "preset", canvasChosen: true }), ...commands]);
 	batch.label = "Slideshow";
 	editor.command.execute({ command: batch });
 	editor.playback.seek({ time: mediaTimeFromSeconds({ seconds: base }) });

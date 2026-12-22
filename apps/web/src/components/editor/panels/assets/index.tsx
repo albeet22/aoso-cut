@@ -1,7 +1,6 @@
 "use client";
 
 import { type Tab, useAssetsPanelStore } from "@/components/editor/panels/assets/assets-panel-store";
-import { TabBar } from "./tabbar";
 import { Captions } from "@/subtitles/components/assets-view";
 import { MediaView } from "./views/assets";
 import { SettingsView } from "./views/settings";
@@ -13,10 +12,11 @@ import { EffectsView } from "@/effects/components/assets-view";
 import { TransitionsView } from "@/transitions/components/transitions-view";
 import { FiltersView } from "@/filters/components/filters-view";
 import { AnimationView } from "@/motion/components/animation-view";
+import { SafePanel } from "@/components/safe-panel";
 
 /** One tool's content without the tab rail (the phone layout shows it in a sheet). */
 export function AssetsView({ tab }: { tab: Tab }) {
-	return <>{viewFor(tab)}</>;
+	return <SafePanel resetKey={tab}>{viewFor(tab)}</SafePanel>;
 }
 
 function viewFor(tab: Tab): React.ReactNode {
@@ -40,9 +40,8 @@ export function AssetsPanel() {
 	const { activeTab } = useAssetsPanelStore();
 
 	return (
-		<div data-rtl-region className="bg-background flex h-full overflow-hidden [html.lang-ar_&]:flex-row-reverse">
-			<TabBar />
-			<div className="flex-1 overflow-hidden">{viewFor(activeTab)}</div>
+		<div data-rtl-region className="bg-background h-full overflow-hidden">
+			<AssetsView tab={activeTab} />
 		</div>
 	);
 }

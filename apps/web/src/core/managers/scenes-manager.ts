@@ -33,15 +33,18 @@ export class ScenesManager {
 	async createScene({
 		name,
 		isMain = false,
+		copyOf,
 	}: {
 		name: string;
-		isMain: boolean;
+		isMain?: boolean;
+		/** The scene to start from, instead of an empty one. */
+		copyOf?: string;
 	}): Promise<string> {
 		if (!this.editor.project.getActive()) {
 			throw new Error("No active project");
 		}
 
-		const command = new CreateSceneCommand({ name, isMain });
+		const command = new CreateSceneCommand({ name, isMain, copyOf });
 		this.editor.command.execute({ command });
 		return command.getSceneId();
 	}

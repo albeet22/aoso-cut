@@ -11,7 +11,6 @@ import { FreezeFrameCommand } from "@/commands/timeline/element/freeze-frame";
 import { generateUUID } from "@/utils/id";
 import {
 	TICKS_PER_SECOND,
-	type MediaTime,
 	mediaTimeFromSeconds,
 	roundMediaTime,
 } from "@/wasm";

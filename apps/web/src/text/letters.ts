@@ -263,6 +263,17 @@ export function letterPose(frame: LetterFrame, index: number, count: number): Le
 
 /** Paragraph direction like dir="auto": the first letter that has a direction decides. */
 export function startsRightToLeft(line: string): boolean {
-	const m = /[A-Za-z\u00C0-\u024F\u0370-\u03FF\u0400-\u04FF]|[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/.exec(line);
-	return Boolean(m && /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/.test(m[0]));
+	return direction(line) === "rtl";
+}
+
+/** Letters only: Arabic digits and punctuation don't say which way a line reads. */
+function direction(line: string): "rtl" | "ltr" | null {
+	const m = /[A-Za-z\u00C0-\u024F\u0370-\u03FF\u0400-\u04FF]|[\u0590-\u065F\u066E-\u06EF\u06FA-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/.exec(line);
+	return m ? (/[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/.test(m[0]) ? "rtl" : "ltr") : null;
+}
+
+/** For each of a text's own lines: does it read from right to left? One without letters follows the rest. */
+export function paragraphDirections(content: string): boolean[] {
+	const whole = direction(content);
+	return content.split("\n").map((line) => (direction(line) ?? whole) === "rtl");
 }

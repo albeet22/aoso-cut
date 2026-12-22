@@ -16,6 +16,8 @@ import {
 } from "@/timeline/element-utils";
 import { AddTrackCommand, InsertElementCommand } from "@/commands/timeline";
 import { BatchCommand } from "@/commands";
+import { fitTextParams } from "@/text/fit";
+import { DEFAULTS } from "@/timeline/defaults";
 import type { Command } from "@/commands/base-command";
 import { computeDropTarget, getTrackAtY } from "@/timeline/components/drop-target";
 import { insertionPoint } from "@/timeline/magnet";
@@ -48,6 +50,7 @@ export interface DragDropConfig {
 	getTracksScrollEl: () => HTMLDivElement | null;
 	getActiveProjectFps: () => FrameRate | null;
 	getActiveProjectId: () => string | null;
+	getCanvasSize: () => { width: number; height: number };
 	getSceneTracks: () => SceneTracks;
 	getCurrentPlayheadTime: () => MediaTime;
 	getMediaAssets: () => MediaAsset[];
@@ -441,7 +444,10 @@ export class DragDropController {
 		const element = buildTextElement({
 			raw: {
 				name: dragData.name ?? "",
-				params: { content: dragData.content ?? "" },
+				params: fitTextParams({
+					params: { ...DEFAULTS.text.element.params, content: dragData.content ?? "" },
+					canvas: this.config.getCanvasSize(),
+				}),
 			},
 			startTime: target.xPosition,
 		});
