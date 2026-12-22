@@ -32,9 +32,15 @@ export function PanelView({
 			{...rest}
 		>
 			{!hideHeader && (
-				<div className="bg-background h-11 shrink-0 pl-3 pr-2 flex items-center justify-between border-b">
+				// The phone's sheet already carries the title: don't spend a second row on it.
+				<div
+					className={cn(
+						"bg-background h-11 shrink-0 pl-3 pr-2 flex items-center justify-between border-b",
+						!actions && "[[data-mobile-sheet]_&]:hidden",
+					)}
+				>
 					{title && (
-						<span className="text-muted-foreground text-sm">{title}</span>
+						<span className="text-muted-foreground text-sm [[data-mobile-sheet]_&]:invisible">{title}</span>
 					)}
 					{actions}
 				</div>

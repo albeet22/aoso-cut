@@ -66,7 +66,11 @@ export function TimelineTrackContent({
 			{/* eslint-disable-next-line jsx-a11y/no-static-element-interactions -- spatial gesture surface; the wrapping <button> handles keyboard track selection, this <div> only forwards background clicks for box-select / deselect. */}
 			<div
 				className="relative h-full min-w-full"
-				style={{ zIndex: TIMELINE_LAYERS.trackContent }}
+				style={{
+					// The track a clip is dragged from goes over the others, so the clip isn't lost under them.
+					zIndex:
+						TIMELINE_LAYERS.trackContent + (dragView.kind === "dragging" && dragView.trackId === track.id ? 1 : 0),
+				}}
 				onMouseUp={(event) => {
 					if (event.target !== event.currentTarget) return;
 					if (shouldIgnoreClick?.()) return;

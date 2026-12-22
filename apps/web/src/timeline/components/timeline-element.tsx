@@ -379,8 +379,13 @@ export function TimelineElement({
 			<ContextMenu>
 				<ContextMenuTrigger asChild>
 					<div
-						className="absolute top-0 select-none"
+						className={cn(
+							"absolute top-0 select-none",
+							// Held in the hand: over its neighbours, and see-through enough to aim.
+							isBeingDragged && "opacity-85 drop-shadow-lg",
+						)}
 						style={{
+							zIndex: isBeingDragged ? 2 : isSelected ? 1 : undefined,
 							left: `${elementLeft}px`,
 							width: `${elementWidth}px`,
 							height:

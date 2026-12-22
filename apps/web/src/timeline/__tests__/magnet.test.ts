@@ -70,6 +70,28 @@ describe("magnetic main track", () => {
 		expect(others(next)).toEqual({ tb: 11 });
 	});
 
+	test("speeding a clip up keeps every caption on its words", () => {
+		const cap = (n: number, start: number) => el(`c${n}`, start, 1, "text", `Caption ${n}`);
+		const before = scene([{ ...el("a", 0, 10), mediaId: "m" } as TimelineElement, { ...el("b", 10, 5), mediaId: "n" } as TimelineElement], [cap(1, 2), cap(2, 8), cap(3, 12)]);
+		const fast = { ...(before.main.elements[0] as TimelineElement), duration: 5 * S, retime: { rate: 2 } } as TimelineElement;
+		const after = { ...before, main: { ...before.main, elements: [fast, before.main.elements[1]] } } as SceneTracks;
+		const next = settleMainTrack({ before, after });
+		expect(layout(next.main.elements as TimelineElement[])).toEqual({ a: 0, b: 5 });
+		expect(others(next)).toEqual({ c1: 1, c2: 4, c3: 7 });
+	});
+
+	test("a freeze frame in the middle moves what comes after it, in the same clip too", () => {
+		const before = scene([{ ...el("a", 0, 10), mediaId: "m" } as TimelineElement], [el("t1", 2, 1, "text"), el("t2", 6, 1, "text")]);
+		const after = scene(
+			[
+				{ ...el("a", 0, 5), mediaId: "m", trimEnd: 5 * S } as TimelineElement,
+				{ ...el("still", 5, 3, "image"), mediaId: "pic" } as TimelineElement,
+				{ ...el("a2", 8, 5), mediaId: "m", trimStart: 5 * S } as TimelineElement,
+			],
+		);
+		expect(others(settleMainTrack({ before, after: { ...after, overlay: before.overlay } }))).toEqual({ t1: 2, t2: 9 });
+	});
+
 	test("nothing changes for edits off the main track", () => {
 		const before = scene(ABC(), [el("t", 1, 2, "text")]);
 		const after = { ...before, overlay: [] };

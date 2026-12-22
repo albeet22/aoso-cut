@@ -194,7 +194,7 @@ export function MobileEditorLayout({ preview }: { preview: React.ComponentProps<
 					className="bg-background absolute inset-x-0 bottom-[76px] z-40 flex h-[58%] flex-col rounded-t-2xl border-t shadow-[0_-8px_30px_rgba(0,0,0,0.25)]"
 					data-mobile-sheet
 				>
-					<div className="flex h-11 shrink-0 items-center justify-between px-3">
+					<div className="flex h-11 shrink-0 items-center justify-between px-3" data-rtl-region>
 						<span className="text-sm font-semibold">{title}</span>
 						<button
 							type="button"

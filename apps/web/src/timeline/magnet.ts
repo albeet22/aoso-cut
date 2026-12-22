@@ -8,9 +8,10 @@
  *
  * Gaps that were already there stay: only space the edit itself opened closes.
  */
-import { getClipTimeAtSourceTime } from "@/retime";
+import { getClipTimeAtSourceTime, getSourceTimeAtClipTime } from "@/retime";
 import { generateUUID } from "@/utils/id";
 import { roundMediaTime, TICKS_PER_SECOND } from "@/wasm";
+import { isRetimableElement } from "./element-utils";
 import type { SceneTracks, TimelineElement, TimelineTrack } from "./types";
 
 interface Span {
@@ -28,6 +29,9 @@ const spanOf = (element: TimelineElement): Span => ({
 const byStart = (a: TimelineElement, b: TimelineElement) => a.startTime - b.startTime;
 const at = <T extends TimelineElement>(element: T, start: number): T =>
 	start === element.startTime ? element : { ...element, startTime: roundMediaTime({ time: Math.max(0, start) }) };
+
+const endOf = (elements: TimelineElement[]) =>
+	elements.reduce((end, element) => Math.max(end, element.startTime + element.duration), 0);
 
 /** Captions made from speech say what the footage under them says. */
 export function isCaptionClip(element: TimelineElement): boolean {
@@ -57,16 +61,38 @@ export function vacatedSpans(before: Span[], after: Span[]): Span[] {
 	return merged.filter((span) => span.end > span.start);
 }
 
-/** How far the footage of a main clip moved on the timeline (its trim start may have changed too). */
-function contentShift(before: TimelineElement, after: TimelineElement): number {
-	const trimmed = after.trimStart - before.trimStart;
-	const retime = "retime" in after ? after.retime : undefined;
-	const trimmedOnTimeline =
-		trimmed === 0
-			? 0
-			: Math.sign(trimmed) * getClipTimeAtSourceTime({ sourceTime: Math.abs(trimmed), retime });
-	return after.startTime - before.startTime - trimmedOnTimeline;
+/**
+ * Where the picture seen at `time` before the edit is afterwards, on the main
+ * track: through moves, trims, splits, a freeze frame or a change of speed.
+ * Null when there was no clip there; "gone" when that footage was cut away.
+ */
+function footageAt({
+	time,
+	beforeMain,
+	afterMain,
+}: {
+	time: number;
+	beforeMain: TimelineElement[];
+	afterMain: TimelineElement[];
+}): number | "gone" | null {
+	const host = beforeMain.find((element) => time >= element.startTime && time < element.startTime + element.duration);
+	if (!host) return null;
+	const known = new Set(beforeMain.map((element) => element.id));
+	const source = host.trimStart + getSourceTimeAtClipTime({ clipTime: time - host.startTime, retime: retimeOf(host) });
+	const now = afterMain.find((element) => {
+		const isPiece = element.id === host.id || (!known.has(element.id) && mediaOf(element) === mediaOf(host));
+		if (!isPiece) return false;
+		const span = getSourceTimeAtClipTime({ clipTime: element.duration, retime: retimeOf(element) });
+		return source >= element.trimStart - 1 && source < element.trimStart + span;
+	});
+	if (!now) return "gone";
+	return (
+		now.startTime + getClipTimeAtSourceTime({ sourceTime: Math.max(0, source - now.trimStart), retime: retimeOf(now) })
+	);
 }
+
+const retimeOf = (element: TimelineElement) => (isRetimableElement(element) ? element.retime : undefined);
+const mediaOf = (element: TimelineElement) => ("mediaId" in element ? element.mediaId : null);
 
 /**
  * After an edit: closes the space it opened on the main track and moves what
@@ -84,13 +110,13 @@ export function settleMainTrack({
 	const afterMain = after.main.elements as TimelineElement[];
 
 	const gaps = vacatedSpans(beforeMain.map(spanOf), afterMain.map(spanOf));
-	const afterById = new Map(afterMain.map((element) => [element.id, element]));
-	const pushed = beforeMain.flatMap((element) => {
-		const now = afterById.get(element.id);
-		const shift = now ? contentShift(element, now) : 0;
-		return shift === 0 ? [] : [{ span: spanOf(element), shift }];
+	const grewBy = Math.max(0, endOf(afterMain) - endOf(beforeMain));
+	const isShifted = beforeMain.some((element) => afterMain.find((now) => now.id === element.id)?.startTime !== element.startTime);
+	const isRetimed = beforeMain.some((element) => {
+		const now = afterMain.find((item) => item.id === element.id);
+		return now !== undefined && retimeOf(now) !== retimeOf(element);
 	});
-	if (gaps.length === 0 && pushed.length === 0) return after;
+	if (gaps.length === 0 && grewBy === 0 && !isShifted && !isRetimed) return after;
 
 	const closedBefore = (time: number) =>
 		gaps.reduce((sum, gap) => sum + Math.max(0, Math.min(time, gap.end) - gap.start), 0);
@@ -105,15 +131,18 @@ export function settleMainTrack({
 	);
 	const follow = (element: TimelineElement): TimelineElement | null => {
 		if (!untouched.has(element)) return element;
-		const span = spanOf(element);
-		// Speech that was cut out takes its captions with it.
-		if (isCaptionClip(element) && gaps.some((gap) => gap.start <= span.start && gap.end >= span.end)) {
-			return null;
+		const place = footageAt({ time: element.startTime, beforeMain, afterMain });
+		if (place === "gone" && isCaptionClip(element)) {
+			// Speech that was cut out takes its captions with it.
+			const last = footageAt({ time: element.startTime + element.duration - 1, beforeMain, afterMain });
+			if (last === "gone") return null;
 		}
-		const host = pushed.find((item) => span.start >= item.span.start && span.start < item.span.end);
-		const lastPushed = pushed.length > 0 ? pushed.reduce((a, b) => (b.span.end > a.span.end ? b : a)) : null;
-		const moved = host?.shift ?? (lastPushed && span.start >= lastPushed.span.end ? lastPushed.shift : 0);
-		const start = span.start + moved;
+		const start =
+			place === null
+				? element.startTime + (element.startTime >= endOf(beforeMain) ? grewBy : 0)
+				: place === "gone"
+					? element.startTime
+					: place;
 		return at(element, start - closedBefore(start));
 	};
 	return mapOthers({ tracks: { ...after, main }, update: follow });
