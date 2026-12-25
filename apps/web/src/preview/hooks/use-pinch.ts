@@ -16,7 +16,8 @@ type Point = { x: number; y: number };
 
 /**
  * Two fingers on the picture size, turn and move the clip in hand, or the one
- * under them. Everything else on the picture waits until they are lifted.
+ * under them. Only the second finger's touch is kept from everything else: the
+ * long press that opens the menu has to see them move.
  */
 export function usePinch({ isOff, cancelDrag }: { isOff: boolean; cancelDrag: () => void }) {
 	const editor = useEditor();
@@ -75,7 +76,8 @@ export function usePinch({ isOff, cancelDrag }: { isOff: boolean; cancelDrag: ()
 			const from: Fingers = [first[1], second[1]];
 			const target = findTarget(from);
 			if (!target) return;
-			event.currentTarget.setPointerCapture(event.pointerId);
+			// Wherever the fingers go from here, they belong to this pinch.
+			for (const [id] of [first, second]) event.currentTarget.setPointerCapture(id);
 			editor.selection.setSelectedElements({
 				elements: [{ trackId: target.trackId, elementId: target.elementId }],
 			});
@@ -85,7 +87,6 @@ export function usePinch({ isOff, cancelDrag }: { isOff: boolean; cancelDrag: ()
 			if (!touches.current.has(event.pointerId)) return;
 			const at = place(event);
 			if (at) touches.current.set(event.pointerId, at);
-			if (isSpent.current) event.stopPropagation();
 			const pinching = held.current;
 			if (!pinching) return;
 			const a = touches.current.get(pinching.ids[0]);
@@ -134,7 +135,6 @@ export function usePinch({ isOff, cancelDrag }: { isOff: boolean; cancelDrag: ()
 
 	function lift(event: PointerEvent, keep: boolean) {
 		if (!touches.current.delete(event.pointerId)) return;
-		if (isSpent.current) event.stopPropagation();
 		if (held.current?.ids.includes(event.pointerId)) drop(keep);
 		if (touches.current.size === 0) isSpent.current = false;
 	}

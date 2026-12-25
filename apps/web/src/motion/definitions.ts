@@ -9,6 +9,7 @@
  * applies both through one code path.
  */
 import type { TransitionFrame } from "@/transitions/definitions";
+import { SPACE_ENTERS, SPACE_LOOPS } from "./space-presets";
 
 export type MotionKind = "in" | "out" | "loop";
 
@@ -325,7 +326,12 @@ const ENTERS: Enter[] = [
 	},
 ];
 
+ENTERS.push(...SPACE_ENTERS);
+
 const OUT_NAMES: Record<string, string> = {
+	"3d-stand-up": "Lie down",
+	"3d-fly": "Fly away",
+	"3d-side": "To the side",
 	"slide-left": "Slide to left",
 	"slide-right": "Slide to right",
 	"slide-up": "Slide up",
@@ -519,6 +525,16 @@ const LOOP_PRESETS: MotionPreset[] = [
 		frame: (_p, t, s) => ({ scale: 1.12, dx: 0.04 * Math.sin(t * s * 0.35) }),
 	},
 ];
+
+LOOP_PRESETS.push(
+	...SPACE_LOOPS.map(({ id, name, keywords, at }): MotionPreset => ({
+		id: `loop-${id}`,
+		name,
+		kind: "loop",
+		keywords,
+		frame: (_p, t, speed) => at(t, speed),
+	})),
+);
 
 export const MOTION_PRESETS: MotionPreset[] = [...IN_PRESETS, ...OUT_PRESETS, ...LOOP_PRESETS];
 

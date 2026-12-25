@@ -452,10 +452,12 @@ export function TimelineElement({
 							Duplicate
 						</ActionMenuItem>
 					)}
-					<ActionMenuItem action="copy-look" icon={<HugeiconsIcon icon={PaintBrush02Icon} />}>
-						Copy look
-					</ActionMenuItem>
-					{hasLook && (
+					{element.type !== "effect" && (
+						<ActionMenuItem action="copy-look" icon={<HugeiconsIcon icon={PaintBrush02Icon} />}>
+							Copy look
+						</ActionMenuItem>
+					)}
+					{hasLook && element.type !== "effect" && (
 						<ActionMenuItem action="paste-look" icon={<HugeiconsIcon icon={PaintBrush01Icon} />}>
 							Paste look
 						</ActionMenuItem>

@@ -16,8 +16,8 @@ const RUSH: Ease = [0.7, 0, 0.84, 0];
 
 type Name = "x" | "y" | "dolly" | "zoom" | "roll" | "turnX" | "turnY" | "focus" | "blur" | "shake";
 
-export type MoveGroup = "Glide" | "Circle" | "Energy" | "Focus";
-export const MOVE_GROUPS = (["Glide", "Circle", "Energy", "Focus"] as const).map((group) => ({ key: group, title: group }));
+export type MoveGroup = "Glide" | "Orbit" | "Energy" | "Focus";
+export const MOVE_GROUPS = (["Glide", "Orbit", "Energy", "Focus"] as const).map((group) => ({ key: group, title: group }));
 
 export interface CameraMove {
 	id: string;
@@ -55,13 +55,13 @@ export const CAMERA_MOVES: CameraMove[] = [
 	move("Glide", "drift", "Drift", "float calm slow", {
 		keys: { x: [[0, -0.03], [0.5, 0.03], [1, -0.01]], y: [[0, 0.02], [0.5, -0.01], [1, 0.02]], turnY: [[0, -6], [0.5, 5], [1, -2]], dolly: fromTo(0.04, 0.12) },
 	}),
-	move("Circle", "circle-right", "Circle right", "orbit around 3d", { still: { dolly: 0.06 }, keys: { turnY: fromTo(-24, 24) } }),
-	move("Circle", "circle-left", "Circle left", "orbit around 3d", { still: { dolly: 0.06 }, keys: { turnY: fromTo(24, -24) } }),
-	move("Circle", "over-the-top", "Over the top", "orbit above 3d", { still: { dolly: 0.06 }, keys: { turnX: fromTo(26, -16) } }),
-	move("Circle", "swing-in", "Swing in", "door open enter 3d", { keys: { turnY: fromTo(62, 0), dolly: fromTo(-0.35, 0) }, ease: LAND }),
-	move("Circle", "spiral", "Spiral in", "spin orbit 3d", { keys: { turnY: fromTo(-30, 0), turnX: fromTo(18, 0), roll: fromTo(-14, 0), dolly: fromTo(-0.2, 0.14) } }),
-	move("Circle", "tilt-over", "Lean over", "dutch roll", { still: { dolly: 0.12 }, keys: { roll: fromTo(-7, 7) } }),
-	move("Circle", "full-turn", "Full turn", "spin roll 360", { keys: { roll: fromTo(0, 360) } }),
+	move("Orbit", "circle-right", "Orbit right", "orbit around 3d", { still: { dolly: 0.06 }, keys: { turnY: fromTo(-24, 24) } }),
+	move("Orbit", "circle-left", "Orbit left", "orbit around 3d", { still: { dolly: 0.06 }, keys: { turnY: fromTo(24, -24) } }),
+	move("Orbit", "over-the-top", "Over the top", "orbit above 3d", { still: { dolly: 0.06 }, keys: { turnX: fromTo(26, -16) } }),
+	move("Orbit", "swing-in", "Swing in", "door open enter 3d", { keys: { turnY: fromTo(62, 0), dolly: fromTo(-0.35, 0) }, ease: LAND }),
+	move("Orbit", "spiral", "Spiral in", "spin orbit 3d", { keys: { turnY: fromTo(-30, 0), turnX: fromTo(18, 0), roll: fromTo(-14, 0), dolly: fromTo(-0.2, 0.14) } }),
+	move("Orbit", "tilt-over", "Lean over", "dutch roll", { still: { dolly: 0.12 }, keys: { roll: fromTo(-7, 7) } }),
+	move("Orbit", "full-turn", "Full turn", "spin roll 360", { keys: { roll: fromTo(0, 360) } }),
 	move("Energy", "hand", "Hand held", "shake documentary walk", { still: { shake: 0.45, dolly: 0.05 } }),
 	move("Energy", "rough", "Running", "shake strong action", { still: { shake: 1, dolly: 0.09 } }),
 	move("Energy", "crash", "Crash zoom", "fast punch whip", { keys: { zoom: [[0, 1], [0.45, 1.04], [0.62, 1.9], [1, 2]] }, ease: RUSH }),

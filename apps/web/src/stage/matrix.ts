@@ -184,6 +184,12 @@ export function slopeAt(h: Homography, x: number, y: number): [number, number, n
 	];
 }
 
+/** Whether the viewer sees the layer from behind. Mirrored layers show their front mirrored. */
+export function isSeenFromBehind(h: Homography, isMirrored: boolean): boolean {
+	const slope = slopeAt(h, 0, 0);
+	return slope !== null && slope[0] * slope[3] - slope[1] * slope[2] < 0 !== isMirrored;
+}
+
 /**
  * The plain transform that looks the same from the front, or null when the
  * layer is turned away or sheared, so its corners need placing one by one.

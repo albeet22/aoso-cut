@@ -2,6 +2,8 @@ import { compositorUses, noteCompositorUse } from "./compositor/usage";
 import { getAndroid } from "@/android/bridge";
 import type { FrameRate } from "opencut-wasm";
 import type { AnyBaseNode } from "./nodes/base-node";
+import { limitLooks } from "@/stage/engine";
+import { isPhoneLayout } from "@/utils/phone";
 import { createCanvasSurface } from "./canvas-utils";
 import { buildFrameDescriptor } from "./compositor/frame-descriptor";
 import { wasmCompositor } from "./compositor/wasm-compositor";
@@ -107,6 +109,7 @@ export class CanvasRenderer {
 			width: this.width,
 			height: this.height,
 		});
+		limitLooks(isCompositorExporting() ? null : isPhoneLayout() ? 14 : 24);
 		measureSpanSync({
 			name: "syncTextures",
 			fn: () => wasmCompositor.syncTextures(textures),

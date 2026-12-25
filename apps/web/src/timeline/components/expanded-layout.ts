@@ -55,7 +55,7 @@ const PROPERTY_LABELS: Partial<Record<string, string>> = {
 	"filter.warmth": "Warmth",
 	"filter.hue": "Hue",
 	"filter.fade": "Faded look",
-	"style.radius": "Rounded corners",
+	"style.radius": "Corners",
 	"style.border": "Border",
 	"style.shadowBlur": "Shadow softness",
 	"style.shadowDistance": "Shadow distance",

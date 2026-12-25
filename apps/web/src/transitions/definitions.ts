@@ -10,6 +10,7 @@
  * each of the two clips is modified.
  */
 
+import { SPACE_TRANSITIONS } from "./space-definitions";
 import { MORE_TRANSITIONS } from "./more-definitions";
 import { EXTRA_TRANSITIONS } from "./extra-definitions";
 import { SHAPE_TRANSITIONS } from "./shape-definitions";
@@ -26,6 +27,14 @@ export interface TransitionFrame {
 	scaleY?: number;
 	/** Extra rotation in degrees. */
 	rotate?: number;
+	/** Turned in space, in degrees: up (above zero) or down, and to the side. */
+	turnX?: number;
+	turnY?: number;
+	/** How far behind the frame it is (in front below zero), in widths and in heights of the frame. */
+	away?: number;
+	awayDown?: number;
+	/** Not drawn while its back is towards the viewer, like a side of a box. */
+	oneSided?: boolean;
 	/** Opacity multiplier. */
 	opacity?: number;
 	/** Blur strength (Gaussian sigma in px at a 1920px-wide frame). */
@@ -37,7 +46,7 @@ export interface TransitionFrame {
 	overlay?: { color: string; opacity: number };
 }
 
-export type TransitionGroup = "basic" | "slide" | "zoom" | "wipe" | "shape" | "fx";
+export type TransitionGroup = "basic" | "slide" | "zoom" | "space" | "wipe" | "shape" | "fx";
 
 export interface TransitionDefinition {
 	id: string;
@@ -52,6 +61,7 @@ export const TRANSITION_GROUPS: Array<{ key: TransitionGroup; title: string }> =
 	{ key: "basic", title: "Basic" },
 	{ key: "slide", title: "Slide & push" },
 	{ key: "zoom", title: "Zoom & spin" },
+	{ key: "space", title: "3D" },
 	{ key: "wipe", title: "Wipes" },
 	{ key: "shape", title: "Shapes" },
 	{ key: "fx", title: "Effects" },
@@ -958,6 +968,7 @@ add({
 for (const def of SHAPE_TRANSITIONS) add(def);
 for (const def of MORE_TRANSITIONS) add(def);
 for (const def of EXTRA_TRANSITIONS) add(def);
+for (const def of SPACE_TRANSITIONS) add(def);
 
 /**
  * These draw the same as another one. They are not offered any more, but a

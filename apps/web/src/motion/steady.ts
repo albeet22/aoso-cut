@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 // Copyright (C) 2026 AWS ALRAMMAHI
+import { focalLength } from "@/stage/matrix";
 import { getMotionPreset } from "./definitions";
 
 const known = new Map<string, number>();
@@ -24,6 +25,15 @@ export function steadyScale({ type, speed = 1, width, height }: { type: string |
 		// The turned frame's corners must still lie inside the picture.
 		const across = (width * Math.cos(angle) + height * Math.sin(angle)) / width + Math.abs(frame.dx ?? 0) * 2;
 		const down = (height * Math.cos(angle) + width * Math.sin(angle)) / height + Math.abs(frame.dy ?? 0) * 2;
+		if (frame.turnX || frame.turnY || frame.away) {
+			// The edge that turns away comes nearer the middle and looks smaller.
+			const short = (degrees: number, half: number) => {
+				const turn = (Math.abs(degrees) * Math.PI) / 180;
+				return (1 + (half * Math.sin(turn)) / focalLength({ width, height })) / Math.max(0.01, Math.cos(turn));
+			};
+			const back = 1 + (Math.max(0, frame.away ?? 0) * width) / focalLength({ width, height });
+			needed = Math.max(needed, back * short(frame.turnY ?? 0, width / 2) * short(frame.turnX ?? 0, height / 2));
+		}
 		if (sx > 0.01 && sy > 0.01) needed = Math.max(needed, across / sx, down / sy);
 	}
 	// A loop that is meant to leave the frame is left alone.

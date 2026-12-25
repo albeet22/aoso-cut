@@ -3,11 +3,11 @@
 import type { Transform } from "@/rendering";
 import { lensOf } from "./camera";
 import { looksFor, MOMENTS, type StageLayer } from "./engine";
-import { flatTransform, type FrameSize, type Homography, measuredFrom, project } from "./matrix";
-import { type Rig, seenThrough, viewAt } from "./rig";
+import { flatTransform, type FrameSize, type Homography, measuredFrom, multiply, type Placement, placementOf, project } from "./matrix";
+import { type Rig, seenThrough, type View, viewAt } from "./rig";
 
 /** How a layer that cannot be placed flat gets onto the frame. */
-export type Flight = Pick<StageLayer, "flight" | "looks" | "focus">;
+export type Flight = Pick<StageLayer, "flight" | "looks" | "focus" | "card">;
 
 export type Placed =
 	/** Flat after all: placed by this transform. */
@@ -32,6 +32,7 @@ export function placeLayer({
 	plane,
 	middle,
 	always = false,
+	cardAt,
 }: {
 	rig: Rig | undefined;
 	/** The layer's own transform now, and at another moment (null outside its time). */
@@ -48,13 +49,23 @@ export function placeLayer({
 	middle?: { x: number; y: number };
 	/** Wanted as a flight even if it could be placed flat. */
 	always?: boolean;
+	/**
+	 * Moves the whole frame as if it were a card, with only what the layer
+	 * shows of itself on it: a side of a cube is as large as the frame.
+	 */
+	cardAt?: (time: number) => Placement;
 }): Placed | undefined {
-	if (!always && !rig && !own.turnX && !own.turnY && !own.depth && motionBlur <= 0) return undefined;
-	const view = viewAt(rig, time, frame);
+	if (!always && !cardAt && !rig && !own.turnX && !own.turnY && !own.depth && motionBlur <= 0) return undefined;
+	const viewFor = (moment: number): View => {
+		const view = viewAt(rig, moment, frame);
+		return cardAt ? { ...view, before: multiply(view.before, cardAt(moment)) } : view;
+	};
+	const view = viewFor(time);
+	const card = cardAt && cardOf(own, frame);
 	const fromOrigin = seenThrough(view, own, frame);
 	const fromMiddle = (h: Homography) => (middle ? measuredFrom(h, middle.x, middle.y) : h);
 	const now = fromMiddle(fromOrigin);
-	const at = (moment: number) => fromMiddle(seenThrough(viewAt(rig, moment, frame), transformAt(moment) ?? own, frame));
+	const at = (moment: number) => fromMiddle(seenThrough(viewFor(moment), transformAt(moment) ?? own, frame));
 	const focus = view.pose ? lensOf(view.pose, frame) : undefined;
 
 	if (motionBlur > 0) {
@@ -70,7 +81,7 @@ export function placeLayer({
 				if (part === 1) return last;
 				return part === 0.5 ? now : at(time + (part - 0.5) * open);
 			});
-			return { flight: { flight, looks, focus } };
+			return { flight: { flight, looks, focus, card } };
 		}
 	}
 
@@ -78,6 +89,13 @@ export function placeLayer({
 	if (corners.every((corner) => corner === null)) return null;
 	const transform = flatTransform(fromOrigin, frame);
 	const isSharp = !focus || Math.abs(1 / now[8] - focus.sharp) * focus.blur < 0.4;
-	if (transform && isSharp && !always) return { transform };
-	return { flight: { flight: [now], looks: 1, focus } };
+	if (transform && isSharp && !always && !card) return { transform };
+	return { flight: { flight: [now], looks: 1, focus, card } };
+}
+
+/** How a flat layer lies on a card as large as the frame; a layer turned on its own is not cut to it. */
+function cardOf({ turnX, turnY, depth, ...flat }: Transform, frame: FrameSize): StageLayer["card"] {
+	if (turnX || turnY || depth) return undefined;
+	const m = placementOf(flat);
+	return { size: frame, onCard: [m[0], m[1], m[3], m[4], m[5], m[7], 0, 0, 1] };
 }

@@ -20,6 +20,8 @@ const isDrawn = (frame: TransitionFrame) => (frame.opacity ?? 1) > 0.001;
 
 /** Whether a frame-filling clip, moved this way, still covers this place (from the centre). */
 function covers(frame: TransitionFrame, x: number, y: number): boolean {
+	// Turned away or farther back, it no longer reaches every edge.
+	if (Math.abs(frame.turnX ?? 0) + Math.abs(frame.turnY ?? 0) > 1 || (frame.away ?? 0) + (frame.awayDown ?? 0) > 0.01) return false;
 	const scale = frame.scale ?? 1;
 	const scaleX = Math.abs(scale * (frame.scaleX ?? 1));
 	const scaleY = Math.abs(scale * (frame.scaleY ?? 1));

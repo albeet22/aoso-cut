@@ -24,6 +24,8 @@ export interface StageLayer {
 	looks: number;
 	/** What is sharp (one over the distance), and how soft the rest gets in pixels. */
 	focus?: { sharp: number; blur: number };
+	/** The part of it that lies on a card of this size, and how its own units lie on that card. */
+	card?: { size: FrameSize; onCard: Homography };
 	/** Goes on for ever around its edges, turned over at each one or not. */
 	edges?: Edges;
 	/** Give how bright the layer is instead of its colours, as see-through white. */
@@ -34,6 +36,12 @@ export interface StageLayer {
 export const MOMENTS = 9;
 /** Looks per pixel at most: along the flight and across the lens at once. */
 const MAX_LOOKS = 48;
+let mostLooks = MAX_LOOKS;
+
+/** While editing, a little grain in a blur is fine if the picture keeps up; an export gets every look. */
+export function limitLooks(most: number | null): void {
+	mostLooks = Math.min(MAX_LOOKS, most ?? MAX_LOOKS);
+}
 
 const VERTEX = `#version 300 es
 in vec2 corner;
@@ -50,6 +58,8 @@ uniform float height;
 uniform vec2 focus;
 uniform bool light;
 uniform bool endless;
+uniform mat3 card;
+uniform vec2 cardSize;
 out vec4 color;
 
 void main() {
@@ -79,6 +89,11 @@ void main() {
 		vec2 dx = spread * (to[0].xy - q * to[0].z) / p.z;
 		vec2 dy = spread * (to[1].xy - q * to[1].z) / p.z;
 		vec2 inside = endless ? vec2(1.0) : clamp((plane * 0.5 - abs(q)) / max(abs(dx) + abs(dy), vec2(1e-6)) + 0.5, 0.0, 1.0);
+		if (cardSize.x > 0.0) {
+			vec2 on = (card * vec3(q, 1.0)).xy;
+			vec2 step = abs(mat2(card) * dx) + abs(mat2(card) * dy);
+			inside *= clamp((cardSize * 0.5 - abs(on)) / max(step, vec2(1e-6)) + 0.5, 0.0, 1.0);
+		}
 		if (inside.x * inside.y <= 0.0) continue;
 		sum += textureGrad(layer, q / plane + 0.5, dx / plane, dy / plane) * inside.x * inside.y;
 	}
@@ -87,7 +102,7 @@ void main() {
 }`;
 
 type GL = WebGL2RenderingContext;
-type Uniform = "endless" | "back" | "moments" | "looks" | "plane" | "height" | "focus" | "light" | "layer";
+type Uniform = "card" | "cardSize" | "endless" | "back" | "moments" | "looks" | "plane" | "height" | "focus" | "light" | "layer";
 
 interface Engine {
 	canvas: OffscreenCanvas;
@@ -148,7 +163,7 @@ function createEngine(): Engine | null {
 		const most = gl.getParameter(smooth.MAX_TEXTURE_MAX_ANISOTROPY_EXT) as number;
 		gl.texParameterf(gl.TEXTURE_2D, smooth.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, most));
 	}
-	const names: Uniform[] = ["endless", "back", "moments", "looks", "plane", "height", "focus", "light", "layer"];
+	const names: Uniform[] = ["card", "cardSize", "endless", "back", "moments", "looks", "plane", "height", "focus", "light", "layer"];
 	const uniforms = Object.fromEntries(names.map((name) => [name, gl.getUniformLocation(program, name)]));
 	return {
 		canvas,
@@ -179,7 +194,7 @@ function columns(h: Homography): number[] {
 
 /** A soft lens needs many looks whatever the layer does. */
 function countLooks({ focus, looks }: StageLayer): number {
-	return Math.min(MAX_LOOKS, focus && focus.blur > 0 ? Math.max(32, looks) : Math.max(1, looks));
+	return Math.min(mostLooks, focus && focus.blur > 0 ? Math.max(32, looks) : Math.max(1, looks));
 }
 
 type Target = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
@@ -222,6 +237,8 @@ export function drawStaged(ctx: Target, frame: FrameSize, layer: StageLayer): vo
 	const wrap = layer.edges === "mirror" ? gl.MIRRORED_REPEAT : layer.edges === "repeat" ? gl.REPEAT : gl.CLAMP_TO_EDGE;
 	gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap);
 	gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap);
+	gl.uniformMatrix3fv(uniforms.card, false, columns(layer.card?.onCard ?? [1, 0, 0, 0, 1, 0, 0, 0, 1]));
+	gl.uniform2f(uniforms.cardSize, layer.card?.size.width ?? 0, layer.card?.size.height ?? 0);
 	gl.uniform1i(uniforms.endless, layer.edges ? 1 : 0);
 	gl.uniform1i(uniforms.light, layer.light ? 1 : 0);
 	gl.uniform1i(uniforms.layer, 0);

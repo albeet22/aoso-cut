@@ -35,8 +35,8 @@ import { buildCssFilter } from "@/filters/definitions";
 import { isFilling } from "@/stage/camera";
 import { filterAt, fxAt, masksAt, styleAt } from "@/timeline/deep-settings";
 import { resolveMotionFrame } from "@/motion/runtime";
-import { withFrame } from "@/transitions/apply";
-import { slopeAt } from "@/stage/matrix";
+import { isTurned, withFrame } from "@/transitions/apply";
+import { isSeenFromBehind, placementOf, slopeAt } from "@/stage/matrix";
 import { type Flight, placeLayer } from "@/stage/place";
 import type { Transform } from "@/rendering";
 import { revealFrame } from "@/text/reveal";
@@ -196,7 +196,18 @@ function resolveVisualState({
 		animations: params.animations,
 		localTime,
 	});
-	const moved = withFrame({ transform: baseTransform, frame, width, height });
+	// A clip that fills the frame turns in space together with the frame.
+	const plane = planeOf({ width: sourceWidth, height: sourceHeight }, context.renderer);
+	const isCard =
+		state.frame !== null &&
+		isTurned(state.frame) &&
+		fillsFrame({
+			transform: baseTransform,
+			width: Math.abs(plane.width * baseTransform.scaleX),
+			height: Math.abs(plane.height * baseTransform.scaleY),
+			canvas: context.renderer,
+		});
+	const moved = withFrame({ transform: baseTransform, frame: isCard ? now.motionFrame : frame, width, height });
 	const own = steady ? steady(moved) : moved;
 	const opacity =
 		resolveOpacityAtTime({
@@ -223,7 +234,6 @@ function resolveVisualState({
 	if (isGone && !fills) {
 		return null;
 	}
-	const plane = planeOf({ width: sourceWidth, height: sourceHeight }, context.renderer);
 	// A camera that moves would show where the picture ends.
 	const edges =
 		params.edges ??
@@ -248,7 +258,7 @@ function resolveVisualState({
 					animations: params.animations,
 					localTime: then.state.clipTime,
 				}),
-				frame: then.frame,
+				frame: isCard ? then.motionFrame : then.frame,
 				width,
 				height,
 			});
@@ -260,8 +270,16 @@ function resolveVisualState({
 		frame: { width, height },
 		plane,
 		always: edges !== undefined,
+		...(isCard && {
+			cardAt: (time) =>
+				placementOf(
+					withFrame({ transform: PLAIN_TRANSFORM, frame: clipFrameAt(params, time)?.state.frame ?? state.frame, width, height }),
+				),
+		}),
 	});
 	if (placed === null) return null;
+	const middle = placed?.flight?.flight[placed.flight.flight.length >> 1];
+	const hidesBack = frame?.oneSided === true && middle !== undefined && isSeenFromBehind(middle, own.scaleX * own.scaleY < 0);
 	const transform = placed?.transform ?? own;
 	const effectWidth = Math.round(
 		Math.abs(sourceWidth * containScale * transform.scaleX),
@@ -286,7 +304,7 @@ function resolveVisualState({
 	return {
 		localTime,
 		transform,
-		opacity,
+		opacity: hidesBack ? 0 : opacity,
 		effectPasses,
 		transition: frame,
 		behind: fills ? state.behind : 0,
@@ -296,6 +314,8 @@ function resolveVisualState({
 		plane,
 	};
 }
+
+const PLAIN_TRANSFORM: Transform = { scaleX: 1, scaleY: 1, rotate: 0, position: { x: 0, y: 0 } };
 
 /** What transitions and clip animations do to a clip at `time`, or null outside its time. */
 function clipFrameAt(params: VisualNodeParams, time: number) {
@@ -313,6 +333,7 @@ function clipFrameAt(params: VisualNodeParams, time: number) {
 	});
 	return {
 		state,
+		motionFrame,
 		frame: state.frame && motionFrame ? mergeFrames(state.frame, motionFrame) : (state.frame ?? motionFrame),
 	};
 }

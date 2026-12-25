@@ -51,7 +51,7 @@ const FILTER_PARAMS: Record<"intensity" | keyof ColorAdjust, NumberParamDefiniti
 
 type StyleNumber = "radius" | "border" | "shadowBlur" | "shadowDistance";
 const STYLE_PARAMS: Record<StyleNumber, NumberParamDefinition> = {
-	radius: { key: "radius", label: "Rounded corners", ...percent, default: 0, min: 0, max: 100 },
+	radius: { key: "radius", label: "Corners", ...percent, default: 0, min: 0, max: 100 },
 	border: { key: "border", label: "Border", ...percent, default: 0, min: 0, max: 20 },
 	shadowBlur: { key: "shadowBlur", label: "Shadow softness", ...percent, default: 40, min: 0, max: 100 },
 	shadowDistance: { key: "shadowDistance", label: "Shadow distance", ...percent, default: 20, min: 0, max: 100 },

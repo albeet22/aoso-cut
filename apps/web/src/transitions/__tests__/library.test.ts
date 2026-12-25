@@ -29,7 +29,7 @@ test("every transition gives finite frames and a full last frame", () => {
 	for (const t of TRANSITIONS) {
 		for (const p of [0, 0.25, 0.5, 0.75, 1]) {
 			for (const side of [t.outgoing(p), t.incoming(p)]) {
-				for (const key of ["dx", "dy", "scale", "scaleX", "scaleY", "rotate", "opacity", "blurX", "blurY"] as const) {
+				for (const key of ["dx", "dy", "scale", "scaleX", "scaleY", "rotate", "turnX", "turnY", "away", "awayDown", "opacity", "blurX", "blurY"] as const) {
 					const v = side[key];
 					if (v !== undefined) expect(Number.isFinite(v)).toBe(true);
 				}

@@ -73,7 +73,7 @@ export function CropDialog() {
 	const close = () => useCropDialog.setState({ target: null });
 	return (
 		<Dialog open={target !== null} onOpenChange={(open) => !open && close()}>
-			<DialogContent className="max-w-3xl gap-4 pb-6" data-crop>
+			<DialogContent className="max-w-3xl grid-cols-1 gap-4 pb-6" data-crop>
 				<DialogHeader>
 					<DialogTitle>Crop</DialogTitle>
 					<DialogDescription className="sr-only">Drag the edges, or pick a shape.</DialogDescription>
@@ -167,6 +167,7 @@ function Cropper({ element, trackId, onClose }: Target & { onClose: () => void }
 		onClose();
 	};
 
+	const shape = picture ? picture.width / picture.height : 1;
 	const percent = (value: number) => `${value * 100}%`;
 	const box = { left: percent(crop.left), top: percent(crop.top), right: percent(crop.right), bottom: percent(crop.bottom) };
 	const isChosen = (choice: (typeof RATIOS)[number]["ratio"]) =>
@@ -174,12 +175,13 @@ function Cropper({ element, trackId, onClose }: Target & { onClose: () => void }
 
 	return (
 		<>
-			<div className="flex h-[min(52vh,30rem)] items-center justify-center px-6 sideways:h-[46vh]" dir="ltr">
+			<div className="px-6" dir="ltr">
+			<div className="flex h-[min(52vh,30rem)] items-center justify-center sideways:h-[46vh]" style={{ containerType: "size" }}>
 				{picture ? (
 					<div
 						ref={boxRef}
-						className="relative max-h-full max-w-full touch-none select-none"
-						style={{ aspectRatio: picture.width / picture.height, ...(picture.width >= picture.height ? { width: "100%" } : { height: "100%" }), maxWidth: `min(100%, calc(min(52vh, 30rem) * ${picture.width / picture.height}))` }}
+						className="relative shrink-0 touch-none select-none"
+						style={{ aspectRatio: shape, width: `min(100cqw, ${100 * shape}cqh)` }}
 					>
 						<canvas ref={canvasRef} className="size-full" />
 						<span className="pointer-events-none absolute inset-0 overflow-hidden">
@@ -222,6 +224,7 @@ function Cropper({ element, trackId, onClose }: Target & { onClose: () => void }
 				) : (
 					<p className="text-muted-foreground text-sm">{hasFailed ? "This clip's file can't be opened." : "Loading"}</p>
 				)}
+			</div>
 			</div>
 			<div className="scrollbar-hidden flex gap-1.5 overflow-x-auto px-6" dir="ltr">
 				{RATIOS.map((choice) => (

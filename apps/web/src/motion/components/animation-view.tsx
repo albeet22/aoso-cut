@@ -27,6 +27,8 @@ import {
 } from "@/motion/definitions";
 import { clampMotionSeconds } from "@/motion/runtime";
 import { usePreviewFrames } from "@/preview-art/frames";
+import { drawTurned } from "@/preview-art/layer";
+import { isTurned } from "@/transitions/apply";
 import { useGlobalSearch } from "@/search/search-store";
 import { makeMatcher } from "@/search/catalog";
 import { SearchFilterBanner } from "@/search/search-everything";
@@ -381,14 +383,18 @@ function drawPreview({ canvas, frame, picture }: { canvas: HTMLCanvasElement; fr
 	if (!l) return;
 	const blur = Math.max(frame.blurX ?? 0, frame.blurY ?? 0) * (w / 1920) * 3;
 	if (blur > 0.2) l.filter = `blur(${blur.toFixed(1)}px)`;
-	l.translate(w / 2 + (frame.dx ?? 0) * w, h / 2 + (frame.dy ?? 0) * h);
-	l.rotate(((frame.rotate ?? 0) * Math.PI) / 180);
-	const s = frame.scale ?? 1;
-	l.scale(s * (frame.scaleX ?? 1), s * (frame.scaleY ?? 1));
 	// The person's own clip, smaller than the screen so its path can be seen.
 	const cw = w * 0.56;
 	const ch = h * 0.56;
-	l.drawImage(picture, -cw / 2, -ch / 2, cw, ch);
+	if (isTurned(frame)) {
+		drawTurned({ ctx: l, picture, frame, width: w, height: h, size: { width: cw, height: ch } });
+	} else {
+		l.translate(w / 2 + (frame.dx ?? 0) * w, h / 2 + (frame.dy ?? 0) * h);
+		l.rotate(((frame.rotate ?? 0) * Math.PI) / 180);
+		const s = frame.scale ?? 1;
+		l.scale(s * (frame.scaleX ?? 1), s * (frame.scaleY ?? 1));
+		l.drawImage(picture, -cw / 2, -ch / 2, cw, ch);
+	}
 	l.setTransform(1, 0, 0, 1, 0, 0);
 	l.filter = "none";
 	if (frame.mask) {
