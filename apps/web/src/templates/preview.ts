@@ -12,7 +12,8 @@ import { applyClipFx } from "@/fx/engine";
 import { type ClipMotion, DEFAULT_LOOP_SPEED, getMotionPreset } from "@/motion/definitions";
 import { clampMotionSeconds } from "@/motion/runtime";
 import { steadyScale } from "@/motion/steady";
-import { drawLayer } from "@/preview-art/layer";
+import { drawLayer, drawTurned } from "@/preview-art/layer";
+import { isTurned } from "@/transitions/apply";
 import { drawText } from "@/preview-art/text";
 import type { TextElement } from "@/timeline";
 import { getTransitionDefinition, type TransitionFrame } from "@/transitions/definitions";
@@ -222,6 +223,20 @@ export function drawPlan({
 		const frame = motionAt(text.motion, local, text.seconds);
 		const opacity = Math.min(1, Math.max(0, frame.opacity ?? 1));
 		if (opacity <= 0.01) continue;
+		if (isTurned(frame)) {
+			// Written in the middle of a sheet of its own, which is then turned.
+			const sheet = document.createElement("canvas");
+			sheet.width = width;
+			sheet.height = height;
+			const own = sheet.getContext("2d");
+			if (!own) continue;
+			drawText({ ctx: own, params, canvas: plan.canvas, x: width / 2, y: height / 2, scale });
+			ctx.save();
+			ctx.globalAlpha = opacity;
+			drawTurned({ ctx, picture: sheet, frame: { ...frame, dy: (frame.dy ?? 0) + (text.y ?? 0.5) - 0.5 }, width, height });
+			ctx.restore();
+			continue;
+		}
 		ctx.save();
 		ctx.globalAlpha = opacity;
 		const x = width / 2 + (frame.dx ?? 0) * width;

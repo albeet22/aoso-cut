@@ -19,6 +19,8 @@ interface Theme {
 	fx?: { type: string; amount: number };
 	title: Bilingual;
 	ending: Bilingual;
+	/** How the title and the ending come in, if not with a pop and a fade. */
+	textIn?: [title: string, ending: string];
 	/** Sound at the start, and on every cut (optional). */
 	open?: string;
 	cut?: string;
@@ -84,6 +86,14 @@ const THEMES: Theme[] = [
 	{ id: "music-video", group: "energy", name: "Music video", hint: "Beat pulse, colour cycles and flashes", seconds: 1, transitions: ["x-flash-pink", "x-spin-zoom-in", "zoom-punch"], loops: ["loop-pulse"], fx: { type: "x-cycle-slow", amount: 0.4 }, title: say("gen-neon-pacifico-0", "New single", "ar-neon", "أغنية جديدة"), ending: say("neon-pink", "Out now", "ar-neon-green", "متوفرة الآن"), open: "beat-95-four-floor", scenes: ["stage", "city", "portrait"] },
 	{ id: "concert", group: "energy", name: "Concert", hint: "Strobes, colour lights and beat cuts", seconds: 1.2, transitions: ["x-flash-purple", "x-flash-blue", "zoom-punch"], loops: ["loop-pulse"], fx: { type: "x-pulse-120", amount: 0.7 }, title: say("gen-neon-audiowide-0", "LIVE", "ar-neon", "مباشر"), ending: say("neon-blue", "ENCORE", "ar-neon-green", "مرة أخرى!"), open: "beat-128-basic", cut: "kick-2", scenes: ["stage", "portrait", "city"] },
 	{ id: "party", group: "energy", name: "Party night", hint: "Neon, disco lights and strobes", seconds: 1.3, transitions: ["light-flash", "dip-purple", "spin-90"], loops: ["loop-pulse"], fx: { type: "disco", amount: 0.4 }, title: say("gen-neon-monoton-0", "PARTY", "ar-neon", "حفلة"), ending: say("neon-pink", "SEE YOU NEXT TIME", "ar-neon-green", "نراكم قريباً"), open: "beat-128-four-floor", scenes: ["stage", "balloons", "city"] },
+
+	// In space
+	{ id: "cube", group: "social", name: "Photo cube", hint: "Your pictures on the sides of a turning cube", seconds: 2.2, transitions: ["space-cube-left", "space-cube-up", "space-cube-right", "space-cube-down"], loops: ["loop-zoom-slow"], title: say("gen-outline-bebas-neue", "ALL SIDES", "gen-ar-lalezar-bold", "من كل الجهات"), ending: say("gen-label-montserrat", "Which side is yours?", "ar-caption", "أي وجه تختار؟"), textIn: ["in-3d-flip", "in-3d-flip-up"], open: "riser-1s-bright", cut: "whoosh-fast-airy-lr", scenes: ["city", "sea", "garden", "portrait"], keywords: ["3d", "مكعب"] },
+	{ id: "gallery", group: "travel", name: "Gallery walk", hint: "Walks from wall to wall past your pictures", seconds: 3, transitions: ["space-room-left", "space-room-left", "space-room-right"], loops: ["loop-zoom-slow", "loop-pan"], title: say("gen-elegant-playfair-display", "The exhibition", "gen-ar-aref-ruqaa-clean", "المعرض"), ending: say("gen-elegant-cinzel", "Come back soon", "ar-classic", "في انتظار زيارتكم"), textIn: ["in-3d-side", "in-fade"], open: "pad-64", scenes: ["portrait", "hills", "sea", "room"], keywords: ["3d", "معرض", "فن"] },
+	{ id: "flip-cards", group: "occasions", name: "Flip cards", hint: "Each picture turns over to the next", seconds: 2, transitions: ["space-card-left", "space-card-up", "space-card-right"], loops: ["loop-pulse"], title: say("bubble", "Guess who?", "ar-fun", "خمّن من؟"), ending: say("handwritten", "It was us all along", "x-ar-playpen-sans-arabic-clean", "كنّا نحن طوال الوقت"), textIn: ["in-3d-spin", "in-3d-flip"], cut: "click-2", scenes: ["balloons", "portrait", "garden"], keywords: ["3d", "بطاقات"] },
+	{ id: "album", group: "occasions", name: "Album shelf", hint: "Pictures slide by like records on a shelf", seconds: 2.4, transitions: ["space-shelf-left"], loops: ["loop-zoom-slow"], title: say("gen-label-poppins", "Our album", "gen-ar-reem-kufi-bold", "ألبومنا"), ending: say("handwritten", "More pages to come", "x-ar-playpen-sans-arabic-clean", "وما زالت الصفحات تكتب"), textIn: ["in-3d-side", "in-rise"], open: "arp-up-glass", cut: "swipe", scenes: ["room", "sea", "hills", "portrait"], keywords: ["3d", "ألبوم"] },
+	{ id: "hyperspace", group: "energy", name: "Fly through", hint: "Flies out of one picture and into the next", seconds: 1.6, transitions: ["space-fly-through", "space-fly-through", "space-fly-back"], loops: ["loop-zoom-slow"], fx: { type: "x-fringe-light", amount: 0.5 }, title: say("gen-neon-orbitron-0", "LET'S GO", "ar-neon", "هيا بنا"), ending: say("gen-outline-russo-one", "FASTER NEXT TIME", "gen-ar-changa-bold", "أسرع في المرة القادمة"), textIn: ["in-3d-fly", "in-3d-land"], open: "riser-2s-dark", cut: "whoosh-quick-dark-lr", scenes: ["city", "dunes", "stage"], keywords: ["3d", "سرعة"] },
+	{ id: "spin-show", group: "energy", name: "Spin show", hint: "Spins and tumbles on every cut", seconds: 1.5, transitions: ["space-spin", "space-tumble", "space-door-left"], loops: ["loop-pulse"], title: say("gen-outline-bungee", "SHOWTIME", "gen-ar-lalezar-bold", "حان وقت العرض"), ending: say("gen-sticker-anton", "TAKE A BOW", "gen-ar-changa-bold", "تصفيق حار"), textIn: ["in-3d-spin", "in-3d-tumble"], open: "beat-128-four-floor", cut: "hit-2", scenes: ["stage", "balloons", "city"], keywords: ["3d", "عرض"] },
 ];
 
 function plan(theme: Theme, count: number, { canvas, arabic }: TemplateOptions): TemplatePlan {
@@ -107,8 +117,8 @@ function plan(theme: Theme, count: number, { canvas, arabic }: TemplateOptions):
 		canvas,
 		clips,
 		texts: [
-			{ preset: title.preset, content: title.text, start: 0.2, seconds: titleLength, y, motion: { in: { type: "in-pop", duration: 0.45 }, out: { type: "out-fade", duration: 0.4 } } },
-			{ preset: ending.preset, content: ending.text, start: total - endLength, seconds: endLength, y: 0.5, motion: { in: { type: "in-fade", duration: 0.6 } } },
+			{ preset: title.preset, content: title.text, start: 0.2, seconds: titleLength, y, motion: { in: theme.textIn ? { type: theme.textIn[0], duration: 0.8 } : { type: "in-pop", duration: 0.45 }, out: { type: "out-fade", duration: 0.4 } } },
+			{ preset: ending.preset, content: ending.text, start: total - endLength, seconds: endLength, y: 0.5, motion: { in: { type: theme.textIn?.[1] ?? "in-fade", duration: 0.6 } } },
 		],
 		sounds: [
 			...(theme.open ? [{ id: theme.open, start: 0 }] : []),

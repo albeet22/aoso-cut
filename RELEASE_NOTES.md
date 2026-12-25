@@ -4,34 +4,52 @@
 
 Windows may show "Windows protected your PC" because the installer is not signed: click **More info → Run anyway**.
 
-## الجديد في 1.22.0
+## الجديد في 1.23.0
+
+**حركة في الفضاء**
+- كل مقطع ونص وملصق يدور في ثلاثة أبعاد ويبتعد أو يقترب، مع ضبابية حركة حقيقية.
+- كاميرا تصوّر كل المسارات التي تحتها: 26 حركة جاهزة (اقتراب، التفاف، يد محمولة، تقريب خاطف…)، وتركيز يجعل الخلفية ضبابية.
+- 24 انتقالًا ثلاثي الأبعاد (مكعب، غرفة، بطاقة، رف، باب…)، و24 حركة ثلاثية الأبعاد، و6 قوالب بها.
+
+**ربط الطبقات**
+- مقطع يتحرك مع مقطع آخر، وطبقة تحكم غير مرئية تحرّك عدة مقاطع معًا.
+- مقطع يظهر داخل شكل مقطع آخر أو نص، أو في أجزائه المضيئة.
+
+**التحرير**
+- قص الإطار بنسب جاهزة أو حرّة.
+- إطارات مفتاحية للأقنعة وقوة التأثيرات والفلتر والألوان والزوايا والظل.
+- نسخ مظهر مقطع ولصقه على مقاطع أخرى، جزءًا جزءًا.
+- التأثيرات تعمل على النصوص أيضًا.
+- تصدير بخلفية شفافة: فيديو WebM أو صور PNG.
+
+**الهاتف**
+- إصبعان على الصورة لتكبير المقطع وتدويره وتحريكه.
 
 **أُصلح**
-- أشرطة إعدادات المقطع (الألوان، قصّ الخلفية، استدارة الحواف، شفافية النص، معادل الصوت) كانت تظهر في المعاينة ولا تُحفظ ولا تدخل في الفيديو المُصدَّر. الآن تُحفظ.
-- انتقالات وحركات كانت تظهر سوداء (السحب السريع والانزلاق المموّه وغيرها)، وانتقالات كانت تترك فراغًا أسود حول الصورة.
-- نصوص وعناوين كانت تخرج عن الإطار الطولي، وقوالب كانت تأخذ شكلًا عريضًا في إطار طولي.
-- زر ملء الشاشة وأزرار أخرى لم تكن تعمل على الهاتف.
+- سحب مقطع له إطارات مفتاحية على الصورة لم يكن يفعل شيئًا، وسحب زواياه كان يمحوها. الآن يضيف إطارًا مفتاحيًا في مكانه.
+- نص مدوَّر ومشدود في اتجاه واحد كان يظهر مائلًا.
 
-**جديد**
-- النص: الحدود والظل والتوهج والخلفية كلٌّ بمفتاح، وأزرار العريض والمائل والتسطير، وقائمة الخطوط كاملة، وخطوطك الخاصة من ملف.
-- كل مقطع: ملاءمة، ملء، مرآة، قلب، تدوير 90°، ومحاذاة لأي جهة من الإطار.
-- الصوت: دخول وخروج تدريجي.
-- الوجه: ترميم البشرة وتنعيمها وإشراقتها.
-- القوالب تعرض صورتها الحية بشكل إطارك وبلغتك، والمكتبات مرتبة بلا تكرار.
-- الهاتف: تراجع وإعادة وتشغيل فوق كل لوحة، ووضع أفقي.
+## New in 1.23.0
 
-## New in 1.22.0
+**Motion in space**
+- Every clip, text and sticker can turn in 3D and stand nearer or farther, with real motion blur.
+- A camera that films every track below it: 26 ready moves (push in, orbit, hand held, crash zoom and more), and a focus that blurs the background.
+- 24 3D transitions (cube, room, card, shelf, door and more), 24 3D animations, and 6 templates that use them.
+
+**Linked layers**
+- A clip can move with another clip, and an invisible control layer moves several at once.
+- A clip can show only inside another clip or a text, or in its bright parts.
+
+**Editing**
+- Crop, with ready shapes or freely.
+- Keyframes for masks, effect strength, filters, colours, corners and shadow.
+- Copy a clip's look and paste it to others, part by part.
+- Effects work on texts too.
+- Export without the background: WebM video or PNG pictures.
+
+**Phones**
+- Two fingers on the picture size, turn and move a clip.
 
 **Fixed**
-- Sliders in a clip's settings (colour, cutout, rounded corners, text transparency, equalizer) showed in the preview but were not kept, so they were missing from the exported video. They are kept now.
-- Transitions and motions that came out black (whip pans, blur slides and others), and transitions that left a black gap around the picture.
-- Texts and titles that ran out of an upright frame, and templates that came out wide in one.
-- Full screen and a few other buttons that did nothing on phones.
-
-**New**
-- Text: outline, shadow, glow and background, each with its switch; bold, italic and underline buttons; the full font list; your own fonts from a file.
-- Every clip: fit, fill, mirror, flip, turn by 90°, and align to any side of the frame.
-- Sound: fade in and fade out.
-- Faces: retouch, smooth and glowing skin.
-- Templates show a live picture in your frame and your language, and the libraries are tidied, without repeats.
-- Phones: undo, redo and play above every panel, and a layout for the phone on its side.
+- Dragging a clip that has keyframes on the picture did nothing, and dragging its corners wiped them. It now adds a keyframe there.
+- A text that was turned and stretched one way came out slanted.

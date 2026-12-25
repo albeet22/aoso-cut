@@ -79,7 +79,7 @@ export function deepSetting(clip: Clip, path: string): DeepSetting | null {
 		const value = mask && (mask.params as unknown as Record<string, unknown>)[key];
 		if (param?.type !== "number" || typeof value !== "number") return null;
 		return {
-			param,
+			param: asKept(param),
 			value,
 			write: (next) => ({ masks: clip.masks?.map((candidate) => (candidate.id === id ? withNumber(candidate, key, next) : candidate)) }),
 		};
@@ -113,6 +113,24 @@ export function deepSetting(clip: Clip, path: string): DeepSetting | null {
 		return { param, value: style[key], write: (next) => ({ clipStyle: { ...style, [key]: next } }) };
 	}
 	return null;
+}
+
+/**
+ * Mask numbers name their limits the way they are shown ("1 to 500" percent).
+ * Here they are named the way they are kept, so a keyframe is not rounded to
+ * whole widths of the clip. A turn may go round more than once.
+ */
+function asKept(param: NumberParamDefinition): NumberParamDefinition {
+	if (param.key === "rotation") return { ...param, min: -3600, max: 3600, look: { ...param.look, slider: [0, 360] } };
+	const { displayMultiplier: times, ...rest } = param;
+	if (times === undefined) return param;
+	return {
+		...rest,
+		min: param.min / times,
+		max: param.max === undefined ? undefined : param.max / times,
+		step: param.step / times / 10,
+		look: { ...param.look, times, unit: "%" },
+	};
 }
 
 function split(path: string, family: string): [string, string] {
@@ -216,10 +234,12 @@ export function maskPatch({
 	if (!saved) return {};
 	let still = mask;
 	let animations = clip.animations;
-	for (const param of getMaskDefinition(mask.type).params) {
+	for (const known of getMaskDefinition(mask.type).params) {
+		if (known.type !== "number") continue;
+		const param = asKept(known);
 		const path = maskPath(mask.id, param.key);
 		const wanted = (mask.params as unknown as Record<string, unknown>)[param.key];
-		if (param.type !== "number" || typeof wanted !== "number" || !hasKeyframesForPath({ animations, propertyPath: path })) continue;
+		if (typeof wanted !== "number" || !hasKeyframesForPath({ animations, propertyPath: path })) continue;
 		const now = (masksAt([saved], animations, localTime)[0].params as unknown as Record<string, number>)[param.key];
 		if (Math.abs(now - wanted) > 1e-9) {
 			animations = upsertPathKeyframe({

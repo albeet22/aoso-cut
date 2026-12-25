@@ -5177,6 +5177,18 @@ export const AR: Record<string, string> = {
 	"Expand section": "فتح القسم",
 	"Select keyframe": "تحديد الإطار المفتاحي",
 	"Select a keyframe to edit its curve.": "حدد إطارًا مفتاحيًا لتعديل منحناه.",
+	// Templates in space (1.23.0)
+	"Photo cube": "مكعب الصور",
+	"Your pictures on the sides of a turning cube": "صورك على وجوه مكعب يدور",
+	"Gallery walk": "جولة في معرض",
+	"Walks from wall to wall past your pictures": "جولة من جدار إلى جدار أمام صورك",
+	"Flip cards": "بطاقات تنقلب",
+	"Each picture turns over to the next": "كل صورة تنقلب إلى التي بعدها",
+	"Album shelf": "رف الألبوم",
+	"Pictures slide by like records on a shelf": "صور تمر كأسطوانات على رف",
+	"Flies out of one picture and into the next": "يطير من صورة ويدخل في التالية",
+	"Spin show": "عرض الدوران",
+	"Spins and tumbles on every cut": "دوران وتدحرج عند كل قطع",
 };
 
 /** Dynamic text: patterns with numbers or names. */
