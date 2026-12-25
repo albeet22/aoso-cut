@@ -4,8 +4,8 @@ import { create } from "zustand";
 import { openTool } from "@/components/editor/open-tool";
 import type { FxGroup } from "./definitions";
 
-/** What the Effects panel adds: a layer on the timeline, an effect on the clip itself, or a blur layer. */
-export type EffectsMode = "timeline" | "clip" | "layer";
+/** What the Effects panel adds: a layer on the timeline, an effect on the clip itself, a camera, or a blur layer. */
+export type EffectsMode = "timeline" | "clip" | "camera" | "layer";
 
 export const useEffectsPanel = create<{ mode: EffectsMode; startAt: FxGroup | null }>()(() => ({ mode: "timeline", startAt: null }));
 

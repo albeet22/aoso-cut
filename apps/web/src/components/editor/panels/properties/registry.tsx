@@ -24,6 +24,7 @@ import {
 	DashboardSpeed02Icon,
 	PaintBoardIcon,
 	Target02Icon,
+	CameraVideoIcon,
 } from "@hugeicons/core-free-icons";
 import { ElementParamsTab } from "./components/element-params-tab";
 import { TransformTab } from "./components/transform-tab";
@@ -42,6 +43,11 @@ import { BeatsSection } from "@/audio-effects/components/beats-section";
 import { ClipToolsSection, SilenceSection } from "@/smart-cut/components/smart-cut-sections";
 import { SmartAudioSection } from "@/audio-effects/components/smart-audio-section";
 import { GraphicTab } from "@/graphics/components/graphic-tab";
+import { CAMERA } from "@/stage/camera";
+import { CameraTab } from "@/stage/components/camera-panel";
+import { MatteSection } from "@/stage/components/matte-section";
+import { SpaceSections } from "@/stage/components/space-section";
+import { CONTROL_GRAPHIC } from "@/graphics/definitions/control";
 import { OcShapesIcon } from "@/components/icons";
 
 const BLENDING_PARAM_KEYS = ["opacity", "blendMode"] as const;
@@ -74,6 +80,7 @@ function buildTransformTab({
 		content: ({ trackId }) => (
 			<>
 				<TransformTab element={element} trackId={trackId} />
+				<SpaceSections element={element} trackId={trackId} />
 				{element.type !== "video" && <FollowMotionSection element={element} trackId={trackId} />}
 			</>
 		),
@@ -97,6 +104,7 @@ function buildBlendingTab({
 					paramKeys={BLENDING_PARAM_KEYS}
 					sectionKey="blending"
 				/>
+				<MatteSection element={element} trackId={trackId} />
 				{(element.type === "video" || element.type === "image") && (
 					<ClipStyleSection element={element} trackId={trackId} />
 				)}
@@ -256,6 +264,7 @@ function getTextConfig({
 			buildTextTab({ element }),
 			buildTransformTab({ element }),
 			buildBlendingTab({ element }),
+			buildClipEffectsTab({ element }),
 		],
 	};
 }
@@ -322,6 +331,10 @@ function getGraphicConfig({
 }: {
 	element: GraphicElement;
 }): ElementPropertiesConfig {
+	// Nothing of it is seen, so there is only where it is.
+	if (element.definitionId === CONTROL_GRAPHIC) {
+		return { defaultTab: "transform", tabs: [buildTransformTab({ element })] };
+	}
 	return {
 		defaultTab: "graphic",
 		tabs: [
@@ -350,6 +363,19 @@ function getEffectConfig({
 }: {
 	element: EffectElement;
 }): ElementPropertiesConfig {
+	if (element.effectType === CAMERA) {
+		return {
+			defaultTab: "camera",
+			tabs: [
+				{
+					id: "camera",
+					label: "Camera",
+					icon: <HugeiconsIcon icon={CameraVideoIcon} size={16} />,
+					content: ({ trackId }) => <CameraTab element={element} trackId={trackId} />,
+				},
+			],
+		};
+	}
 	return {
 		defaultTab: "effects",
 		tabs: [buildStandaloneEffectTab({ element })],

@@ -33,6 +33,7 @@ import {
 	ContextMenuSeparator,
 	ContextMenuTrigger,
 } from "@/components/ui/context-menu";
+import { useLook } from "@/look/components/paste-look-dialog";
 import type { SelectionBoxBounds } from "@/selection/types";
 import type {
 	TimelineElement as TimelineElementType,
@@ -68,6 +69,8 @@ import {
 	ScissorIcon,
 	Delete02Icon,
 	Copy01Icon,
+	PaintBrush01Icon,
+	PaintBrush02Icon,
 	ViewIcon,
 	ViewOffSlashIcon,
 	VolumeHighIcon,
@@ -237,6 +240,7 @@ export function TimelineElement({
 	const mediaAssets = useEditor((e) => e.media.getAssets());
 	const { selectedElements } = useElementSelection();
 	const requestRevealMedia = useAssetsPanelStore((s) => s.requestRevealMedia);
+	const hasLook = useLook((state) => state.from !== null);
 	const { renderElement } = useElementPreview({
 		trackId: track.id,
 		elementId: element.id,
@@ -446,6 +450,14 @@ export function TimelineElement({
 							icon={<HugeiconsIcon icon={Copy01Icon} />}
 						>
 							Duplicate
+						</ActionMenuItem>
+					)}
+					<ActionMenuItem action="copy-look" icon={<HugeiconsIcon icon={PaintBrush02Icon} />}>
+						Copy look
+					</ActionMenuItem>
+					{hasLook && (
+						<ActionMenuItem action="paste-look" icon={<HugeiconsIcon icon={PaintBrush01Icon} />}>
+							Paste look
 						</ActionMenuItem>
 					)}
 					{canElementHaveAudio(element) && hasAudio && (

@@ -33,6 +33,8 @@ export interface ExportOptions {
 	fit?: "fill" | "fit";
 	/** Export this copy of the timeline instead of the live one (queued exports). */
 	tracks?: import("@/timeline").SceneTracks;
+	/** Without the background, for laying over other videos (WebM). */
+	seeThrough?: boolean;
 	/** Review copy: timecode and watermark burned in. */
 	review?: import("./review").ReviewOptions;
 	/** Project background at the time the export was queued. */

@@ -3,6 +3,7 @@
 "use client";
 
 import { toast } from "sonner";
+import { croppedSize } from "@/crop/crop";
 import { useEditor } from "@/editor/use-editor";
 import type { EditorCore } from "@/core";
 import type { ImageElement, TimelineElement, VideoElement } from "@/timeline";
@@ -50,10 +51,10 @@ function applyLayout(editor: EditorCore, preset: LayoutPreset) {
 	const assets = editor.media.getAssets();
 	const updates = used.map((clip, index) => {
 		const asset = assets.find((item) => item.id === clip.element.mediaId);
-		const source = {
-			width: asset?.width ?? canvas.width,
-			height: asset?.height ?? canvas.height,
-		};
+		const source = croppedSize(
+			{ width: asset?.width ?? canvas.width, height: asset?.height ?? canvas.height },
+			clip.element.crop,
+		);
 		const place = placeInCell({ canvas, source, target: preset.cells[index] });
 		const masks = (clip.element.masks ?? []).filter(
 			(mask) => !mask.id.startsWith(LAYOUT_MASK_ID_PREFIX),

@@ -32,6 +32,15 @@ function pointInRotatedRect({
 	);
 }
 
+/** Inside when it is on the same side of every edge. */
+function isInsideCorners(corners: NonNullable<ElementWithBounds["bounds"]["corners"]>, x: number, y: number): boolean {
+	const sides = corners.map((from, i) => {
+		const to = corners[(i + 1) % corners.length];
+		return (to.x - from.x) * (y - from.y) - (to.y - from.y) * (x - from.x);
+	});
+	return sides.every((side) => side >= 0) || sides.every((side) => side <= 0);
+}
+
 export function getHitElements({
 	canvasX,
 	canvasY,
@@ -46,7 +55,9 @@ export function getHitElements({
 	for (let i = elementsWithBounds.length - 1; i >= 0; i--) {
 		const { bounds } = elementsWithBounds[i];
 		if (
-			pointInRotatedRect({
+			bounds.corners
+				? isInsideCorners(bounds.corners, canvasX, canvasY)
+				: pointInRotatedRect({
 				px: canvasX,
 				py: canvasY,
 				cx: bounds.cx,

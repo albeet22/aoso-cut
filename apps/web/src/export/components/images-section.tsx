@@ -5,6 +5,8 @@
 import { useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Camera01Icon } from "@hugeicons/core-free-icons";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import { Section, SectionContent, SectionHeader, SectionTitle } from "@/components/section";
 import { useEditor } from "@/editor/use-editor";
@@ -59,6 +61,9 @@ export function ImagesSection({ onDone }: { onDone: () => void }) {
 	const projectFps = Math.round((fps.numerator / fps.denominator) * 100) / 100;
 	const [format, setFormat] = useState<ImageFormat>("png");
 	const [perSecond, setPerSecond] = useState(1);
+	const [noBackground, setNoBackground] = useState(false);
+	// Only PNG can be seen through.
+	const seeThrough = noBackground && format === "png";
 	const duration = useEditor((e) => e.timeline.getTotalDuration());
 	const count = sequenceTimes(duration, perSecond).length;
 	const rates = [...new Set([1, 5, 10, projectFps])];
@@ -78,11 +83,17 @@ export function ImagesSection({ onDone }: { onDone: () => void }) {
 							JPG
 						</Chip>
 					</div>
+					{format === "png" && (
+						<div className="flex min-h-7 items-center justify-between gap-2">
+							<Label htmlFor="png-no-background">Transparent background</Label>
+							<Switch id="png-no-background" checked={noBackground} onCheckedChange={setNoBackground} />
+						</div>
+					)}
 					<Button
 						variant="outline"
 						onClick={() => {
 							onDone();
-							void saveCurrentFrame(editor, format);
+							void saveCurrentFrame(editor, format, seeThrough);
 						}}
 					>
 						Save this frame
@@ -100,7 +111,7 @@ export function ImagesSection({ onDone }: { onDone: () => void }) {
 						disabled={count === 0}
 						onClick={() => {
 							onDone();
-							void exportImageSequence(editor, { perSecond, format });
+							void exportImageSequence(editor, { perSecond, format, seeThrough });
 						}}
 					>
 						{`Save ${count} pictures`}

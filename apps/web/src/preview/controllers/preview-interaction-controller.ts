@@ -18,8 +18,10 @@ import {
 	type SnapLine,
 } from "@/preview/preview-snap";
 import type { TCanvasSize } from "@/project/types";
-import type { ParamValues } from "@/params";
-import { buildTransformFromParams, type Transform } from "@/rendering";
+import { getElementLocalTime } from "@/animation";
+import { type Homography, movedOver, project } from "@/stage/matrix";
+import { numberAt, valuesPatch } from "@/timeline/clip-values";
+import { type MediaTime, mediaTime } from "@/wasm";
 import { isVisualElement } from "@/timeline/element-utils";
 import type {
 	ElementRef,
@@ -51,8 +53,11 @@ interface PendingGesture extends CapturedPointerState {
 interface DragElementSnapshot {
 	readonly trackId: string;
 	readonly elementId: string;
-	readonly initialTransform: Transform;
-	readonly initialParams: ParamValues;
+	readonly element: VisualElement;
+	readonly initialPosition: Point;
+	readonly localTime: MediaTime;
+	/** Takes its position to the frame, when it is carried, filmed or at a depth. */
+	readonly ground: Homography | null;
 }
 
 interface DraggingGesture extends CapturedPointerState {
@@ -206,8 +211,12 @@ function movedPastDragThreshold({
 
 function toDragElementSnapshots({
 	elementsWithTracks,
+	currentTime,
+	visible,
 }: {
 	elementsWithTracks: Array<{ track: TimelineTrack; element: TimelineElement }>;
+	currentTime: number;
+	visible: readonly ElementWithBounds[];
 }): DragElementSnapshot[] {
 	const isVisualTrackedElement = (value: {
 		track: TimelineTrack;
@@ -220,9 +229,27 @@ function toDragElementSnapshots({
 		.map(({ track, element }) => ({
 			trackId: track.id,
 			elementId: element.id,
-			initialTransform: buildTransformFromParams({ params: element.params }),
-			initialParams: element.params,
+			element,
+			...positionNow(element, currentTime),
+			ground: visible.find((item) => item.elementId === element.id)?.ground ?? null,
 		}));
+}
+
+function positionNow(element: VisualElement, currentTime: number): Pick<DragElementSnapshot, "initialPosition" | "localTime"> {
+	const localTime = mediaTime({
+		ticks: getElementLocalTime({
+			timelineTime: currentTime,
+			elementStartTime: element.startTime,
+			elementDuration: element.duration,
+		}),
+	});
+	return {
+		localTime,
+		initialPosition: {
+			x: numberAt(element, "transform.positionX", localTime),
+			y: numberAt(element, "transform.positionY", localTime),
+		},
+	};
 }
 
 export class PreviewInteractionController {
@@ -492,6 +519,8 @@ export class PreviewInteractionController {
 			elementsWithTracks: this.deps.timeline.getElementsWithTracks({
 				elements: dragSelection,
 			}),
+			currentTime: this.deps.scene.getCurrentTime(),
+			visible: this.getVisibleElementsWithBounds(),
 		});
 
 		if (draggableElements.length === 0) {
@@ -538,10 +567,14 @@ export class PreviewInteractionController {
 		const deltaX = currentPos.x - drag.origin.x;
 		const deltaY = currentPos.y - drag.origin.y;
 
-		const proposedPosition = {
-			x: firstElement.initialTransform.position.x + deltaX,
-			y: firstElement.initialTransform.position.y + deltaY,
-		};
+		const canvasSize = this.deps.scene.getCanvasSize();
+		// Where the clip is seen, which is where it snaps.
+		const { ground, initialPosition } = firstElement;
+		const seen = ground ? project(ground, initialPosition.x, initialPosition.y) : null;
+		const start = seen
+			? { x: seen.x - canvasSize.width / 2, y: seen.y - canvasSize.height / 2 }
+			: initialPosition;
+		const proposedPosition = { x: start.x + deltaX, y: start.y + deltaY };
 
 		const shouldSnap = !this.deps.input.isShiftHeld();
 		const snapThreshold = this.deps.viewport.screenPixelsToLogicalThreshold({
@@ -550,7 +583,7 @@ export class PreviewInteractionController {
 		const { snappedPosition, activeLines } = shouldSnap
 			? snapPosition({
 					proposedPosition,
-					canvasSize: this.deps.scene.getCanvasSize(),
+					canvasSize,
 					elementSize: drag.bounds,
 					rotation: drag.bounds.rotation,
 					snapThreshold,
@@ -562,23 +595,23 @@ export class PreviewInteractionController {
 
 		this.deps.preview.onSnapLinesChange?.(activeLines);
 
-		const deltaSnappedX =
-			snappedPosition.x - firstElement.initialTransform.position.x;
-		const deltaSnappedY =
-			snappedPosition.y - firstElement.initialTransform.position.y;
+		const move = { x: snappedPosition.x - start.x, y: snappedPosition.y - start.y };
 
 		this.deps.timeline.previewElements(
-			drag.elements.map(({ trackId, elementId, initialTransform, initialParams }) => ({
-				trackId,
-				elementId,
-				updates: {
-					params: {
-						...initialParams,
-						"transform.positionX": initialTransform.position.x + deltaSnappedX,
-						"transform.positionY": initialTransform.position.y + deltaSnappedY,
-					},
-				},
-			})),
+			drag.elements.map(({ trackId, elementId, element, initialPosition: from, localTime, ground: over }) => {
+				const to = movedOver(over, from, move);
+				return {
+					trackId,
+					elementId,
+					// A clip that moves through keyframes gets one here.
+					updates: valuesPatch({
+						clip: element,
+						values: { "transform.positionX": to.x, "transform.positionY": to.y },
+						localTime,
+						isPlayheadInside: true,
+					}),
+				};
+			}),
 		);
 	}
 }

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { usePreviewViewport } from "@/preview/components/preview-viewport";
 import { usePreviewInteraction } from "@/preview/hooks/use-preview-interaction";
+import { usePinch } from "@/preview/hooks/use-pinch";
 import type { SnapLine } from "@/preview/preview-snap";
 import { TransformHandles } from "./transform-handles";
 import { MaskHandles } from "./mask-handles";
@@ -36,10 +37,12 @@ export function PreviewInteractionOverlay() {
 		onDoubleClick,
 		editingText,
 		commitTextEdit,
+		cancel,
 	} = usePreviewInteraction({
 		onSnapLinesChange: setSnapLines,
 		isMaskMode,
 	});
+	const pinching = usePinch({ isOff: isMaskMode || editingText !== null, cancelDrag: cancel });
 
 	const handlePointerDown = (event: React.PointerEvent) => {
 		if (viewport.handlePanPointerDown({ event })) {
@@ -66,7 +69,7 @@ export function PreviewInteractionOverlay() {
 	};
 
 	return (
-		<div className="absolute inset-0">
+		<div className="absolute inset-0 touch-none" {...pinching}>
 			<div
 				className="absolute inset-0 pointer-events-auto"
 				role="application"

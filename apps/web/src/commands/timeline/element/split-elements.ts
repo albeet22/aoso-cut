@@ -1,3 +1,4 @@
+import { rootOf } from "@/stage/copies";
 import {
 	Command,
 	createElementSelectionResult,
@@ -154,6 +155,7 @@ export class SplitElementsCommand extends Command {
 						{
 							...element,
 							id: newId,
+							pieceOf: rootOf(element),
 							startTime: this.splitTime,
 							duration: rightVisibleDuration,
 							trimStart: rightTrimStart,
@@ -178,6 +180,7 @@ export class SplitElementsCommand extends Command {
 						{
 							...withoutStartLook(element),
 							id: secondElementId,
+							pieceOf: rootOf(element),
 							startTime: this.splitTime,
 							duration: rightVisibleDuration,
 							trimStart: rightTrimStart,

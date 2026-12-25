@@ -1,6 +1,7 @@
 import { effectsRegistry } from "../registry";
 import { blurEffectDefinition } from "./blur";
 import { FX_DEFINITIONS } from "@/fx/definitions";
+import { CAMERA, CAMERA_PARAMS } from "@/stage/camera";
 import type { EffectDefinition } from "@/effects/types";
 
 // Effect clips drawn by the fx engine are registered with this prefix.
@@ -24,13 +25,22 @@ const fxLayerDefinitions: EffectDefinition[] = FX_DEFINITIONS.map((fx) => ({
 			min: 0,
 			max: 100,
 			step: 1,
-			keyframable: false,
+			look: { unit: "%" },
 		},
 	],
 	renderer: { passes: [], buildPasses: () => [] },
 }));
 
-const defaultEffects = [blurEffectDefinition, ...fxLayerDefinitions];
+/** Looks at the clips below it; the renderer places them accordingly. */
+const cameraDefinition: EffectDefinition = {
+	type: CAMERA,
+	name: "Camera",
+	keywords: ["camera", "3d", "zoom", "pan", "orbit", "focus"],
+	params: CAMERA_PARAMS,
+	renderer: { passes: [], buildPasses: () => [] },
+};
+
+const defaultEffects = [blurEffectDefinition, cameraDefinition, ...fxLayerDefinitions];
 
 export function registerDefaultEffects(): void {
 	for (const definition of defaultEffects) {

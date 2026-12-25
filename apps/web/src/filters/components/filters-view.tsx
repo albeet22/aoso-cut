@@ -19,6 +19,8 @@ import {
 	type ClipColorFilter,
 	type ColorAdjust,
 } from "@/filters/definitions";
+import { LiveDeepSetting } from "@/components/editor/panels/properties/components/deep-setting";
+import { filterPath } from "@/timeline/deep-settings";
 import { filmLeader } from "@/preview-art/frames";
 import { makeMatcher } from "@/search/catalog";
 import { usePanelQuery } from "@/search/panel-query";
@@ -215,6 +217,8 @@ export function FiltersView() {
 	);
 
 	const card = cardOfFilter(filter.preset);
+	// Only a clip on its own has keyframes to show.
+	const alone = targets.length === 1 ? targets[0] : null;
 
 	return (
 		<PanelView title="Filters & adjust" contentClassName="flex flex-col gap-4 pb-4">
@@ -248,7 +252,9 @@ export function FiltersView() {
 			{mode === "adjust" && !searching ? (
 				<div className="flex flex-col gap-3">
 					{ADJUSTMENTS.map((adj) =>
-						sliderRow({
+						alone ? (
+							<LiveDeepSetting key={adj.key} element={alone.element} trackId={alone.track.id} path={filterPath(adj.key)} />
+						) : sliderRow({
 							label: adj.label,
 							value: filter.adjust[adj.key],
 							min: adj.min,
@@ -259,7 +265,11 @@ export function FiltersView() {
 				</div>
 			) : (
 				<>
+					{filter.preset && alone && (
+						<LiveDeepSetting element={alone.element} trackId={alone.track.id} path={filterPath("intensity")} />
+					)}
 					{filter.preset &&
+						!alone &&
 						sliderRow({
 							label: "Filter strength",
 							value: filter.intensity,

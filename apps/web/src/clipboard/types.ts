@@ -17,6 +17,8 @@ import type { MediaTime } from "@/wasm";
 export interface ElementClipboardItem {
 	trackId: string;
 	trackType: TrackType;
+	/** The id of the clip that was copied. */
+	copyOf: string;
 	element: CreateTimelineElement;
 }
 

@@ -1,7 +1,7 @@
 import { measureSpanAsync } from "@/diagnostics/render-perf";
 import { placeFollowingRegions } from "@/tracking/privacy";
 import { mediaTimeToSeconds, roundMediaTime, TICKS_PER_SECOND } from "@/wasm";
-import { getElementLocalTime } from "@/animation";
+import { getElementLocalTime, resolveAnimationPathValueAtTime } from "@/animation";
 import { resolveEffectParamsAtTime } from "@/animation/effect-param-channel";
 import {
 	buildGaussianBlurPasses,
@@ -29,12 +29,20 @@ import { resolveColorAtTime, resolveOpacityAtTime } from "@/animation/values";
 import { resolveTransformAtTime } from "@/rendering/animation-values";
 import { videoCache } from "@/services/video-cache/service";
 import { mergeFrames, resolveClipTransition } from "@/transitions/runtime";
-import type { TransitionFrame } from "@/transitions/definitions";
 import { fillsFrame } from "@/transitions/gaps";
 import { applyColorFilter } from "@/filters/apply";
+import { buildCssFilter } from "@/filters/definitions";
+import { isFilling } from "@/stage/camera";
+import { filterAt, fxAt, masksAt, styleAt } from "@/timeline/deep-settings";
 import { resolveMotionFrame } from "@/motion/runtime";
+import { withFrame } from "@/transitions/apply";
+import { slopeAt } from "@/stage/matrix";
+import { type Flight, placeLayer } from "@/stage/place";
+import type { Transform } from "@/rendering";
 import { revealFrame } from "@/text/reveal";
-import { applyClipFx } from "@/fx/engine";
+import { activeFx, applyClipFx } from "@/fx/engine";
+import { applyCrop } from "@/crop/apply";
+import { type ClipCrop, croppedSize, isCropped } from "@/crop/crop";
 import { applyGrade } from "@/grade/apply";
 import { applyClipStyle } from "@/clip-style/apply";
 import { getAnimatedBackground } from "@/background/animated/presets";
@@ -60,7 +68,7 @@ import {
 } from "./nodes/graphic-node";
 import { ImageNode, loadImageSource } from "./nodes/image-node";
 import { StickerNode, loadStickerSource } from "./nodes/sticker-node";
-import { TextNode, type ResolvedTextNodeState } from "./nodes/text-node";
+import { TextNode, type ResolvedTextNodeState, type TextSheet } from "./nodes/text-node";
 import { VideoNode } from "./nodes/video-node";
 import type {
 	ResolvedVisualNodeState,
@@ -158,30 +166,20 @@ function resolveVisualState({
 	context,
 	sourceWidth,
 	sourceHeight,
+	steady,
 }: {
 	params: VisualNodeParams;
 	context: ResolveContext;
 	sourceWidth: number;
 	sourceHeight: number;
+	/** Cancels camera shake. */
+	steady?: (transform: Transform) => Transform;
 }): ResolvedVisualNodeState | null {
-	const state = resolveClipTransition({
-		time: context.time,
-		timeOffset: params.timeOffset,
-		duration: params.duration,
-		sides: params.transitions,
-	});
-	if (!state) {
+	const now = clipFrameAt(params, context.time);
+	if (!now) {
 		return null;
 	}
-	const motionFrame = resolveMotionFrame({
-		motion: params.motion,
-		clipTime: state.clipTime,
-		duration: params.duration,
-	});
-	const frame =
-		state.frame && motionFrame
-			? mergeFrames(state.frame, motionFrame)
-			: (state.frame ?? motionFrame);
+	const { state, frame } = now;
 	const isGone = frame !== null && (frame.opacity ?? 1) <= 0.001;
 	if (isGone && state.behind === 0) {
 		return null;
@@ -192,17 +190,14 @@ function resolveVisualState({
 		elementStartTime: params.timeOffset,
 		elementDuration: params.duration,
 	});
+	const { width, height } = context.renderer;
 	const baseTransform = resolveTransformAtTime({
 		baseTransform: params.transform,
 		animations: params.animations,
 		localTime,
 	});
-	const transform = applyTransitionTransform({
-		transform: baseTransform,
-		frame,
-		width: context.renderer.width,
-		height: context.renderer.height,
-	});
+	const moved = withFrame({ transform: baseTransform, frame, width, height });
+	const own = steady ? steady(moved) : moved;
 	const opacity =
 		resolveOpacityAtTime({
 			baseOpacity: params.opacity,
@@ -228,6 +223,46 @@ function resolveVisualState({
 	if (isGone && !fills) {
 		return null;
 	}
+	const plane = planeOf({ width: sourceWidth, height: sourceHeight }, context.renderer);
+	// A camera that moves would show where the picture ends.
+	const edges =
+		params.edges ??
+		(isFilling(params.rig, context.time) &&
+		fillsFrame({
+			transform: baseTransform,
+			width: Math.abs(plane.width * baseTransform.scaleX),
+			height: Math.abs(plane.height * baseTransform.scaleY),
+			canvas: context.renderer,
+		})
+			? "mirror"
+			: undefined);
+	const placed = placeLayer({
+		rig: params.rig,
+		own,
+		transformAt: (time) => {
+			const then = clipFrameAt(params, time);
+			if (!then) return null;
+			const transform = withFrame({
+				transform: resolveTransformAtTime({
+					baseTransform: params.transform,
+					animations: params.animations,
+					localTime: then.state.clipTime,
+				}),
+				frame: then.frame,
+				width,
+				height,
+			});
+			return steady ? steady(transform) : transform;
+		},
+		motionBlur: params.motionBlur ?? 0,
+		time: context.time,
+		frameTicks: frameTicksOf(context.renderer),
+		frame: { width, height },
+		plane,
+		always: edges !== undefined,
+	});
+	if (placed === null) return null;
+	const transform = placed?.transform ?? own;
 	const effectWidth = Math.round(
 		Math.abs(sourceWidth * containScale * transform.scaleX),
 	);
@@ -255,34 +290,40 @@ function resolveVisualState({
 		effectPasses,
 		transition: frame,
 		behind: fills ? state.behind : 0,
+		masks: masksAt(params.masks, params.animations, localTime),
+		edges,
+		flight: placed?.flight,
+		plane,
 	};
 }
 
-function applyTransitionTransform({
-	transform,
-	frame,
-	width,
-	height,
-}: {
-	transform: ResolvedVisualNodeState["transform"];
-	frame: TransitionFrame | null;
-	width: number;
-	height: number;
-}): ResolvedVisualNodeState["transform"] {
-	if (!frame) {
-		return transform;
-	}
-	const scale = frame.scale ?? 1;
+/** What transitions and clip animations do to a clip at `time`, or null outside its time. */
+function clipFrameAt(params: VisualNodeParams, time: number) {
+	const state = resolveClipTransition({
+		time,
+		timeOffset: params.timeOffset,
+		duration: params.duration,
+		sides: params.transitions,
+	});
+	if (!state) return null;
+	const motionFrame = resolveMotionFrame({
+		motion: params.motion,
+		clipTime: state.clipTime,
+		duration: params.duration,
+	});
 	return {
-		...transform,
-		position: {
-			x: transform.position.x + (frame.dx ?? 0) * width,
-			y: transform.position.y + (frame.dy ?? 0) * height,
-		},
-		scaleX: transform.scaleX * scale * (frame.scaleX ?? 1),
-		scaleY: transform.scaleY * scale * (frame.scaleY ?? 1),
-		rotate: transform.rotate + (frame.rotate ?? 0),
+		state,
+		frame: state.frame && motionFrame ? mergeFrames(state.frame, motionFrame) : (state.frame ?? motionFrame),
 	};
+}
+
+function filterCssAt({ colorFilterCss, movingFilter, animations }: VisualNodeParams, localTime: number): string {
+	return movingFilter ? buildCssFilter(filterAt(movingFilter.still, animations, localTime)) : (colorFilterCss ?? "");
+}
+
+function frameTicksOf({ fps }: CanvasRenderer): number {
+	const rate = fps ? fps.numerator / fps.denominator : 30;
+	return TICKS_PER_SECOND / (rate > 0 && Number.isFinite(rate) ? rate : 30);
 }
 
 async function resolveVideoNode({
@@ -341,26 +382,27 @@ async function resolveVideoNode({
 		frame = { ...frame, canvas: mixed as unknown as typeof frame.canvas, timestamp: frame.timestamp + blend.weight * 1e-4 };
 	}
 
-	const resolvedState = resolveVisualState({
+	const { stabilize, crop } = node.params;
+	const left = croppedSize(frame.canvas, crop);
+	const visualState = resolveVisualState({
 		params: node.params,
 		context,
-		sourceWidth: frame.canvas.width,
-		sourceHeight: frame.canvas.height,
+		sourceWidth: left.width,
+		sourceHeight: left.height,
+		steady: stabilize
+			? (transform) =>
+					stabilizeTransform({
+						transform,
+						data: stabilize,
+						sourceSeconds: sourceTimeTicks / TICKS_PER_SECOND,
+						source: frame.canvas,
+						contain: Math.min(context.renderer.width / left.width, context.renderer.height / left.height),
+					})
+			: undefined,
 	});
-	if (!resolvedState) {
+	if (!visualState) {
 		return null;
 	}
-	const visualState = node.params.stabilize
-		? stabilizeTransform({
-				state: resolvedState,
-				data: node.params.stabilize,
-				sourceSeconds: sourceTimeTicks / TICKS_PER_SECOND,
-				sourceWidth: frame.canvas.width,
-				sourceHeight: frame.canvas.height,
-				canvasWidth: context.renderer.width,
-				canvasHeight: context.renderer.height,
-			})
-		: resolvedState;
 
 	return withClipStyle({
 		node,
@@ -377,7 +419,7 @@ async function resolveVideoNode({
 					source: frame.canvas,
 					width: frame.canvas.width,
 					height: frame.canvas.height,
-					css: node.params.colorFilterCss ?? "",
+					css: filterCssAt(node.params, visualState.localTime),
 					frameKey: frame.timestamp,
 				}),
 				width: frame.canvas.width,
@@ -388,7 +430,7 @@ async function resolveVideoNode({
 			width: frame.canvas.width,
 			height: frame.canvas.height,
 			fx: combineFx({
-				clipFx: placeFollowingRegions(node.params.videoFx, node.params.tracking, sourceSeconds),
+				clipFx: placeFollowingRegions(fxAt(node.params.videoFx, node.params.animations, visualState.localTime), node.params.tracking, sourceSeconds),
 				layers: node.params.fxLayers,
 				time: context.time,
 			}),
@@ -412,11 +454,12 @@ async function resolveImageNode({
 		url: node.params.url,
 		maxSourceSize: node.params.maxSourceSize,
 	});
+	const left = croppedSize(source, node.params.crop);
 	const visualState = resolveVisualState({
 		params: node.params,
 		context,
-		sourceWidth: source.width,
-		sourceHeight: source.height,
+		sourceWidth: left.width,
+		sourceHeight: left.height,
 	});
 	if (!visualState) {
 		return null;
@@ -437,7 +480,7 @@ async function resolveImageNode({
 					source: source.source,
 					width: source.width,
 					height: source.height,
-					css: node.params.colorFilterCss ?? "",
+					css: filterCssAt(node.params, visualState.localTime),
 					frameKey: 0,
 				}),
 				width: source.width,
@@ -447,7 +490,7 @@ async function resolveImageNode({
 			}),
 			width: source.width,
 			height: source.height,
-			fx: combineFx({ clipFx: node.params.videoFx, layers: node.params.fxLayers, time: context.time }),
+			fx: combineFx({ clipFx: fxAt(node.params.videoFx, node.params.animations, visualState.localTime), layers: node.params.fxLayers, time: context.time }),
 			time: visualState.localTime / TICKS_PER_SECOND,
 			frameKey: 0,
 		}),
@@ -485,7 +528,7 @@ async function resolveStickerNode({
 			source: source.source,
 			width: Math.round(source.width),
 			height: Math.round(source.height),
-			fx: combineFx({ clipFx: node.params.videoFx, layers: node.params.fxLayers, time: context.time }),
+			fx: combineFx({ clipFx: fxAt(node.params.videoFx, node.params.animations, visualState.localTime), layers: node.params.fxLayers, time: context.time }),
 			time: visualState.localTime / TICKS_PER_SECOND,
 			frameKey: 0,
 		}),
@@ -578,16 +621,61 @@ function resolveTextNode({
 		textEffectPasses.push(buildGaussianBlurPasses({ sigmaX: textBlurX, sigmaY: textBlurY }));
 	}
 
-	return {
-		transform: applyTransitionTransform({
+	const measuredText = measureTextElement({
+		element: node.params,
+		canvasWidth: node.params.canvasCenter.x * 2,
+		canvasHeight: node.params.canvasHeight,
+		localTime,
+		ctx: getTextMeasurementContext(),
+	});
+	const { width, height } = context.renderer;
+	const transformAt = (time: number) => {
+		const clipTime = time - node.params.startTime;
+		if (clipTime < 0 || clipTime >= node.params.duration) return null;
+		return withFrame({
 			transform: resolveTransformAtTime({
 				baseTransform: node.params.transform,
 				animations: node.params.animations,
-				localTime,
+				localTime: clipTime,
 			}),
-			frame: motionFrame,
-			width: context.renderer.width,
-			height: context.renderer.height,
+			frame: resolveMotionFrame({ motion: node.params.motion, clipTime, duration: node.params.duration }),
+			width,
+			height,
+		});
+	};
+	const own = withFrame({
+		transform: resolveTransformAtTime({
+			baseTransform: node.params.transform,
+			animations: node.params.animations,
+			localTime,
+		}),
+		frame: motionFrame,
+		width,
+		height,
+	});
+	const fx = activeFx(fxAt(node.params.videoFx, node.params.animations, localTime));
+	const { visualRect } = measuredText;
+	const middle = { x: visualRect.left + visualRect.width / 2, y: visualRect.top + visualRect.height / 2 };
+	const placed = placeLayer({
+		rig: node.params.rig,
+		own,
+		transformAt,
+		motionBlur: node.params.motionBlur ?? 0,
+		time: context.time,
+		frameTicks: frameTicksOf(context.renderer),
+		frame: { width, height },
+		plane: visualRect,
+		middle,
+		always: fx.length > 0,
+	});
+	if (placed === null) return null;
+
+	return {
+		transform: placed?.transform ?? own,
+		...(placed?.flight && {
+			flight: placed.flight,
+			sheet: sheetFor({ measuredText, middle, flight: placed.flight }),
+			...(fx.length > 0 && { fx, seconds: localTime / TICKS_PER_SECOND }),
 		}),
 		opacity:
 			resolveOpacityAtTime({
@@ -611,13 +699,7 @@ function resolveTextNode({
 			localTime,
 		}),
 		effectPasses: textEffectPasses,
-		measuredText: measureTextElement({
-			element: node.params,
-			canvasWidth: node.params.canvasCenter.x * 2,
-			canvasHeight: node.params.canvasHeight,
-			localTime,
-			ctx: getTextMeasurementContext(),
-		}),
+		measuredText,
 		reveal: revealFrame({
 			reveal: node.params.textReveal,
 			content: String(node.params.params.content ?? ""),
@@ -634,6 +716,35 @@ function resolveTextNode({
 	};
 }
 
+/** Longest side of the sheet a text in space is written on. */
+const MAX_SHEET = 4096;
+
+/** Sharp enough for how large the text gets on the frame, with room for shadows and flying letters. */
+function sheetFor({
+	measuredText,
+	middle,
+	flight,
+}: {
+	measuredText: ResolvedTextNodeState["measuredText"];
+	middle: { x: number; y: number };
+	flight: Flight;
+}): TextSheet {
+	const room = measuredText.scaledFontSize * 1.5;
+	const width = measuredText.visualRect.width + room * 2;
+	const height = measuredText.visualRect.height + room * 2;
+	const slope = slopeAt(flight.flight[flight.flight.length >> 1], 0, 0);
+	const seen = slope ? Math.max(Math.hypot(slope[0], slope[2]), Math.hypot(slope[1], slope[3])) : 1;
+	// In steps, so a text that grows is not written anew for every frame.
+	const wanted = 2 ** (Math.ceil(Math.log2(Math.max(0.05, seen)) * 3) / 3);
+	const scale = Math.min(wanted, MAX_SHEET / width, MAX_SHEET / height);
+	return {
+		width: Math.max(2, Math.ceil(width * scale)),
+		height: Math.max(2, Math.ceil(height * scale)),
+		scale,
+		middle,
+	};
+}
+
 async function resolveBlurBackgroundNode({
 	node,
 	context,
@@ -646,10 +757,11 @@ async function resolveBlurBackgroundNode({
 		return null;
 	}
 
-	const backdropSource = await resolveBackdropSource({ node, clipTime });
-	if (!backdropSource) {
+	const whole = await resolveBackdropSource({ node, clipTime });
+	if (!whole) {
 		return null;
 	}
+	const backdropSource = isCropped(node.params.crop) ? cutBackdrop(whole, node.params.crop, node) : whole;
 
 	return {
 		backdropSource,
@@ -666,6 +778,10 @@ async function resolveBlurBackgroundNode({
 			}),
 		}),
 	};
+}
+
+function cutBackdrop(whole: BackdropSource, crop: ClipCrop, owner: object): BackdropSource {
+	return { source: applyCrop({ owner, ...whole, crop, frameKey: 0 }), ...croppedSize(whole, crop) };
 }
 
 async function resolveBackdropSource({
@@ -708,6 +824,16 @@ async function resolveBackdropSource({
 	};
 }
 
+function movedParams({ effectParams, animations }: EffectLayerNode["params"], localTime: number) {
+	if (!animations) return effectParams;
+	return Object.fromEntries(
+		Object.entries(effectParams).map(([key, fallbackValue]) => [
+			key,
+			resolveAnimationPathValueAtTime({ animations, propertyPath: key, localTime: Math.max(0, localTime), fallbackValue }),
+		]),
+	);
+}
+
 function resolveEffectLayerNode({
 	node,
 	context,
@@ -726,7 +852,7 @@ function resolveEffectLayerNode({
 	const definition = effectsRegistry.get(node.params.effectType);
 	const passes = resolveEffectPasses({
 		definition,
-		effectParams: node.params.effectParams,
+		effectParams: movedParams(node.params, time - node.params.timeOffset),
 		width: context.renderer.width,
 		height: context.renderer.height,
 	});
@@ -740,56 +866,57 @@ function resolveEffectLayerNode({
 }
 
 /** Moves and slightly zooms a frame to cancel camera shake. */
-function stabilizeTransform<T extends { transform: ResolvedVisualNodeState["transform"] }>({
-	state,
+function stabilizeTransform({
+	transform,
 	data,
 	sourceSeconds,
-	sourceWidth,
-	sourceHeight,
-	canvasWidth,
-	canvasHeight,
+	source,
+	contain,
 }: {
-	state: T;
+	transform: Transform;
 	data: StabilizeData;
 	sourceSeconds: number;
-	sourceWidth: number;
-	sourceHeight: number;
-	canvasWidth: number;
-	canvasHeight: number;
-}): T {
-	if (data.times.length === 0) return state;
-	const contain = Math.min(canvasWidth / sourceWidth, canvasHeight / sourceHeight);
+	/** The whole picture; the shake is measured in it. */
+	source: { width: number; height: number };
+	/** Pixels of the frame for each of the picture's. */
+	contain: number;
+}): Transform {
+	if (data.times.length === 0) return transform;
 	const zoom = data.zoom || 1;
-	const scaleX = state.transform.scaleX * zoom;
-	const scaleY = state.transform.scaleY * zoom;
-	const width = sourceWidth * contain * scaleX;
-	const height = sourceHeight * contain * scaleY;
-	const dx = sampleAt(data.times, data.dx, sourceSeconds) * width;
-	const dy = sampleAt(data.times, data.dy, sourceSeconds) * height;
+	const scaleX = transform.scaleX * zoom;
+	const scaleY = transform.scaleY * zoom;
+	const dx = sampleAt(data.times, data.dx, sourceSeconds) * source.width * contain * scaleX;
+	const dy = sampleAt(data.times, data.dy, sourceSeconds) * source.height * contain * scaleY;
 	return {
-		...state,
-		transform: {
-			...state.transform,
-			scaleX,
-			scaleY,
-			position: { x: state.transform.position.x + dx, y: state.transform.position.y + dy },
-		},
+		...transform,
+		scaleX,
+		scaleY,
+		position: { x: transform.position.x + dx, y: transform.position.y + dy },
 	};
 }
 
-/** Rounded corners, border and shadow; keeps the picture's size when the frame grows. */
+/** The crop, then rounded corners, border and shadow; keeps the picture's size when the frame grows. */
 function withClipStyle({
 	node,
 	context,
 	frameKey,
-	state,
+	state: whole,
 }: {
 	node: VideoNode | ImageNode;
 	context: ResolveContext;
 	frameKey: string | number;
+	/** With the whole picture as its source. */
 	state: ResolvedVisualSourceNodeState;
 }): ResolvedVisualSourceNodeState {
-	const style = node.params.clipStyle;
+	const size = { width: whole.sourceWidth, height: whole.sourceHeight };
+	const left = croppedSize(size, node.params.crop);
+	const state = {
+		...whole,
+		source: applyCrop({ owner: node, source: whole.source, ...size, crop: node.params.crop, frameKey }),
+		sourceWidth: left.width,
+		sourceHeight: left.height,
+	};
+	const style = styleAt(node.params.clipStyle, node.params.animations, state.localTime);
 	if (!style) return state;
 	const styled = applyClipStyle({
 		owner: node,
@@ -810,8 +937,15 @@ function withClipStyle({
 		source: styled.source,
 		sourceWidth: styled.width,
 		sourceHeight: styled.height,
+		plane: planeOf(styled, context.renderer, fix),
 		transform: { ...state.transform, scaleX: state.transform.scaleX * fix, scaleY: state.transform.scaleY * fix },
 	};
+}
+
+/** A picture's size once it fits the frame, before its own transform. */
+function planeOf(size: { width: number; height: number }, frame: { width: number; height: number }, scale = 1) {
+	const contain = Math.min(frame.width / size.width, frame.height / size.height) * scale;
+	return { width: size.width * contain, height: size.height * contain };
 }
 
 const animatedSurfaces = new WeakMap<object, { canvases: OffscreenCanvas[]; index: number; lastKey: string }>();

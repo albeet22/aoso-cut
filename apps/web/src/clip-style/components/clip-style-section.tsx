@@ -4,7 +4,8 @@
 
 import { useEditor } from "@/editor/use-editor";
 import type { ImageElement, VideoElement } from "@/timeline";
-import { Slider } from "@/components/ui/slider";
+import { DeepSetting } from "@/components/editor/panels/properties/components/deep-setting";
+import { stylePath } from "@/timeline/deep-settings";
 import { Switch } from "@/components/ui/switch";
 import { Section, SectionContent, SectionHeader, SectionTitle } from "@/components/section";
 import { CLIP_STYLE_PRESETS, type ClipStyle, DEFAULT_CLIP_STYLE, isStyled } from "@/clip-style/style";
@@ -31,22 +32,8 @@ export function ClipStyleSection({ element, trackId }: { element: VideoElement |
 	};
 	const set = (changes: Partial<ClipStyle>, commit = true) => save({ ...style, ...changes }, commit);
 
-	const slider = (label: string, key: "radius" | "border" | "shadowBlur" | "shadowDistance", max: number) => (
-		<div className="flex flex-col gap-1.5">
-			<div className="flex items-center justify-between text-xs">
-				<span className="text-muted-foreground">{label}</span>
-				<span>{Math.round(style[key])}</span>
-			</div>
-			<Slider
-				value={[style[key]]}
-				min={0}
-				max={max}
-				step={1}
-				aria-label={label}
-				onValueChange={([v]) => set({ [key]: v }, false)}
-				onValueCommit={([v]) => set({ [key]: v }, true)}
-			/>
-		</div>
+	const slider = (key: "radius" | "border" | "shadowBlur" | "shadowDistance") => (
+		<DeepSetting key={key} element={element} trackId={trackId} path={stylePath(key)} />
 	);
 
 	return (
@@ -68,8 +55,8 @@ export function ClipStyleSection({ element, trackId }: { element: VideoElement |
 							</button>
 						))}
 					</div>
-					{slider("Rounded corners", "radius", 100)}
-					{slider("Border", "border", 20)}
+					{slider("radius")}
+					{slider("border")}
 					{style.border > 0 && (
 						<label className="flex items-center justify-between text-xs">
 							<span className="text-muted-foreground">Border color</span>
@@ -89,8 +76,8 @@ export function ClipStyleSection({ element, trackId }: { element: VideoElement |
 					</div>
 					{style.shadow && (
 						<>
-							{slider("Shadow softness", "shadowBlur", 100)}
-							{slider("Shadow distance", "shadowDistance", 100)}
+							{slider("shadowBlur")}
+							{slider("shadowDistance")}
 						</>
 					)}
 				</div>

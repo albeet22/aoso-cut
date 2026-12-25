@@ -1,5 +1,6 @@
 "use client";
 
+import { copyLook, openPasteLook } from "@/look/components/paste-look-dialog";
 import { useEffect, useState } from "react";
 import { useTimelineStore } from "@/timeline/timeline-store";
 import { useActionHandler } from "@/actions/use-action-handler";
@@ -454,6 +455,9 @@ export function useEditorActions() {
 		},
 		undefined,
 	);
+
+	useActionHandler("copy-look", () => copyLook(editor), undefined);
+	useActionHandler("paste-look", () => openPasteLook(editor), undefined);
 
 	useActionHandler(
 		"toggle-snapping",

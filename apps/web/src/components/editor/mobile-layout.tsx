@@ -8,6 +8,9 @@ import {
 	ColorsIcon,
 	TextSelectionIcon,
 	Copy01Icon,
+	CropIcon,
+	PaintBrush01Icon,
+	PaintBrush02Icon,
 	UserIcon,
 	DashboardSpeed01Icon,
 	Delete02Icon,
@@ -45,6 +48,8 @@ import { useTranscripts } from "@/text-edit/store";
 import { useGlobalSearch } from "@/search/search-store";
 import { ExportScreen } from "@/export/components/export-screen";
 import { OPEN_TOOL_EVENT } from "./open-tool";
+import { openCrop } from "@/crop/components/crop-dialog";
+import { useLook } from "@/look/components/paste-look-dialog";
 import { openClipEffects } from "@/fx/panel-mode";
 import { isPhoneLayout, onPhoneLayoutChange } from "@/utils/phone";
 
@@ -277,6 +282,11 @@ function ClipActions({ onEdit, onTool, onDone }: { onEdit: (tab?: string) => voi
 		useTtsDraft.getState().set(text, texts[0].startTime);
 		onTool("sounds");
 	};
+	const hasLook = useLook((state) => state.from !== null);
+	const crop = () => {
+		const [found] = editor.timeline.getElementsWithTracks({ elements: selectedElements });
+		if (found?.element.type === "video" || found?.element.type === "image") openCrop({ trackId: found.track.id, element: found.element });
+	};
 	const actions: ClipAction[] = [
 		{ id: "split", label: "Split", icon: Scissor01Icon, run: () => invokeAction("split") },
 		...(type !== "audio" && type !== null ? [{ id: "animation", label: "Animation", icon: AnimationToolIcon, run: () => onTool("animation") }] : []),
@@ -303,12 +313,15 @@ function ClipActions({ onEdit, onTool, onDone }: { onEdit: (tab?: string) => voi
 		...(type === "text" ? [{ id: "read-aloud", label: "Read aloud", icon: VoiceIcon, run: () => readAloud() }] : []),
 		...(isVisual ? [{ id: "retouch", label: "Retouch", icon: SmileIcon, run: () => openClipEffects("skin") }] : []),
 		...(type !== "audio"
-			? [{ id: "effects", label: "Effects", icon: EffectsToolIcon, run: () => (isVisual || type === "sticker" ? openClipEffects() : openTab("effects")) }]
+			? [{ id: "effects", label: "Effects", icon: EffectsToolIcon, run: () => (isVisual || type === "sticker" || type === "text" ? openClipEffects() : openTab("effects")) }]
 			: []),
 		...(type === "video" || type === "image" ? [{ id: "cutout", label: "Cutout", icon: UserIcon, run: () => openTab("chroma") }] : []),
 		...(type === "video" || type === "audio" ? [{ id: "captions", label: "Captions", icon: CaptionsToolIcon, run: () => { useTranscripts.getState().setView("captions"); onTool("captions"); } }] : []),
 		...(type === "video" || type === "audio" ? [{ id: "edit-by-text", label: "Edit by text", icon: TextSelectionIcon, run: () => { useTranscripts.getState().setView("text"); onTool("captions"); } }] : []),
 		...(type === "audio" ? [{ id: "beats", label: "Beat sync", icon: SoundsToolIcon, run: () => void fitClipsToBeatsWithToast(editor) }] : []),
+		...(isVisual ? [{ id: "crop", label: "Crop", icon: CropIcon, run: crop }] : []),
+		{ id: "copy-look", label: "Copy look", icon: PaintBrush02Icon, run: () => invokeAction("copy-look") },
+		...(hasLook ? [{ id: "paste-look", label: "Paste look", icon: PaintBrush01Icon, run: () => invokeAction("paste-look") }] : []),
 		{ id: "duplicate", label: "Duplicate", icon: Copy01Icon, run: () => invokeAction("duplicate-selected") },
 		{ id: "edit", label: "Edit", icon: Edit02Icon, run: () => onEdit() },
 		{ id: "delete", label: "Delete", icon: Delete02Icon, run: () => invokeAction("delete-selected"), danger: true },

@@ -1,3 +1,4 @@
+import { SEE_THROUGH_BACKGROUND, SeeThroughRenderer } from "@/services/renderer/see-through";
 import { beginCompositorExport } from "@/services/renderer/canvas-renderer";
 import type { EditorCore } from "@/core";
 import type { RootNode } from "@/services/renderer/nodes/root-node";
@@ -84,7 +85,7 @@ export class RendererManager {
 	}
 
 	/** Draws the project at `time` (default: the playhead) into a new canvas. */
-	async renderFrame({ time }: { time?: number } = {}): Promise<HTMLCanvasElement | null> {
+	async renderFrame({ time, seeThrough = false }: { time?: number; seeThrough?: boolean } = {}): Promise<HTMLCanvasElement | null> {
 		const renderTree = this.getRenderTree();
 		const activeProject = this.editor.project.getActive();
 		if (!renderTree || !activeProject || this.editor.timeline.getTotalDuration() === 0) return null;
@@ -97,8 +98,25 @@ export class RendererManager {
 		const canvas = document.createElement("canvas");
 		canvas.width = canvasSize.width;
 		canvas.height = canvasSize.height;
-		await renderer.renderToCanvas({ node: renderTree, time: renderTime, targetCanvas: canvas });
+		if (seeThrough) await this.drawSeeThrough(renderer, canvas)(renderTime);
+		else await renderer.renderToCanvas({ node: renderTree, time: renderTime, targetCanvas: canvas });
 		return canvas;
+	}
+
+	/** Draws frames of the project without its background into this canvas. */
+	private drawSeeThrough(renderer: CanvasRenderer, canvas: HTMLCanvasElement): (time: number) => Promise<void> {
+		const { canvasSize } = this.editor.project.getActive().settings;
+		const node = buildScene({
+			tracks: this.editor.scenes.getActiveScene().tracks,
+			mediaAssets: this.editor.media.getAssets(),
+			duration: this.editor.timeline.getTotalDuration(),
+			canvasSize,
+			background: SEE_THROUGH_BACKGROUND,
+		});
+		const target = canvas.getContext("2d");
+		if (!target) throw new Error("Could not create the picture");
+		const seeThrough = new SeeThroughRenderer(renderer, node, canvasSize);
+		return (time) => seeThrough.render({ time, target });
 	}
 
 	/**
@@ -109,8 +127,10 @@ export class RendererManager {
 		times,
 		onFrame,
 		isCancelled,
+		seeThrough = false,
 	}: {
 		times: number[];
+		seeThrough?: boolean;
 		onFrame: (canvas: HTMLCanvasElement, index: number) => Promise<void>;
 		isCancelled?: () => boolean;
 	}): Promise<number> {
@@ -124,11 +144,13 @@ export class RendererManager {
 		canvas.height = canvasSize.height;
 		const last = this.editor.timeline.getLastFrameTime();
 		let done = 0;
+		const drawPlain = (time: number) => renderer.renderToCanvas({ node: renderTree, time, targetCanvas: canvas });
+		const draw = seeThrough ? this.drawSeeThrough(renderer, canvas) : drawPlain;
 		const finished = beginCompositorExport();
 		try {
 			for (const [index, time] of times.entries()) {
 				if (isCancelled?.()) break;
-				await renderer.renderToCanvas({ node: renderTree, time: Math.max(0, Math.min(time, last)), targetCanvas: canvas });
+				await draw(Math.max(0, Math.min(time, last)));
 				await onFrame(canvas, index);
 				done++;
 			}
@@ -281,7 +303,9 @@ export class RendererManager {
 				mediaAssets,
 				duration,
 				canvasSize,
-				background: options.background ?? activeProject.settings.background,
+				background: options.seeThrough
+					? SEE_THROUGH_BACKGROUND
+					: (options.background ?? activeProject.settings.background),
 			});
 
 			const exporter = new SceneExporter({
@@ -293,6 +317,7 @@ export class RendererManager {
 				shouldIncludeAudio: (!!includeAudio && format !== "gif") || audioOnly,
 				audioBuffer: audioBuffer || undefined,
 				writable,
+				seeThrough: options.seeThrough,
 				...(() => {
 					const size = exportSizeFor({
 						width: canvasSize.width,

@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useCallback } from "react";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { CAMERA } from "@/stage/camera";
+import { CameraPanel } from "@/stage/components/camera-panel";
 import { ClipFxPanel } from "@/fx/components/clip-fx-panel";
 import { FxLayerGrid } from "@/fx/components/fx-layer-grid";
 import { type EffectsMode, useEffectsPanel } from "@/fx/panel-mode";
@@ -16,7 +18,7 @@ import { buildEffectElement } from "@/timeline/element-utils";
 import type { EffectDefinition } from "@/effects/types";
 
 export function EffectsView() {
-	const effects = effectsRegistry.getAll().filter((effect) => !effect.type.startsWith("fx-"));
+	const effects = effectsRegistry.getAll().filter((effect) => !effect.type.startsWith("fx-") && effect.type !== CAMERA);
 	const mode = useEffectsPanel((state) => state.mode);
 	const searching = useGlobalSearch((q) => q.query.trim().length > 0);
 	useEffect(() => {
@@ -30,6 +32,7 @@ export function EffectsView() {
 				<TabsList aria-label="Effect type">
 					<TabsTrigger value="timeline">Effects</TabsTrigger>
 					<TabsTrigger value="clip">Whole clip</TabsTrigger>
+					<TabsTrigger value="camera">Camera</TabsTrigger>
 					<TabsTrigger value="layer">Blur</TabsTrigger>
 				</TabsList>
 			</Tabs>
@@ -37,6 +40,8 @@ export function EffectsView() {
 				<FxLayerGrid />
 			) : mode === "clip" ? (
 				<ClipFxPanel />
+			) : mode === "camera" ? (
+				<CameraPanel />
 			) : (
 				<div className="flex flex-col gap-3">
 					<p className="text-muted-foreground text-xs">

@@ -87,12 +87,26 @@ export function TransformHandles({
 			className="pointer-events-none absolute inset-0 overflow-hidden"
 			aria-hidden
 		>
+			{bounds.corners ? (
+				<svg className="absolute inset-0 size-full overflow-visible" aria-hidden="true">
+					<polygon
+						points={bounds.corners
+							.map(({ x, y }) => toOverlay({ canvasX: x, canvasY: y }))
+							.map(({ x, y }) => `${x},${y}`)
+							.join(" ")}
+						fill="none"
+						stroke="white"
+						strokeWidth={1}
+					/>
+				</svg>
+			) : (
 			<BoundingBoxOutline
 				center={center}
 				outlineWidth={outlineWidth}
 				outlineHeight={outlineHeight}
 				rotation={bounds.rotation}
 			/>
+			)}
 			{CORNERS.map((corner) => {
 				const cornerPosition = getCornerPosition({ bounds, corner });
 				const screen = toOverlay({

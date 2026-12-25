@@ -42,8 +42,13 @@ import {
 	SectionTitle,
 } from "@/components/section";
 import { usePropertyDraft } from "@/components/editor/panels/properties/hooks/use-property-draft";
-import { NumberBox, NumberRow, SettingRow } from "@/components/editor/panels/properties/components/number-row";
+import { NumberRow, SettingRow } from "@/components/editor/panels/properties/components/number-row";
 import { PropertyParamField } from "@/components/editor/panels/properties/components/property-param-field";
+import { DeepSetting, DeepSettingBox } from "@/components/editor/panels/properties/components/deep-setting";
+import { KeyframeToggle } from "@/components/editor/panels/properties/components/keyframe-toggle";
+import { useElementPlayhead } from "@/components/editor/panels/properties/hooks/use-element-playhead";
+import { keyframesAt } from "@/timeline/clip-values";
+import { maskPath, masksAt } from "@/timeline/deep-settings";
 import { OcShapesIcon } from "@/components/icons";
 
 type MasksTabProps = {
@@ -53,7 +58,8 @@ type MasksTabProps = {
 
 type MaskItemProps = {
 	trackId: string;
-	elementId: string;
+	/** The clip as it is right now. */
+	element: MaskableElement;
 	mask: Mask;
 	previewParam: (key: string) => (value: number | string | boolean) => void;
 	onCommit: () => void;
@@ -287,7 +293,7 @@ export function MasksTab({ element, trackId }: MasksTabProps) {
 					<MaskItem
 						key={mask.id}
 						trackId={trackId}
-						elementId={element.id}
+						element={renderElement}
 						mask={renderMasks[index] ?? mask}
 						previewParam={(paramKey) =>
 							previewMaskParam({ index, key: paramKey })
@@ -302,12 +308,13 @@ export function MasksTab({ element, trackId }: MasksTabProps) {
 
 function MaskItem({
 	trackId,
-	elementId,
+	element,
 	mask,
 	previewParam,
 	onCommit,
 }: MaskItemProps) {
 	const editor = useEditor();
+	const elementId = element.id;
 	const definition = getMaskDefinition(mask.type);
 
 	return (
@@ -339,6 +346,8 @@ function MaskItem({
 			</SectionHeader>
 			<SectionContent>
 				<MaskParamsFields
+					element={element}
+					trackId={trackId}
 					mask={mask}
 					definition={definition}
 					previewParam={previewParam}
@@ -355,31 +364,27 @@ const SIDE_ENDS = [0.05, 1.5] as const;
 const SCALE_ENDS = [0.1, 3] as const;
 
 function MaskParamsFields({
+	element,
+	trackId,
 	mask,
 	definition,
 	previewParam,
 	onCommit,
 	onInvert,
 }: {
+	element: MaskableElement;
+	trackId: string;
 	mask: Mask;
 	definition: RegisteredMaskDefinition;
 	previewParam: PreviewParamHandler;
 	onCommit: () => void;
 	onInvert: () => void;
 }) {
-	/** What a row or box needs to show and change this number of the mask. */
-	const number = (key: string) => {
-		const param = definition.params.find((candidate) => candidate.key === key);
-		const value = (mask.params as unknown as Record<string, unknown>)[key];
-		if (param?.type !== "number" || typeof value !== "number") return null;
-		return { param, value, onPreview: previewParam(key), onCommit };
-	};
-	const row = (key: string, label?: string, ends?: readonly [number, number]) => {
-		const props = number(key);
-		return props && <NumberRow key={key} {...props} label={label} ends={ends} />;
-	};
-	const x = number("centerX");
-	const y = number("centerY");
+	/** What a row needs to show and change this number of the mask. */
+	const number = (key: string) => ({ element, trackId, path: maskPath(mask.id, key) });
+	const row = (key: string, label?: string, ends?: readonly [number, number]) => (
+		<DeepSetting key={key} {...number(key)} label={label} ends={ends} />
+	);
 	const { features } = definition;
 	const strokeAlign = definition.params.find(
 		(param): param is SelectParamDefinition<string> =>
@@ -393,11 +398,11 @@ function MaskParamsFields({
 					{row("fontSize", "Font size")}
 				</TextMaskFields>
 			) : null}
-			{features.hasPosition && x && y && (
-				<SectionField label="Position">
+			{features.hasPosition && (
+				<SectionField label="Position" beforeLabel={<MaskPositionKeys element={element} trackId={trackId} maskId={mask.id} />}>
 					<div className="flex gap-2" dir="ltr">
-						<NumberBox {...x} icon="X" className="flex-1" />
-						<NumberBox {...y} icon="Y" className="flex-1" />
+						<DeepSettingBox {...number("centerX")} icon="X" />
+						<DeepSettingBox {...number("centerY")} icon="Y" />
 					</div>
 				</SectionField>
 			)}
@@ -428,6 +433,40 @@ function MaskParamsFields({
 				/>
 			)}
 		</SectionFields>
+	);
+}
+
+/** One button for both numbers of a mask's place. */
+function MaskPositionKeys({ element, trackId, maskId }: { element: MaskableElement; trackId: string; maskId: string }) {
+	const editor = useEditor();
+	const { localTime, isPlayheadWithinElementRange: isInside } = useElementPlayhead(element);
+	const names = ["centerX", "centerY"].map((key) => maskPath(maskId, key));
+	const here = isInside ? keyframesAt(element, names, localTime) : [];
+	return (
+		<KeyframeToggle
+			isActive={here.length > 0}
+			isDisabled={!isInside}
+			title="Keyframe: Position"
+			onToggle={() => {
+				if (here.length > 0) {
+					editor.timeline.removeKeyframes({
+						keyframes: here.map((keyframe) => ({ trackId, elementId: element.id, ...keyframe })),
+					});
+					return;
+				}
+				const now = masksAt(element.masks ?? [], element.animations, localTime).find((mask) => mask.id === maskId);
+				if (!now) return;
+				editor.timeline.upsertKeyframes({
+					keyframes: ["centerX", "centerY"].map((key) => ({
+						trackId,
+						elementId: element.id,
+						propertyPath: maskPath(maskId, key),
+						time: localTime,
+						value: (now.params as unknown as Record<string, number>)[key],
+					})),
+				});
+			}}
+		/>
 	);
 }
 

@@ -118,6 +118,14 @@ export const ACTIONS = {
 		description: "Duplicate selected element",
 		category: "selection",
 	},
+	"copy-look": {
+		description: "Copy the look of the selected clip",
+		category: "editing",
+	},
+	"paste-look": {
+		description: "Paste a look to the selected clips",
+		category: "editing",
+	},
 	"toggle-elements-muted-selected": {
 		description: "Mute/unmute selected elements",
 		category: "selection",
@@ -172,6 +180,8 @@ const ACTION_DEFAULT_SHORTCUTS = [
 	["select-all", ["ctrl+a"]],
 	["cancel-interaction", ["escape"]],
 	["duplicate-selected", ["ctrl+d"]],
+	["copy-look", ["ctrl+alt+c"]],
+	["paste-look", ["ctrl+alt+v"]],
 	["undo", ["ctrl+z"]],
 	["redo", ["ctrl+shift+z", "ctrl+y"]],
 ] as const satisfies ReadonlyArray<

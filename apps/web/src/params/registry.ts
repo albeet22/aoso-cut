@@ -9,12 +9,15 @@ import type {
 	ElementType,
 	TimelineElement,
 } from "@/timeline";
+import { effectsRegistry } from "@/effects/registry";
 import { DEFAULTS } from "@/timeline/defaults";
 import { VOLUME_DB_MAX, VOLUME_DB_MIN } from "@/timeline/audio-constants";
 import {
 	CORNER_RADIUS_MAX,
 	CORNER_RADIUS_MIN,
 } from "@/text/background";
+
+import { DefinitionRegistry } from "./definition-registry";
 
 export type ElementParamDefinition<TKey extends string = string> =
 	ParamDefinition<TKey> & {
@@ -38,40 +41,7 @@ export function buildDefaultParamValues(
 	return values;
 }
 
-export class DefinitionRegistry<TKey extends string, TDefinition> {
-	private definitions = new Map<TKey, TDefinition>();
-	private entityName: string;
-
-	constructor(entityName: string) {
-		this.entityName = entityName;
-	}
-
-	register({
-		key,
-		definition,
-	}: {
-		key: TKey;
-		definition: TDefinition;
-	}): void {
-		this.definitions.set(key, definition);
-	}
-
-	has(key: TKey): boolean {
-		return this.definitions.has(key);
-	}
-
-	get(key: TKey): TDefinition {
-		const def = this.definitions.get(key);
-		if (!def) {
-			throw new Error(`Unknown ${this.entityName}: ${key}`);
-		}
-		return def;
-	}
-
-	getAll(): TDefinition[] {
-		return Array.from(this.definitions.values());
-	}
-}
+export { DefinitionRegistry };
 
 const BLEND_MODE_OPTIONS: Array<{ value: BlendMode; label: string }> = [
 	{ value: "normal", label: "Normal" },
@@ -139,6 +109,59 @@ const visualElementParams: ElementParamDefinition[] = [
 		max: 360,
 		step: 1,
 		look: { unit: "°", slider: [-180, 180] },
+	},
+	{
+		key: "transform.turnY",
+		label: "Turn sideways",
+		type: "number",
+		default: 0,
+		min: -360,
+		max: 360,
+		step: 1,
+		look: { unit: "°", slider: [-180, 180] },
+	},
+	{
+		key: "transform.turnX",
+		label: "Turn up or down",
+		type: "number",
+		default: 0,
+		min: -360,
+		max: 360,
+		step: 1,
+		look: { unit: "°", slider: [-180, 180] },
+	},
+	{
+		key: "transform.depth",
+		label: "Depth",
+		type: "number",
+		default: 0,
+		min: -100_000,
+		max: 100_000,
+		step: 1,
+		look: { slider: [-1500, 3000] },
+	},
+	{
+		key: "motionBlur",
+		label: "Motion blur",
+		type: "number",
+		default: 0,
+		min: 0,
+		max: 2,
+		step: 0.01,
+		keyframable: false,
+		look: { times: 100, unit: "%" },
+	},
+	{
+		key: "edges",
+		label: "Around the picture",
+		type: "select",
+		default: "none",
+		keyframable: false,
+		options: [
+			{ value: "none", label: "Nothing" },
+			{ value: "mirror", label: "Mirrored" },
+			{ value: "repeat", label: "Repeated" },
+		],
 	},
 	{
 		key: "opacity",
@@ -557,6 +580,10 @@ export function getElementParams({
 }: {
 	element: TimelineElement;
 }): readonly ElementParamDefinition[] {
+	// An effect clip's settings are those of its effect.
+	if (element.type === "effect") {
+		return effectsRegistry.has(element.effectType) ? effectsRegistry.get(element.effectType).params : [];
+	}
 	return elementParamRegistry.has(element.type)
 		? elementParamRegistry.get(element.type)
 		: [];

@@ -8,7 +8,9 @@ import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import type { EditorCore } from "@/core";
 import { useEditor } from "@/editor/use-editor";
+import { LiveDeepSetting } from "@/components/editor/panels/properties/components/deep-setting";
 import type { TimelineElement, TimelineTrack } from "@/timeline";
+import { fxPath, withoutMovesOf } from "@/timeline/deep-settings";
 import { type ClipFx, getFxDefinition } from "../definitions";
 
 export type FxTarget = { track: TimelineTrack; element: TimelineElement };
@@ -38,11 +40,27 @@ export function setFx({
 	});
 }
 
+/** Takes an effect away, with the keyframes of its strength. */
+function removeFx({ editor, targets, id }: { editor: EditorCore; targets: FxTarget[]; id: string }) {
+	editor.timeline.updateElements({
+		updates: targets.map(({ track, element }) => {
+			const rest = (element.videoFx ?? []).filter((fx) => fx.id !== id);
+			return {
+				trackId: track.id,
+				elementId: element.id,
+				patch: { videoFx: rest.length > 0 ? rest : undefined, animations: withoutMovesOf(element.animations, "fx", id) },
+			};
+		}),
+	});
+}
+
 /** The effects on a clip: switch each off and on, set its strength, take it away. */
 export function AppliedFx({ targets }: { targets: FxTarget[] }) {
 	const editor = useEditor();
 	const dragStart = useRef<Map<string, number>>(new Map());
 	const applied = targets[0]?.element.videoFx ?? [];
+	// Only a clip on its own has keyframes to show.
+	const alone = targets.length === 1 ? targets[0] : null;
 
 	const patchOne = (id: string, patch: Partial<ClipFx>, pushHistory = true) =>
 		setFx({
@@ -69,17 +87,20 @@ export function AppliedFx({ targets }: { targets: FxTarget[] }) {
 								<span className="font-medium">{def.name}</span>
 							</div>
 							<div className="flex items-center gap-2">
-								<span className="text-muted-foreground tabular-nums">{Math.round(fx.amount * 100)}</span>
+								{!alone && <span className="text-muted-foreground tabular-nums">{Math.round(fx.amount * 100)}</span>}
 								<Button
 									variant="text"
 									size="sm"
 									className="text-muted-foreground h-auto p-0 text-xs"
-									onClick={() => setFx({ editor, targets, update: (list) => list.filter((x) => x.id !== fx.id) })}
+									onClick={() => removeFx({ editor, targets, id: fx.id })}
 								>
 									Remove
 								</Button>
 							</div>
 						</div>
+						{alone ? (
+							<LiveDeepSetting element={alone.element} trackId={alone.track.id} path={fxPath(fx.id)} />
+						) : (
 						<Slider
 							min={0}
 							max={1}
@@ -97,6 +118,7 @@ export function AppliedFx({ targets }: { targets: FxTarget[] }) {
 								patchOne(fx.id, { amount: values[0] });
 							}}
 						/>
+						)}
 					</div>
 				);
 			})}

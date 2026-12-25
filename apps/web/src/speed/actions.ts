@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 // Copyright (C) 2026 AWS ALRAMMAHI
+import { rootOf } from "@/stage/copies";
 import { toast } from "sonner";
 import type { EditorCore } from "@/core";
 import type { TimelineElement, VideoElement } from "@/timeline";
@@ -242,6 +243,12 @@ export async function freezeFrame({
 			colorFilter: element.colorFilter,
 			grade: element.grade,
 			videoFx: element.videoFx,
+			crop: element.crop,
+			clipStyle: element.clipStyle,
+			masks: element.masks,
+			link: element.link,
+			matte: element.matte,
+			pieceOf: rootOf(element),
 		} as TimelineElement;
 
 		editor.command.execute({

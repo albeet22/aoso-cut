@@ -26,6 +26,7 @@ import { frameRateToFloat } from "@/fps/utils";
 import type { RootNode } from "./nodes/root-node";
 import type { ExportFormat, ExportQuality } from "@/export";
 import { CanvasRenderer } from "./canvas-renderer";
+import { SeeThroughRenderer } from "./see-through";
 
 type ExportParams = {
 	width: number;
@@ -37,6 +38,8 @@ type ExportParams = {
 	audioBuffer?: AudioBuffer;
 	/** Write straight to this file instead of building the video in memory. */
 	writable?: WritableStream<StreamTargetChunk>;
+	/** Leave the background out (WebM keeps what shows through). */
+	seeThrough?: boolean;
 	/** Output size; frames are scaled from the project size when it differs. */
 	outputWidth?: number;
 	outputHeight?: number;
@@ -184,6 +187,7 @@ export class SceneExporter extends EventEmitter<SceneExporterEvents> {
 	private writable?: WritableStream<StreamTargetChunk>;
 	private outputWidth: number;
 	private outputHeight: number;
+	private seeThrough: boolean;
 
 	private isCancelled = false;
 
@@ -198,6 +202,7 @@ export class SceneExporter extends EventEmitter<SceneExporterEvents> {
 		writable,
 		outputWidth,
 		outputHeight,
+		seeThrough = false,
 	}: ExportParams) {
 		super();
 		this.renderer = new CanvasRenderer({
@@ -213,6 +218,7 @@ export class SceneExporter extends EventEmitter<SceneExporterEvents> {
 		this.writable = writable;
 		this.outputWidth = outputWidth ?? width;
 		this.outputHeight = outputHeight ?? height;
+		this.seeThrough = seeThrough && format === "webm";
 	}
 
 	cancel(): void {
@@ -308,11 +314,14 @@ export class SceneExporter extends EventEmitter<SceneExporterEvents> {
 		const videoSource = new CanvasSource(frameCanvas, {
 			codec,
 			bitrate: qualityMap[this.quality],
-			hardwareAcceleration,
+			// What shows through is a second picture beside the first, which few chips can make.
+			hardwareAcceleration: this.seeThrough ? "no-preference" : hardwareAcceleration,
+			...(this.seeThrough && { alpha: "keep" }),
 			...(fullCodecString ? { fullCodecString } : {}),
 		});
 
 		output.addVideoTrack(videoSource, { frameRate: fpsFloat });
+		const seeThrough = this.seeThrough ? new SeeThroughRenderer(this.renderer, rootNode, frameCanvas) : null;
 
 		let audioSource: AudioBufferSource | null = null;
 		if (this.shouldIncludeAudio && this.audioBuffer) {
@@ -364,11 +373,15 @@ export class SceneExporter extends EventEmitter<SceneExporterEvents> {
 
 				const timeTicks = i * ticksPerFrame;
 				const timeSeconds = mediaTimeToSeconds({ time: timeTicks });
-				await this.renderer.render({
-					node: rootNode,
-					time: timeTicks,
-					copyTo: { canvas: frameCanvas, context: frameContext },
-				});
+				if (seeThrough) {
+					await seeThrough.render({ time: timeTicks, target: frameContext });
+				} else {
+					await this.renderer.render({
+						node: rootNode,
+						time: timeTicks,
+						copyTo: { canvas: frameCanvas, context: frameContext },
+					});
+				}
 				await videoSource.add(timeSeconds, 1 / fpsFloat);
 
 				const now = performance.now();

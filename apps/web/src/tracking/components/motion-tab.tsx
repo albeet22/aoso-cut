@@ -20,6 +20,7 @@ import { TICKS_PER_SECOND } from "@/wasm";
 import { AnalysisCancelled, analyzeStabilization, analyzeTracking } from "@/tracking/analyze";
 import { followAnimations, trackedPointsOnCanvas } from "@/tracking/follow";
 import { analyzeReframe, reframeElement } from "@/tracking/reframe-action";
+import { croppedSize, outsideCrop } from "@/crop/crop";
 import type { StabilizeStrength } from "@/tracking/types";
 import { isPrivacyFx, type PrivacyType } from "@/tracking/privacy";
 import type { ClipFx } from "@/fx/definitions";
@@ -171,7 +172,8 @@ export function VideoMotionTab({ element, trackId }: { element: VideoElement; tr
 				times: result.times,
 				centers: result.centers,
 			});
-			patch({ params, animations } as Partial<VideoElement>);
+			// It chooses its own part of the whole picture.
+			patch({ params, animations, crop: undefined } as Partial<VideoElement>);
 			toast.success("Reframed", { description: "The frame follows the action. Drag the keyframes to adjust." });
 		} catch (error) {
 			toast.error("Couldn't reframe", { description: error instanceof Error ? error.message : undefined });
@@ -498,14 +500,16 @@ function PreviewPicker({
 	if (!rect) return null;
 	const canvas = editor.project.getActive().settings.canvasSize;
 	const asset = assetOf(editor, element);
-	const source = { width: asset?.width || canvas.width, height: asset?.height || canvas.height };
+	const source = croppedSize({ width: asset?.width || canvas.width, height: asset?.height || canvas.height }, element.crop);
 	const contain = Math.min(canvas.width / source.width, canvas.height / source.height);
 	const scaleX = num(element.params["transform.scaleX"], 1);
 	const scaleY = num(element.params["transform.scaleY"], scaleX);
 	const shownWidth = source.width * contain * scaleX;
 	const shownHeight = source.height * contain * scaleY;
 	const pxPerCanvas = rect.width / canvas.width;
-	const boxPx = box * shownWidth * pxPerCanvas;
+	// The box is a share of the whole picture.
+	const whole = element.crop ? 1 - element.crop.left - element.crop.right : 1;
+	const boxPx = (box * shownWidth * pxPerCanvas) / whole;
 
 	return createPortal(
 		<div
@@ -526,7 +530,7 @@ function PreviewPicker({
 					toast.info("Click on the video itself");
 					return;
 				}
-				onPick({ x, y });
+				onPick(outsideCrop({ x, y }, element.crop));
 			}}
 		>
 			<div className="absolute inset-0 bg-black/20" />

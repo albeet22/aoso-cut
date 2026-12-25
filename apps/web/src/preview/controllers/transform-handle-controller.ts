@@ -17,13 +17,9 @@ import {
 	type SnapLine,
 } from "@/preview/preview-snap";
 import { isVisualElement } from "@/timeline/element-utils";
-import {
-	getElementLocalTime,
-	hasKeyframesForPath,
-	setChannel,
-} from "@/animation";
-import type { ElementAnimations } from "@/animation/types";
-import type { ParamValues } from "@/params";
+import { getElementLocalTime } from "@/animation";
+import { valuesPatch } from "@/timeline/clip-values";
+import { type MediaTime, mediaTime } from "@/wasm";
 import { buildTransformFromParams, type Transform } from "@/rendering";
 import { resolveTransformAtTime } from "@/rendering/animation-values";
 import type {
@@ -48,14 +44,15 @@ interface CornerScaleSession extends CapturedPointerState {
 	readonly trackId: string;
 	readonly elementId: string;
 	readonly initialTransform: Transform;
-	readonly initialParams: ParamValues;
+	readonly element: VisualElement;
+	readonly localTime: MediaTime;
 	readonly initialDistance: number;
 	readonly initialBoundsCx: number;
 	readonly initialBoundsCy: number;
 	readonly baseWidth: number;
 	readonly baseHeight: number;
-	readonly shouldClearScaleAnimation: boolean;
-	readonly animationsWithoutScale: ElementAnimations | undefined;
+	/** Seen flat and from the front, so it can snap to the frame. */
+	readonly isPlain: boolean;
 }
 
 interface EdgeScaleSession extends CapturedPointerState {
@@ -64,14 +61,15 @@ interface EdgeScaleSession extends CapturedPointerState {
 	readonly trackId: string;
 	readonly elementId: string;
 	readonly initialTransform: Transform;
-	readonly initialParams: ParamValues;
+	readonly element: VisualElement;
+	readonly localTime: MediaTime;
 	readonly initialBoundsCx: number;
 	readonly initialBoundsCy: number;
 	readonly baseWidth: number;
 	readonly baseHeight: number;
 	readonly rotationRad: number;
-	readonly shouldClearScaleAnimation: boolean;
-	readonly animationsWithoutScale: ElementAnimations | undefined;
+	/** Seen flat and from the front, so it can snap to the frame. */
+	readonly isPlain: boolean;
 }
 
 interface RotationSession extends CapturedPointerState {
@@ -79,7 +77,8 @@ interface RotationSession extends CapturedPointerState {
 	readonly trackId: string;
 	readonly elementId: string;
 	readonly initialTransform: Transform;
-	readonly initialParams: ParamValues;
+	readonly element: VisualElement;
+	readonly localTime: MediaTime;
 	readonly initialAngle: number;
 	readonly initialBoundsCx: number;
 	readonly initialBoundsCy: number;
@@ -99,6 +98,8 @@ interface VisualSelectionContext {
 	readonly element: VisualElement;
 	readonly bounds: ElementBounds;
 	readonly resolvedTransform: Transform;
+	readonly localTime: MediaTime;
+	readonly isPlain: boolean;
 }
 
 export interface PreviewViewportAdapter {
@@ -212,72 +213,6 @@ function buildSelectedWithBounds({
 	);
 }
 
-function buildCornerScaleAnimationReset({
-	animations,
-}: {
-	animations: ElementAnimations | undefined;
-}): {
-	shouldClearScaleAnimation: boolean;
-	animationsWithoutScale: ElementAnimations | undefined;
-} {
-	const shouldClearScaleAnimation =
-		hasKeyframesForPath({
-			animations,
-			propertyPath: "transform.scaleX",
-		}) ||
-		hasKeyframesForPath({
-			animations,
-			propertyPath: "transform.scaleY",
-		});
-
-	return {
-		shouldClearScaleAnimation,
-		animationsWithoutScale: shouldClearScaleAnimation
-			? setChannel({
-					animations: setChannel({
-						animations,
-						propertyPath: "transform.scaleX",
-						channel: undefined,
-					}),
-					propertyPath: "transform.scaleY",
-					channel: undefined,
-				})
-			: animations,
-	};
-}
-
-function buildEdgeScaleAnimationReset({
-	animations,
-	edge,
-}: {
-	animations: ElementAnimations | undefined;
-	edge: Edge;
-}): {
-	shouldClearScaleAnimation: boolean;
-	animationsWithoutScale: ElementAnimations | undefined;
-} {
-	const propertyPath =
-		edge === "right" || edge === "left"
-			? "transform.scaleX"
-			: "transform.scaleY";
-
-	const shouldClearScaleAnimation = hasKeyframesForPath({
-		animations,
-		propertyPath,
-	});
-
-	return {
-		shouldClearScaleAnimation,
-		animationsWithoutScale: shouldClearScaleAnimation
-			? setChannel({
-					animations,
-					propertyPath,
-					channel: undefined,
-				})
-			: animations,
-	};
-}
-
 export class TransformHandleController {
 	private readonly depsRef: TransformHandleDepsRef;
 	private readonly subscribers = new Set<() => void>();
@@ -362,18 +297,14 @@ export class TransformHandleController {
 
 		event.stopPropagation();
 
-		const { shouldClearScaleAnimation, animationsWithoutScale } =
-			buildCornerScaleAnimationReset({
-				animations: context.element.animations,
-			});
-
 		this.session = {
 			kind: "corner-scale",
 			corner,
 			trackId: context.trackId,
 			elementId: context.elementId,
 			initialTransform: context.resolvedTransform,
-			initialParams: context.element.params,
+			element: context.element,
+			localTime: context.localTime,
 			initialDistance: getCornerDistance({
 				bounds: context.bounds,
 				corner,
@@ -382,8 +313,7 @@ export class TransformHandleController {
 			initialBoundsCy: context.bounds.cy,
 			baseWidth: context.bounds.width / context.resolvedTransform.scaleX,
 			baseHeight: context.bounds.height / context.resolvedTransform.scaleY,
-			shouldClearScaleAnimation,
-			animationsWithoutScale,
+			isPlain: context.isPlain,
 			pointerId: event.pointerId,
 			captureTarget: this.capturePointer({
 				target: event.currentTarget as HTMLElement,
@@ -415,7 +345,8 @@ export class TransformHandleController {
 			trackId: context.trackId,
 			elementId: context.elementId,
 			initialTransform: context.resolvedTransform,
-			initialParams: context.element.params,
+			element: context.element,
+			localTime: context.localTime,
 			initialAngle,
 			initialBoundsCx: context.bounds.cx,
 			initialBoundsCy: context.bounds.cy,
@@ -441,26 +372,20 @@ export class TransformHandleController {
 
 		event.stopPropagation();
 
-		const { shouldClearScaleAnimation, animationsWithoutScale } =
-			buildEdgeScaleAnimationReset({
-				animations: context.element.animations,
-				edge,
-			});
-
 		this.session = {
 			kind: "edge-scale",
 			edge,
 			trackId: context.trackId,
 			elementId: context.elementId,
 			initialTransform: context.resolvedTransform,
-			initialParams: context.element.params,
+			element: context.element,
+			localTime: context.localTime,
 			initialBoundsCx: context.bounds.cx,
 			initialBoundsCy: context.bounds.cy,
 			baseWidth: context.bounds.width / context.resolvedTransform.scaleX,
 			baseHeight: context.bounds.height / context.resolvedTransform.scaleY,
 			rotationRad: (context.bounds.rotation * Math.PI) / 180,
-			shouldClearScaleAnimation,
-			animationsWithoutScale,
+			isPlain: context.isPlain,
 			pointerId: event.pointerId,
 			captureTarget: this.capturePointer({
 				target: event.currentTarget as HTMLElement,
@@ -556,10 +481,12 @@ export class TransformHandleController {
 		if (!selectedWithBounds) return null;
 		if (!isVisualElement(selectedWithBounds.element)) return null;
 
-		const localTime = getElementLocalTime({
-			timelineTime: this.deps.scene.getCurrentTime(),
-			elementStartTime: selectedWithBounds.element.startTime,
-			elementDuration: selectedWithBounds.element.duration,
+		const localTime = mediaTime({
+			ticks: getElementLocalTime({
+				timelineTime: this.deps.scene.getCurrentTime(),
+				elementStartTime: selectedWithBounds.element.startTime,
+				elementDuration: selectedWithBounds.element.duration,
+			}),
 		});
 
 		return {
@@ -567,6 +494,8 @@ export class TransformHandleController {
 			elementId: selectedWithBounds.elementId,
 			element: selectedWithBounds.element,
 			bounds: selectedWithBounds.bounds,
+			localTime,
+			isPlain: !selectedWithBounds.ground && !selectedWithBounds.bounds.corners,
 			resolvedTransform: resolveTransformAtTime({
 				baseTransform: buildTransformFromParams({
 					params: selectedWithBounds.element.params,
@@ -598,7 +527,7 @@ export class TransformHandleController {
 		const snapThreshold = this.deps.viewport.screenPixelsToLogicalThreshold({
 			screenPixels: SNAP_THRESHOLD_SCREEN_PIXELS,
 		});
-		const { snappedScale, activeLines } = this.deps.input.isShiftHeld()
+		const { snappedScale, activeLines } = this.deps.input.isShiftHeld() || !session.isPlain
 			? { snappedScale: scaleFactor, activeLines: [] as SnapLine[] }
 			: snapScale({
 					proposedScale: scaleFactor,
@@ -612,28 +541,19 @@ export class TransformHandleController {
 
 		this.deps.preview.onSnapLinesChange?.(activeLines);
 
+		this.previewValues(session, {
+			"transform.scaleX": clampScaleNonZero(session.initialTransform.scaleX * snappedScale),
+			"transform.scaleY": clampScaleNonZero(session.initialTransform.scaleY * snappedScale),
+		});
+	}
+
+	/** Shows the clip with these values; one that has keyframes for them gets one here. */
+	private previewValues(
+		{ trackId, elementId, element, localTime }: CornerScaleSession | EdgeScaleSession | RotationSession,
+		values: Record<string, number>,
+	): void {
 		this.deps.timeline.previewElements([
-			{
-				trackId: session.trackId,
-				elementId: session.elementId,
-				updates: {
-					params: buildParamsWithTransform({
-						params: session.initialParams,
-						transform: {
-							...session.initialTransform,
-							scaleX: clampScaleNonZero(
-								session.initialTransform.scaleX * snappedScale,
-							),
-							scaleY: clampScaleNonZero(
-								session.initialTransform.scaleY * snappedScale,
-							),
-						},
-					}),
-					...(session.shouldClearScaleAnimation && {
-						animations: session.animationsWithoutScale,
-					}),
-				},
-			},
+			{ trackId, elementId, updates: valuesPatch({ clip: element, values, localTime, isPlayheadInside: true }) },
 		]);
 	}
 
@@ -677,7 +597,7 @@ export class TransformHandleController {
 		const snapThreshold = this.deps.viewport.screenPixelsToLogicalThreshold({
 			screenPixels: SNAP_THRESHOLD_SCREEN_PIXELS,
 		});
-		const { x: xSnap, y: ySnap } = this.deps.input.isShiftHeld()
+		const { x: xSnap, y: ySnap } = this.deps.input.isShiftHeld() || !session.isPlain
 			? {
 					x: {
 						snappedScale: proposedScaleX,
@@ -706,31 +626,12 @@ export class TransformHandleController {
 			session.edge === "right" || session.edge === "left" ? xSnap : ySnap;
 		this.deps.preview.onSnapLinesChange?.(relevantSnap.activeLines);
 
-		this.deps.timeline.previewElements([
-			{
-				trackId: session.trackId,
-				elementId: session.elementId,
-				updates: {
-					params: buildParamsWithTransform({
-						params: session.initialParams,
-						transform: {
-							...session.initialTransform,
-							scaleX:
-								session.edge === "right" || session.edge === "left"
-									? xSnap.snappedScale
-									: session.initialTransform.scaleX,
-							scaleY:
-								session.edge === "bottom"
-									? ySnap.snappedScale
-									: session.initialTransform.scaleY,
-						},
-					}),
-					...(session.shouldClearScaleAnimation && {
-						animations: session.animationsWithoutScale,
-					}),
-				},
-			},
-		]);
+		this.previewValues(
+			session,
+			session.edge === "bottom"
+				? { "transform.scaleY": ySnap.snappedScale }
+				: { "transform.scaleX": xSnap.snappedScale },
+		);
 	}
 
 	private previewRotation({
@@ -752,37 +653,6 @@ export class TransformHandleController {
 			? { snappedRotation: newRotate }
 			: snapRotation({ proposedRotation: newRotate });
 
-		this.deps.timeline.previewElements([
-			{
-				trackId: session.trackId,
-				elementId: session.elementId,
-				updates: {
-					params: buildParamsWithTransform({
-						params: session.initialParams,
-						transform: {
-							...session.initialTransform,
-							rotate: snappedRotation,
-						},
-					}),
-				},
-			},
-		]);
+		this.previewValues(session, { "transform.rotate": snappedRotation });
 	}
-}
-
-function buildParamsWithTransform({
-	params,
-	transform,
-}: {
-	params: ParamValues;
-	transform: Transform;
-}): ParamValues {
-	return {
-		...params,
-		"transform.positionX": transform.position.x,
-		"transform.positionY": transform.position.y,
-		"transform.scaleX": transform.scaleX,
-		"transform.scaleY": transform.scaleY,
-		"transform.rotate": transform.rotate,
-	};
 }

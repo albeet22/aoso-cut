@@ -1,3 +1,4 @@
+import { relinkCopies } from "@/stage/copies";
 import {
 	Command,
 	createElementSelectionResult,
@@ -30,6 +31,7 @@ export class DuplicateElementsCommand extends Command {
 		this.duplicatedElements = [];
 
 		let updatedTracks = this.savedState;
+		const copies = new Map<string, string>();
 
 		for (const track of [
 			...this.savedState.overlay,
@@ -60,6 +62,7 @@ export class DuplicateElementsCommand extends Command {
 				}
 
 				const newId = generateUUID();
+				copies.set(element.id, newId);
 				// Like other editors: put the copy right after the original on the
 				// same track when that space is free; otherwise on a new track.
 				const afterStart = ((element.startTime as number) + (element.duration as number)) as number;
@@ -130,7 +133,7 @@ export class DuplicateElementsCommand extends Command {
 			}
 		}
 
-		editor.timeline.updateTracks(updatedTracks);
+		editor.timeline.updateTracks(relinkCopies(updatedTracks, copies));
 
 		if (this.duplicatedElements.length > 0) {
 			return createElementSelectionResult(this.duplicatedElements);

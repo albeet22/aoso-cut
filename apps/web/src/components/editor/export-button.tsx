@@ -24,6 +24,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Switch } from "@/components/ui/switch";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/utils/ui";
@@ -160,6 +161,9 @@ function ExportPopover({
 	const [shouldIncludeAudio, setShouldIncludeAudio] = useState<boolean>(
 		DEFAULT_EXPORT_OPTIONS.includeAudio ?? true,
 	);
+	const [noBackground, setNoBackground] = useState(false);
+	// Only WebM keeps what shows through.
+	const seeThrough = noBackground && format === "webm";
 	const [platform, setPlatform] = useState<string | null>(null);
 	const [batchShapes, setBatchShapes] = useState<string[]>([]);
 	const [batchFit, setBatchFit] = useState<FitMode>("fill");
@@ -272,6 +276,7 @@ function ExportPopover({
 				quality,
 				fps: activeProject.settings.fps,
 				includeAudio: shouldIncludeAudio,
+				seeThrough,
 				writable,
 				resolution: resolution === "project" ? null : Number(resolution),
 				tracks: editor.scenes.getActiveScene().tracks,
@@ -331,6 +336,7 @@ function ExportPopover({
 				quality,
 				fps: activeProject.settings.fps,
 				includeAudio: shouldIncludeAudio,
+				seeThrough,
 				writable,
 				resolution: resolution === "project" ? null : Number(resolution),
 			},
@@ -420,6 +426,7 @@ function ExportPopover({
 					quality,
 					fps: activeProject.settings.fps,
 					includeAudio: shouldIncludeAudio,
+					seeThrough,
 					writable,
 					resolution: resolution === "project" ? null : Number(resolution),
 					canvasSize: size,
@@ -590,6 +597,12 @@ function ExportPopover({
 														WebM (VP9) - Smaller file size
 													</Label>
 												</div>
+												{format === "webm" && (
+													<div className="ms-6 flex min-h-7 items-center justify-between gap-2">
+														<Label htmlFor="webm-no-background">Transparent background</Label>
+														<Switch id="webm-no-background" checked={noBackground} onCheckedChange={setNoBackground} />
+													</div>
+												)}
 												<div className="flex items-center space-x-2">
 													<RadioGroupItem value="gif" id="gif" />
 													<Label htmlFor="gif">GIF - Animated image, no sound</Label>

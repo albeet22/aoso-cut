@@ -8,6 +8,11 @@ export interface Transform {
 		y: number;
 	};
 	rotate: number;
+	/** Turned away from the viewer in space, in degrees: up or down, and to the side. */
+	turnX?: number;
+	turnY?: number;
+	/** Pixels behind the frame, or in front of it below zero. */
+	depth?: number;
 }
 
 export type BlendMode =
@@ -35,6 +40,7 @@ export function buildTransformFromParams({
 	params: ParamValues;
 }): Transform {
 	return {
+		...spatialParams(params),
 		scaleX: readNumberParam({ params, key: "transform.scaleX", fallback: 1 }),
 		scaleY: readNumberParam({ params, key: "transform.scaleY", fallback: 1 }),
 		position: {
@@ -43,6 +49,16 @@ export function buildTransformFromParams({
 		},
 		rotate: readNumberParam({ params, key: "transform.rotate", fallback: 0 }),
 	};
+}
+
+/** Only what is set: most layers lie flat in the frame. */
+function spatialParams(params: ParamValues): Pick<Transform, "turnX" | "turnY" | "depth"> {
+	const out: Pick<Transform, "turnX" | "turnY" | "depth"> = {};
+	for (const key of ["turnX", "turnY", "depth"] as const) {
+		const value = params[`transform.${key}`];
+		if (typeof value === "number" && value !== 0) out[key] = value;
+	}
+	return out;
 }
 
 export function readOpacityFromParams({

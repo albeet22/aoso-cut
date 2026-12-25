@@ -1,6 +1,6 @@
 import type { ClipMotion } from "@/motion/definitions";
 import { useBatterySaver } from "@/power/battery-saver";
-import type { SceneTracks, TimelineTrack } from "@/timeline";
+import type { LayerMatte, SceneTracks, TimelineElement, TimelineTrack } from "@/timeline";
 import type { MediaAsset } from "@/media/types";
 import { RootNode } from "./nodes/root-node";
 import { VideoNode } from "./nodes/video-node";
@@ -23,7 +23,12 @@ import { buildTrackTransitions } from "@/transitions/runtime";
 import { buildCssFilter } from "@/filters/definitions";
 import { getPreviewProxy } from "@/media/proxy";
 import { fxLayerFromElement } from "@/fx/layers";
+import { hasMovingFilter } from "@/timeline/deep-settings";
 import { isPhoneLayout } from "@/utils/phone";
+import { CAMERA } from "@/stage/camera";
+import type { Edges } from "@/stage/engine";
+import { rootOf } from "@/stage/copies";
+import { buildRigs } from "@/stage/rig";
 
 const PREVIEW_MAX_IMAGE_SIZE = 2048;
 /**
@@ -55,6 +60,15 @@ function getVisibleSortedElements({ track }: { track: TimelineTrack }) {
 		});
 }
 
+function readMotionBlur({ params }: TimelineElement): number {
+	const value = params.motionBlur;
+	return typeof value === "number" && value > 0 ? value : 0;
+}
+
+function readEdges({ params }: TimelineElement): Edges | undefined {
+	return params.edges === "mirror" || params.edges === "repeat" ? params.edges : undefined;
+}
+
 function previewMotion(
 	motion: ClipMotion | undefined,
 	isPreview: boolean | undefined,
@@ -64,11 +78,14 @@ function previewMotion(
 
 function buildTrackNodes({
 	tracks,
+	carrierTracks,
 	mediaMap,
 	canvasSize,
 	isPreview,
 }: {
 	tracks: TimelineTrack[];
+	/** The same with the hidden ones: a hidden clip still carries others. */
+	carrierTracks: TimelineTrack[];
 	mediaMap: Map<string, MediaAsset>;
 	canvasSize: TCanvasSize;
 	isPreview?: boolean;
@@ -84,29 +101,47 @@ function buildTrackNodes({
 		}),
 	);
 
+	const rigFor = buildRigs(carrierTracks);
+
+	const nodesByRoot = new Map<string, AnyBaseNode[]>();
+	const cut: Array<{ node: AnyBaseNode; matte: LayerMatte }> = [];
+
 	for (const [trackIndex, track] of tracks.entries()) {
+		const rigIndex = carrierTracks.indexOf(track);
 		const fxLayers = layersByTrack.slice(trackIndex + 1).flat();
 		const elements = getVisibleSortedElements({ track });
 		const transitionsById = buildTrackTransitions({ track });
 
 		for (const element of elements) {
+			const before = nodes.length;
+			addNode(element);
+			const node = nodes[before];
+			if (!node || element.type === "effect") continue;
+			nodesByRoot.set(rootOf(element), [...(nodesByRoot.get(rootOf(element)) ?? []), node]);
+			if (element.matte) cut.push({ node, matte: element.matte });
+		}
+
+		function addNode(element: TimelineElement) {
 			const transitions = transitionsById.get(element.id);
+			const inSpace = { rig: rigFor(element, rigIndex), motionBlur: readMotionBlur(element), edges: readEdges(element) };
+			if (element.type === "effect" && element.effectType === CAMERA) return;
 			if (element.type === "effect") {
 				nodes.push(
 					new EffectLayerNode({
 						effectType: element.effectType,
 						effectParams: element.params,
+						animations: element.animations,
 						timeOffset: element.startTime,
 						duration: element.duration,
 					}),
 				);
-				continue;
+				return;
 			}
 
 			if (element.type === "video" || element.type === "image") {
 				const mediaAsset = mediaMap.get(element.mediaId);
 				if (!mediaAsset?.file || !mediaAsset?.url) {
-					continue;
+					return;
 				}
 
 				if (element.type === "video" && mediaAsset.type === "video") {
@@ -122,6 +157,7 @@ function buildTrackNodes({
 							trimEnd: element.trimEnd,
 							retime: element.retime,
 							transform: buildTransformFromParams({ params: element.params }),
+							...inSpace,
 							animations: element.animations,
 							opacity: readOpacityFromParams({ params: element.params }),
 							blendMode: readBlendModeFromParams({ params: element.params }),
@@ -132,7 +168,9 @@ function buildTrackNodes({
 						videoFx: element.videoFx,
 						fxLayers,
 							colorFilterCss: buildCssFilter(element.colorFilter),
+							movingFilter: hasMovingFilter(element.animations) ? { still: element.colorFilter } : undefined,
 							grade: element.grade,
+							crop: element.crop,
 							stabilize: element.stabilize,
 							tracking: element.tracking,
 							clipStyle: element.clipStyle,
@@ -148,6 +186,7 @@ function buildTrackNodes({
 							trimStart: element.trimStart,
 							trimEnd: element.trimEnd,
 							transform: buildTransformFromParams({ params: element.params }),
+							...inSpace,
 							animations: element.animations,
 							opacity: readOpacityFromParams({ params: element.params }),
 							blendMode: readBlendModeFromParams({ params: element.params }),
@@ -158,7 +197,9 @@ function buildTrackNodes({
 						videoFx: element.videoFx,
 						fxLayers,
 							colorFilterCss: buildCssFilter(element.colorFilter),
+							movingFilter: hasMovingFilter(element.animations) ? { still: element.colorFilter } : undefined,
 							grade: element.grade,
+							crop: element.crop,
 							clipStyle: element.clipStyle,
 							...(isPreview && {
 								maxSourceSize: PREVIEW_MAX_IMAGE_SIZE,
@@ -174,6 +215,7 @@ function buildTrackNodes({
 						...element,
 						motion: previewMotion(element.motion, isPreview),
 						transform: buildTransformFromParams({ params: element.params }),
+						...inSpace,
 						opacity: readOpacityFromParams({ params: element.params }),
 						blendMode: readBlendModeFromParams({ params: element.params }),
 						canvasCenter: { x: canvasSize.width / 2, y: canvasSize.height / 2 },
@@ -195,6 +237,7 @@ function buildTrackNodes({
 						trimStart: element.trimStart,
 						trimEnd: element.trimEnd,
 						transform: buildTransformFromParams({ params: element.params }),
+						...inSpace,
 						animations: element.animations,
 						opacity: readOpacityFromParams({ params: element.params }),
 						blendMode: readBlendModeFromParams({ params: element.params }),
@@ -218,6 +261,7 @@ function buildTrackNodes({
 						trimStart: element.trimStart,
 						trimEnd: element.trimEnd,
 						transform: buildTransformFromParams({ params: element.params }),
+						...inSpace,
 						animations: element.animations,
 						opacity: readOpacityFromParams({ params: element.params }),
 						blendMode: readBlendModeFromParams({ params: element.params }),
@@ -231,6 +275,13 @@ function buildTrackNodes({
 				);
 			}
 		}
+	}
+
+	for (const { node, matte } of cut) {
+		const by = nodesByRoot.get(matte.by) ?? [];
+		if (by.length === 0 || by.includes(node)) continue;
+		node.cutsWith = { nodes: by, by: matte.from, inverted: matte.inverted ?? false };
+		for (const piece of by) piece.onlyCuts = true;
 	}
 
 	return nodes;
@@ -303,6 +354,7 @@ function buildBlurBackgroundNodes({
 				trimEnd: element.trimEnd,
 				retime: element.type === "video" ? element.retime : undefined,
 				blurIntensity,
+				crop: element.crop,
 				streamKey: `backdrop:${element.id}`,
 				maxDecodeSize: isPreview ? PREVIEW_MAX_BACKDROP_SIZE : undefined,
 			}),
@@ -341,6 +393,7 @@ export function buildScene({
 
 	const allNodes = buildTrackNodes({
 		tracks: orderedTracksBottomToTop,
+		carrierTracks: [...tracks.overlay, tracks.main].reverse(),
 		mediaMap,
 		canvasSize,
 		isPreview,

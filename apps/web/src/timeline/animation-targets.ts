@@ -25,6 +25,7 @@ import {
 	getElementParam,
 } from "@/params/registry";
 import type { TimelineElement } from "@/timeline";
+import { deepSetting, isDeepPath } from "@/timeline/deep-settings";
 import { isVisualElement } from "@/timeline/element-utils";
 
 export interface AnimationPathDescriptor {
@@ -187,6 +188,22 @@ export function resolveAnimationTarget({
 	});
 	if (elementParamTarget) {
 		return elementParamTarget;
+	}
+
+	const deep = isDeepPath(path) ? deepSetting(element, path) : null;
+	if (deep) {
+		const { param, value: base, write } = deep;
+		return {
+			channelLayout: getParamChannelLayout({ param }),
+			defaultInterpolation: getParamDefaultInterpolation({ param }),
+			numericRanges: paramNumericRanges({ param }),
+			coerceValue: ({ value }) => coerceParamValue({ param, value }),
+			getBaseValue: () => base,
+			setBaseValue: ({ value }) => {
+				const next = coerceParamValue({ param, value });
+				return typeof next === "number" ? ({ ...element, ...write(next) } as TimelineElement) : element;
+			},
+		};
 	}
 
 	const graphicParamTarget = parseGraphicParamPath({ propertyPath: path });

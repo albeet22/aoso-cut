@@ -15,6 +15,9 @@ import {
 import type { SelectedMaskPointSelection } from "@/selection/editor-selection";
 import type { Mask, MaskHandleId, MaskInteractionResult } from "@/masks/types";
 import type { MaskableElement } from "@/timeline";
+import { getElementLocalTime } from "@/animation";
+import { maskPatch, masksAt } from "@/timeline/deep-settings";
+import { mediaTime } from "@/wasm";
 import { isMaskableElement } from "@/timeline/element-utils";
 import { registerCanceller } from "@/editor/cancel-interaction";
 
@@ -136,7 +139,14 @@ export function useMaskHandles({
 					if (!entry) return null;
 					if (!isMaskableElement(entry.element)) return null;
 					const element = entry.element;
-					const masks = element.masks ?? [];
+					const localTime = mediaTime({
+						ticks: getElementLocalTime({
+							timelineTime: currentTime,
+							elementStartTime: element.startTime,
+							elementDuration: element.duration,
+						}),
+					});
+					const masks = masksAt(element.masks ?? [], element.animations, localTime);
 					if (masks.length === 0) return null;
 					const activeMaskId = masks.some((mask) =>
 						isMaskSelectionForElement({
@@ -151,7 +161,7 @@ export function useMaskHandles({
 					const mask =
 						masks.find((candidate) => candidate.id === activeMaskId) ??
 						masks[0];
-					return { ...entry, element, mask };
+					return { ...entry, element, mask, localTime };
 				})()
 			: null;
 
@@ -577,12 +587,12 @@ export function useMaskHandles({
 					{
 						trackId: drag.trackId,
 						elementId: drag.elementId,
-						updates: {
-							masks: replaceElementMask({
-								masks: selectedWithMask.element.masks,
-								updatedMask,
-							}),
-						} as Partial<MaskableElement>,
+						// A number that moves through keyframes gets one here.
+						updates: maskPatch({
+							clip: selectedWithMask.element,
+							mask: updatedMask,
+							localTime: selectedWithMask.localTime,
+						}),
 					},
 				],
 			});

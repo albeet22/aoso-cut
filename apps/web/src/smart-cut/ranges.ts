@@ -5,6 +5,7 @@
  * times, or cut ranges out of it and close the gaps (ripple).
  * Times are timeline ticks.
  */
+import { rootOf } from "@/stage/copies";
 import { splitAnimationsAtTime } from "@/animation";
 import { getSourceSpanAtClipTime, splitRetimeAtClipTime } from "@/retime";
 import { rippleShiftElements } from "@/ripple";
@@ -207,6 +208,7 @@ export function sequenceClip(
 			...look,
 			...(patch ?? {}),
 			id: index === 0 ? element.id : generateUUID(),
+			...(index > 0 && { pieceOf: rootOf(element) }),
 			startTime: roundMediaTime({ time: start + index * length }),
 			duration: element.duration,
 		} as TimelineElement;

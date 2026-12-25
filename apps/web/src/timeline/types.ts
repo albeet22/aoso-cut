@@ -7,6 +7,8 @@ import type { SpeedCurve } from "@/retime/curve";
 import type { VoiceEffect } from "@/audio-effects/voice-effects";
 import type { AudioEq, AudioDuck, AudioLoudness } from "@/audio-effects/smart-audio";
 import type { ClipFx } from "@/fx/definitions";
+import type { ClipCrop } from "@/crop/crop";
+import type { LayerLink } from "@/stage/rig";
 import type { ClipMotion } from "@/motion/definitions";
 import type { ClipColorFilter } from "@/filters/definitions";
 import type { ElementAnimations } from "@/animation/types";
@@ -159,6 +161,14 @@ interface BaseTimelineElement {
 	sourceDuration?: MediaTime;
 	animations?: ElementAnimations;
 	params: ParamValues;
+	/** The clip this one was cut from, if it is not the first piece. */
+	pieceOf?: string;
+	/** The clip that carries this one: it moves, turns and grows along with it. */
+	link?: LayerLink;
+	/** What is cut off its edges (video and image clips). */
+	crop?: ClipCrop;
+	/** Shows only where another clip is. */
+	matte?: LayerMatte;
 	/** Transition played on the cut into this clip (duration in seconds). */
 	transitionIn?: TransitionInstance;
 	/** Colour filter / adjustments (video and image clips). */
@@ -171,6 +181,14 @@ interface BaseTimelineElement {
 	motion?: ClipMotion;
 	/** Clip video effects (WebGL), applied before compositing. */
 	videoFx?: ClipFx[];
+}
+
+export interface LayerMatte {
+	/** The clip it shows through; that one is not drawn itself. */
+	by: string;
+	/** Where that clip is, or where it is bright. */
+	from: "shape" | "light";
+	inverted?: boolean;
 }
 
 export interface BeatMarkers {

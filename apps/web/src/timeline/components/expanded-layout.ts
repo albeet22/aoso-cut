@@ -4,6 +4,7 @@ import type {
 } from "@/animation/types";
 import type { TimelineTrack } from "@/timeline";
 import { getElementKeyframes } from "@/animation";
+import { CAMERA_PARAMS } from "@/stage/camera";
 import { KEYFRAME_LANE_HEIGHT_PX } from "./layout";
 
 export interface ExpandedRow {
@@ -21,6 +22,9 @@ const PROPERTY_GROUPS: PropertyGroupDefinition[] = [
 	{ matchesPath: (path) => path.startsWith("background.") },
 	{ matchesPath: (path) => path.startsWith("params.") },
 	{ matchesPath: (path) => path.startsWith("effects.") },
+	{ matchesPath: (path) => path.startsWith("camera.") },
+	{ matchesPath: (path) => path.startsWith("mask.") },
+	{ matchesPath: (path) => /^(fx|filter|style)\./.test(path) || path === "amount" || path === "intensity" },
 ];
 
 const PROPERTY_LABELS: Partial<Record<string, string>> = {
@@ -29,6 +33,32 @@ const PROPERTY_LABELS: Partial<Record<string, string>> = {
 	"transform.scaleX": "Scale X",
 	"transform.scaleY": "Scale Y",
 	"transform.rotate": "Rotation",
+	"transform.turnY": "Turn sideways",
+	"transform.turnX": "Turn up or down",
+	"transform.depth": "Depth",
+	amount: "Strength",
+	intensity: "Strength",
+	"mask.centerX": "Mask X",
+	"mask.centerY": "Mask Y",
+	"mask.width": "Mask width",
+	"mask.height": "Mask height",
+	"mask.scale": "Mask size",
+	"mask.rotation": "Mask turn",
+	"mask.feather": "Mask feather",
+	"mask.strokeWidth": "Mask outline",
+	"mask.fontSize": "Mask font size",
+	"fx.amount": "Effect strength",
+	"filter.intensity": "Filter strength",
+	"filter.brightness": "Brightness",
+	"filter.contrast": "Contrast",
+	"filter.saturation": "Saturation",
+	"filter.warmth": "Warmth",
+	"filter.hue": "Hue",
+	"filter.fade": "Faded look",
+	"style.radius": "Rounded corners",
+	"style.border": "Border",
+	"style.shadowBlur": "Shadow softness",
+	"style.shadowDistance": "Shadow distance",
 	opacity: "Opacity",
 	volume: "Volume",
 	color: "Color",
@@ -44,7 +74,11 @@ const PROPERTY_LABELS: Partial<Record<string, string>> = {
 };
 
 export function getPropertyLabel(path: AnimationPath): string {
-	if (PROPERTY_LABELS[path]) return PROPERTY_LABELS[path];
+	// Which mask or effect it is does not matter for its name.
+	const name = path.replace(/^(mask|fx)\.[^.]+\./, "$1.");
+	if (PROPERTY_LABELS[name]) return PROPERTY_LABELS[name];
+	const ofCamera = CAMERA_PARAMS.find((param) => param.key === path);
+	if (ofCamera) return ofCamera.label;
 	if (path.startsWith("params.")) return path.slice("params.".length);
 	if (path.startsWith("effects.")) {
 		const parts = path.split(".");

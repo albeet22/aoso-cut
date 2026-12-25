@@ -1,4 +1,5 @@
 "use client";
+import { CarryTogether } from "@/stage/components/space-section";
 import { LayoutPicker } from "@/layouts/components/layout-picker";
 
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -30,6 +31,7 @@ export function PropertiesPanel() {
 			<div data-rtl-region className="bg-background flex h-full flex-col overflow-hidden">
 				<QuickActions count={selectedElements.length} />
 				<LayoutPicker />
+				<CarryTogether />
 				<div className="flex flex-1 items-center justify-center">
 					<p className="text-muted-foreground text-sm">
 						{`${selectedElements.length} items selected`}

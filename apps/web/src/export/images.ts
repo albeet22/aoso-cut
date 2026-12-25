@@ -50,9 +50,9 @@ async function writeBlob(handle: FileHandle, blob: Blob): Promise<void> {
 }
 
 /** Saves the frame under the playhead. */
-export async function saveCurrentFrame(editor: EditorCore, format: ImageFormat): Promise<void> {
+export async function saveCurrentFrame(editor: EditorCore, format: ImageFormat, seeThrough = false): Promise<void> {
 	const time = editor.playback.getCurrentTime();
-	const canvas = await editor.renderer.renderFrame({ time });
+	const canvas = await editor.renderer.renderFrame({ time, seeThrough });
 	if (!canvas) {
 		toast.info("Add something to the timeline first");
 		return;
@@ -88,7 +88,7 @@ export function sequenceTimes(durationTicks: number, perSecond: number): number[
 /** Every frame (or N a second) as numbered pictures in a folder, or in a ZIP. */
 export async function exportImageSequence(
 	editor: EditorCore,
-	{ perSecond, format }: { perSecond: number; format: ImageFormat },
+	{ perSecond, format, seeThrough = false }: { perSecond: number; format: ImageFormat; seeThrough?: boolean },
 ): Promise<void> {
 	const duration = editor.timeline.getTotalDuration();
 	if (duration === 0) {
@@ -124,6 +124,7 @@ export async function exportImageSequence(
 	try {
 		const count = await editor.renderer.renderFrames({
 			times,
+			seeThrough,
 			isCancelled: () => cancelled,
 			onFrame: async (canvas, index) => {
 				const blob = await canvasBlob(canvas, format);

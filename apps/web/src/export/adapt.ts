@@ -12,6 +12,9 @@
  */
 import type { ChannelData, ElementAnimations } from "@/animation/types";
 import type { MediaAsset } from "@/media/types";
+import { croppedSize } from "@/crop/crop";
+import { CAMERA } from "@/stage/camera";
+import { focalLength } from "@/stage/matrix";
 import type { SceneTracks, TimelineElement, TimelineTrack } from "@/timeline";
 
 export type FitMode = "fill" | "fit";
@@ -81,36 +84,53 @@ export function adaptElement(
 		source,
 	}: { from: Size; to: Size; mode: FitMode; isMain: boolean; source?: Size },
 ): TimelineElement {
-	if (!VISUAL.has(element.type)) return element;
-	const fx = to.width / from.width;
-	const fy = to.height / from.height;
+	const isCamera = element.type === "effect" && element.effectType === CAMERA;
+	if (!VISUAL.has(element.type) && !isCamera) return element;
 	const params: Record<string, unknown> = { ...element.params };
 	let animations = element.animations;
-
-	let scaleFactor: number;
-	let posX: number;
-	let posY: number;
-	if (isMain && (element.type === "video" || element.type === "image") && source) {
-		const containFrom = Math.min(from.width / source.width, from.height / source.height);
-		const containTo = Math.min(to.width / source.width, to.height / source.height);
-		scaleFactor = mode === "fill" ? coverRatio(to, source) / coverRatio(from, source) : 1;
-		// Offsets (pans, reframes) move with the picture's new on-screen size.
-		const shown = (containTo * scaleFactor) / containFrom;
-		posX = shown;
-		posY = shown;
-	} else {
-		const narrow = Math.min(fx, fy);
-		// Texts are sized from the frame height; the rest from its short side.
-		const automatic = element.type === "text" ? fy : Math.min(to.width, to.height) / Math.min(from.width, from.height);
-		scaleFactor = narrow / automatic;
-		posX = fx;
-		posY = fy;
+	// Depths are measured by how far away the viewer stands.
+	const far = focalLength(to) / focalLength(from);
+	if (isCamera) {
+		for (const [path, factor] of [
+			["camera.x", to.width / from.width],
+			["camera.y", to.height / from.height],
+			["camera.dolly", far],
+			["camera.focus", far],
+		] as const) {
+			animations = scaled(element, params, animations, path, factor, 0);
+		}
+		return { ...element, params, ...(animations && { animations }) } as TimelineElement;
+	}
+	const { scaleFactor, posX, posY } = factorsFor(element, { from, to, mode, isMain, source });
+	if (element.params["transform.depth"] !== undefined) {
+		animations = scaled(element, params, animations, "transform.depth", far, 0);
 	}
 	animations = scaled(element, params, animations, "transform.scaleX", scaleFactor, 1);
 	animations = scaled(element, params, animations, "transform.scaleY", scaleFactor, num(element.params["transform.scaleX"], 1));
 	animations = scaled(element, params, animations, "transform.positionX", posX, 0);
 	animations = scaled(element, params, animations, "transform.positionY", posY, 0);
 	return { ...element, params, ...(animations && { animations }) } as TimelineElement;
+}
+
+/** How a clip's size and place change with the frame. */
+function factorsFor(
+	element: TimelineElement,
+	{ from, to, mode, isMain, source }: { from: Size; to: Size; mode: FitMode; isMain: boolean; source?: Size },
+): { scaleFactor: number; posX: number; posY: number } {
+	const fx = to.width / from.width;
+	const fy = to.height / from.height;
+	if (isMain && (element.type === "video" || element.type === "image") && source) {
+		const containFrom = Math.min(from.width / source.width, from.height / source.height);
+		const containTo = Math.min(to.width / source.width, to.height / source.height);
+		const scaleFactor = mode === "fill" ? coverRatio(to, source) / coverRatio(from, source) : 1;
+		// Offsets (pans, reframes) move with the picture's new on-screen size.
+		const shown = (containTo * scaleFactor) / containFrom;
+		return { scaleFactor, posX: shown, posY: shown };
+	}
+	const narrow = Math.min(fx, fy);
+	// Texts are sized from the frame height; the rest from its short side.
+	const automatic = element.type === "text" ? fy : Math.min(to.width, to.height) / Math.min(from.width, from.height);
+	return { scaleFactor: narrow / automatic, posX: fx, posY: fy };
 }
 
 export function adaptTracks({
@@ -130,13 +150,25 @@ export function adaptTracks({
 	const sourceOf = (element: TimelineElement): Size | undefined => {
 		if (element.type !== "video" && element.type !== "image") return undefined;
 		const asset = mediaAssets.find((a) => a.id === element.mediaId);
-		return asset?.width && asset?.height ? { width: asset.width, height: asset.height } : undefined;
+		return asset?.width && asset?.height ? croppedSize({ width: asset.width, height: asset.height }, element.crop) : undefined;
+	};
+	const carriers = new Map<string, { element: TimelineElement; isMain: boolean }>();
+	for (const track of [tracks.main, ...tracks.overlay]) {
+		for (const element of track.elements as TimelineElement[]) carriers.set(element.id, { element, isMain: track === tracks.main });
+	}
+	/** Where the carrier was when they were joined, in the new frame. */
+	const adaptLink = (element: TimelineElement): TimelineElement => {
+		const by = element.link && carriers.get(element.link.to);
+		if (!element.link || !by) return element;
+		const { scaleFactor, posX, posY } = factorsFor(by.element, { from, to, mode, isMain: by.isMain, source: sourceOf(by.element) });
+		const factors = [scaleFactor, scaleFactor, 1, posX, scaleFactor, scaleFactor, 1, posY, scaleFactor, scaleFactor, 1, focalLength(to) / focalLength(from)];
+		return { ...element, link: { ...element.link, at: element.link.at.map((value, i) => value * factors[i]) } };
 	};
 	const adaptTrack = <T extends TimelineTrack>(track: T, isMain: boolean): T =>
 		({
 			...track,
 			elements: (track.elements as TimelineElement[]).map((element) =>
-				adaptElement(element, { from, to, mode, isMain, source: sourceOf(element) }),
+				adaptLink(adaptElement(element, { from, to, mode, isMain, source: sourceOf(element) })),
 			),
 		}) as T;
 	return {

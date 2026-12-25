@@ -17,10 +17,11 @@ export const ElementsClipboardHandler = {
 			elements: selectedElements,
 		});
 		const items = results.map(({ track, element }) => {
-			const { id: _elementId, ...elementWithoutId } = element;
+			const { id: copyOf, ...elementWithoutId } = element;
 			return {
 				trackId: track.id,
 				trackType: track.type,
+				copyOf,
 				element: elementWithoutId,
 			};
 		});

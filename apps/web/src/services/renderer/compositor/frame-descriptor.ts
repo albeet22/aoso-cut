@@ -30,6 +30,10 @@ import type {
 import type { TransitionFrame } from "@/transitions/definitions";
 import { drawBehind } from "@/transitions/gaps";
 import { TICKS_PER_SECOND } from "@/wasm";
+import { applyClipFx } from "@/fx/engine";
+import { drawStaged, type Edges } from "@/stage/engine";
+import type { FrameSize } from "@/stage/matrix";
+import type { Flight } from "@/stage/place";
 
 export async function buildFrameDescriptor({
 	node,
@@ -81,6 +85,7 @@ async function collectNode({
 	items: FrameItemDescriptor[];
 	textures: Map<string, TextureUploadDescriptor>;
 }): Promise<void> {
+	if (node.onlyCuts) return;
 	if (node instanceof RootNode) {
 		for (let index = 0; index < node.children.length; index++) {
 			await collectNode({
@@ -248,14 +253,17 @@ async function collectVisualSourceNode({
 		node instanceof GraphicNode
 			? { width: (source as OffscreenCanvas).width, height: (source as OffscreenCanvas).height }
 			: { width: sourceWidth, height: sourceHeight };
+	const place = placeOf({ renderer, resolved: node.resolved, sourceWidth, sourceHeight });
+	const { edges } = node.resolved;
+	const { transform, flight } = place;
 
 	const textureId = `${path}:source`;
-	textures.set(textureId, {
-		kind: "external",
-		id: textureId,
-		source,
-		...texture,
-	});
+	textures.set(
+		textureId,
+		flight
+			? placedTexture({ id: textureId, renderer, source, place, edges })
+			: { kind: "external", id: textureId, source, ...texture },
+	);
 
 	if (node.resolved.behind) {
 		pushBehindLayer({
@@ -272,35 +280,31 @@ async function collectVisualSourceNode({
 		if (node.resolved.opacity <= 0.001) return;
 	}
 
-	const transform = computeVisualTransform({
-		renderer,
-		resolved: node.resolved,
-		sourceWidth,
-		sourceHeight,
-	});
 	const { mask, strokeLayer } = buildMaskArtifacts({
 		node,
 		renderer,
 		path,
-		transform,
+		place,
 		textures,
 	});
 
 	const transitionFrame = node.resolved.transition ?? null;
-	const layerMask = transitionFrame?.mask
-		? buildTransitionMask({
+	const shownMask = transitionFrame?.mask
+		? cutMask({
 				elementMask: mask,
-				transitionMask: transitionFrame.mask,
-				path,
+				shape: transitionFrame.mask,
+				id: `${path}:transition-mask`,
 				renderer,
 				textures,
 			})
 		: mask;
+	const layerMask = matteMask({ node, elementMask: shownMask, path, renderer, textures });
+	const onFrame = flight ? fullCanvasTransform(renderer) : transform;
 
 	items.push({
 		type: "layer",
 		textureId,
-		transform,
+		transform: onFrame,
 		opacity: node.resolved.opacity,
 		blendMode: node.params.blendMode ?? "normal",
 		effectPassGroups: node.resolved.effectPasses,
@@ -314,21 +318,38 @@ async function collectVisualSourceNode({
 		(node instanceof VideoNode || node instanceof ImageNode)
 	) {
 		const overlayTextureId = `${path}:transition-overlay`;
-		textures.set(overlayTextureId, {
-			kind: "rendered",
-			id: overlayTextureId,
-			contentHash: `overlay:${overlay.color}`,
-			width: 4,
-			height: 4,
-			draw: (ctx) => {
-				ctx.fillStyle = overlay.color;
-				ctx.fillRect(0, 0, 4, 4);
-			},
-		});
+		const paint = (ctx: Parameters<TextureCanvasDrawFn>[0]) => {
+			ctx.fillStyle = overlay.color;
+			ctx.fillRect(0, 0, 4, 4);
+		};
+		textures.set(
+			overlayTextureId,
+			flight
+				? {
+						kind: "rendered",
+						id: overlayTextureId,
+						contentHash: `overlay:${overlay.color}:${place.key}`,
+						width: renderer.width,
+						height: renderer.height,
+						draw: (ctx) => {
+							const { canvas, context } = createCanvasSurface({ width: 4, height: 4 });
+							paint(context);
+							drawPlaced({ ctx, renderer, source: canvas, place });
+						},
+					}
+				: {
+						kind: "rendered",
+						id: overlayTextureId,
+						contentHash: `overlay:${overlay.color}`,
+						width: 4,
+						height: 4,
+						draw: paint,
+					},
+		);
 		items.push({
 			type: "layer",
 			textureId: overlayTextureId,
-			transform,
+			transform: onFrame,
 			opacity: Math.min(1, overlay.opacity) * node.resolved.opacity,
 			blendMode: "normal",
 			effectPassGroups: [],
@@ -391,19 +412,107 @@ function pushBehindLayer({
 	});
 }
 
-/**
- * Combine a clip's own mask (if any) with the transition's canvas-space mask.
- */
-function buildTransitionMask({
+/** What another layer cuts out of this one, on top of its own mask. */
+function matteMask({
+	node,
 	elementMask,
-	transitionMask,
 	path,
 	renderer,
 	textures,
 }: {
+	node: AnyBaseNode;
 	elementMask: LayerMaskDescriptor | null;
-	transitionMask: NonNullable<TransitionFrame["mask"]>;
 	path: string;
+	renderer: CanvasRenderer;
+	textures: Map<string, TextureUploadDescriptor>;
+}): LayerMaskDescriptor | null {
+	const matte = node.cutsWith;
+	if (!matte) return elementMask;
+	const { width, height } = renderer;
+	const shown = matte.nodes.find((piece) => piece.resolved);
+	const picture = shown ? pictureOf(shown, renderer) : null;
+	return cutMask({
+		elementMask,
+		shape: {
+			key: `${matte.by}:${matte.inverted}:${picture?.key ?? "nothing"}`,
+			draw: (ctx) => {
+				if (matte.inverted) {
+					ctx.fillStyle = "#fff";
+					ctx.fillRect(0, 0, width, height);
+				}
+				if (!picture) return;
+				const { canvas, context } = createCanvasSurface({ width, height });
+				picture.draw(context);
+				ctx.save();
+				if (matte.inverted) ctx.globalCompositeOperation = "destination-out";
+				if (matte.by === "light") {
+					const { canvas: bright, context: brightCtx } = createCanvasSurface({ width, height });
+					const flat = [1, 0, width / 2, 0, 1, height / 2, 0, 0, 1];
+					drawStaged(brightCtx, renderer, { source: canvas, plane: { width, height }, flight: [flat], looks: 1, light: true });
+					ctx.drawImage(bright, 0, 0);
+				} else {
+					ctx.drawImage(canvas, 0, 0);
+				}
+				ctx.restore();
+			},
+		},
+		id: `${path}:matte`,
+		renderer,
+		textures,
+	});
+}
+
+/** A layer as it looks on the whole frame, for another one to be cut with. */
+function pictureOf(node: AnyBaseNode, renderer: CanvasRenderer): { key: string; draw: TextureCanvasDrawFn } | null {
+	if (!node.resolved) return null;
+	if (node instanceof TextNode && node.resolved) {
+		const { opacity } = node.resolved;
+		return {
+			key: textKey(node, renderer),
+			draw: (ctx) => {
+				ctx.globalAlpha = opacity;
+				drawText({ ctx, node, renderer });
+			},
+		};
+	}
+	if (
+		node instanceof VideoNode ||
+		node instanceof ImageNode ||
+		node instanceof StickerNode ||
+		node instanceof GraphicNode
+	) {
+		if (!node.resolved) return null;
+		const source = node instanceof GraphicNode ? node.getSource(node.resolved) : node.resolved.source;
+		if (!source) return null;
+		const { opacity } = node.resolved;
+		const place = placeOf({
+			renderer,
+			resolved: node.resolved,
+			sourceWidth: node instanceof GraphicNode ? DEFAULT_GRAPHIC_SOURCE_SIZE : (node.resolved as ResolvedVisualSourceNodeState).sourceWidth,
+			sourceHeight: node instanceof GraphicNode ? DEFAULT_GRAPHIC_SOURCE_SIZE : (node.resolved as ResolvedVisualSourceNodeState).sourceHeight,
+		});
+		return {
+			key: `${identityKey(source)}:${place.key}:${opacity}`,
+			draw: (ctx) => {
+				ctx.globalAlpha = opacity;
+				drawPlaced({ ctx, renderer, source, place });
+			},
+		};
+	}
+	return null;
+}
+
+/** Cuts a clip's own mask (if any) further, to a shape drawn over the whole frame. */
+function cutMask({
+	elementMask,
+	shape,
+	id,
+	renderer,
+	textures,
+}: {
+	elementMask: LayerMaskDescriptor | null;
+	shape: NonNullable<TransitionFrame["mask"]>;
+	id: string;
 	renderer: CanvasRenderer;
 	textures: Map<string, TextureUploadDescriptor>;
 }): LayerMaskDescriptor {
@@ -415,11 +524,10 @@ function buildTransitionMask({
 		elementTexture && elementTexture.kind === "rendered" ? elementTexture.contentHash : "none";
 	const inverted = elementMask?.inverted ?? false;
 
-	const textureId = `${path}:transition-mask`;
-	textures.set(textureId, {
+	textures.set(id, {
 		kind: "rendered",
-		id: textureId,
-		contentHash: `tmask:${transitionMask.key}:${elementHash}:${inverted}:${width}x${height}`,
+		id,
+		contentHash: `cut:${shape.key}:${elementHash}:${inverted}:${width}x${height}`,
 		width,
 		height,
 		draw: (ctx) => {
@@ -427,7 +535,7 @@ function buildTransitionMask({
 				width,
 				height,
 			});
-			transitionMask.draw(shapeCtx, width, height);
+			shape.draw(shapeCtx, width, height);
 
 			if (!elementDraw) {
 				ctx.drawImage(shapeCanvas, 0, 0);
@@ -456,10 +564,58 @@ function buildTransitionMask({
 	});
 
 	return {
-		textureId,
+		textureId: id,
 		feather: elementMask?.feather ?? 0,
 		inverted: false,
 	};
+}
+
+/** Everything a text's look depends on: plain data, far cheaper to write out than to draw again. */
+function textKey(node: TextNode, renderer: CanvasRenderer): string {
+	return `text:${renderer.width}x${renderer.height}:${JSON.stringify({
+		params: node.params,
+		resolved: node.resolved,
+		fonts: useFontsVersion.getState().version,
+	})}`;
+}
+
+const textSheets = new WeakMap<TextNode, { key: string; canvas: OffscreenCanvas }>();
+
+/** The text on a sheet of its own, written again only when it changes. */
+function sheetOf(node: TextNode): OffscreenCanvas | null {
+	const { resolved } = node;
+	if (!resolved?.sheet) return null;
+	// How it is placed changes with every frame of a movement, and does not matter here.
+	const { flight: _flight, transform: _transform, opacity: _opacity, effectPasses: _passes, seconds: _seconds, fx: _fx, ...looks } = resolved;
+	const key = JSON.stringify({ params: node.params, looks, fonts: useFontsVersion.getState().version });
+	const last = textSheets.get(node);
+	if (last?.key === key) return last.canvas;
+	const { width, height } = resolved.sheet;
+	const { canvas, context } = createCanvasSurface({ width, height });
+	renderTextToContext({ node, ctx: context });
+	textSheets.set(node, { key, canvas });
+	return canvas;
+}
+
+function drawText({
+	ctx,
+	node,
+	renderer,
+}: {
+	ctx: Parameters<TextureCanvasDrawFn>[0];
+	node: TextNode;
+	renderer: CanvasRenderer;
+}) {
+	const { resolved } = node;
+	const { flight, sheet, fx } = resolved ?? {};
+	const canvas = flight && sheet ? sheetOf(node) : null;
+	if (!flight || !sheet || !canvas) {
+		renderTextToContext({ node, ctx });
+		return;
+	}
+	const { width, height } = sheet;
+	const source = applyClipFx({ owner: node, source: canvas, width, height, fx, time: resolved?.seconds ?? 0, frameKey: 0 });
+	drawStaged(ctx, renderer, { source, plane: { width: width / sheet.scale, height: height / sheet.scale }, ...flight });
 }
 
 function collectTextNode({
@@ -481,24 +637,13 @@ function collectTextNode({
 
 	const textureId = `${path}:text`;
 	const { width, height } = renderer;
-	// Text output is fully determined by node.params + node.resolved. Both are
-	// plain data we can stringify cheaply; the resolved measured layout is the
-	// expensive part of text setup, so stringifying it here is orders of
-	// magnitude cheaper than re-rasterizing when nothing changed.
-	const contentHash = `text:${width}x${height}:${JSON.stringify({
-		params: node.params,
-		resolved: node.resolved,
-		fonts: useFontsVersion.getState().version,
-	})}`;
 	textures.set(textureId, {
 		kind: "rendered",
 		id: textureId,
-		contentHash,
+		contentHash: textKey(node, renderer),
 		width,
 		height,
-		draw: (ctx) => {
-			renderTextToContext({ node, ctx });
-		},
+		draw: (ctx) => drawText({ ctx, node, renderer }),
 	});
 	items.push({
 		type: "layer",
@@ -507,8 +652,75 @@ function collectTextNode({
 		opacity: node.resolved.opacity,
 		blendMode: node.params.blendMode ?? "normal",
 		effectPassGroups: node.resolved.effectPasses,
-		mask: null,
+		mask: matteMask({ node, elementMask: null, path, renderer, textures }),
 	});
+}
+
+/** Where a layer's picture goes: a flat box, or a flight through space. */
+interface LayerPlace {
+	/** The flat box; of a layer in space only its size counts. */
+	transform: QuadTransformDescriptor;
+	flight?: Flight;
+	plane: FrameSize;
+	/** Tells one place from another. */
+	key: string;
+}
+
+function placeOf({
+	renderer,
+	resolved,
+	sourceWidth,
+	sourceHeight,
+}: Parameters<typeof computeVisualTransform>[0]): LayerPlace {
+	const transform = computeVisualTransform({ renderer, resolved, sourceWidth, sourceHeight });
+	const { flight, plane } = resolved;
+	return {
+		transform,
+		flight,
+		plane: plane ?? { width: transform.width, height: transform.height },
+		key: flight ? JSON.stringify([transform.width, transform.height, plane, flight]) : transformHash(transform),
+	};
+}
+
+function drawPlaced({
+	ctx,
+	renderer,
+	source,
+	place,
+	edges,
+}: {
+	ctx: Parameters<TextureCanvasDrawFn>[0];
+	renderer: CanvasRenderer;
+	source: CanvasImageSource;
+	place: LayerPlace;
+	edges?: Edges;
+}) {
+	if (place.flight) drawStaged(ctx, renderer, { source, plane: place.plane, edges, ...place.flight });
+	else drawTransformedCanvas({ ctx, source, transform: place.transform });
+}
+
+function placedTexture({
+	id,
+	renderer,
+	source,
+	place,
+	edges,
+}: {
+	id: string;
+	renderer: CanvasRenderer;
+	source: CanvasImageSource;
+	place: LayerPlace;
+	edges?: Edges;
+}): TextureUploadDescriptor {
+	const { width, height } = renderer;
+	return {
+		kind: "rendered",
+		id,
+		contentHash: `placed:${identityKey(source)}:${place.key}:${edges}:${width}x${height}`,
+		width,
+		height,
+		draw: (ctx) => drawPlaced({ ctx, renderer, source, place, edges }),
+	};
 }
 
 function computeVisualTransform({
@@ -560,19 +772,20 @@ function buildMaskArtifacts({
 	node,
 	renderer,
 	path,
-	transform,
+	place,
 	textures,
 }: {
 	node: VideoNode | ImageNode | StickerNode | GraphicNode;
 	renderer: CanvasRenderer;
 	path: string;
-	transform: QuadTransformDescriptor;
+	place: LayerPlace;
 	textures: Map<string, TextureUploadDescriptor>;
 }): {
 	mask: LayerMaskDescriptor | null;
 	strokeLayer: FrameItemDescriptor | null;
 } {
-	const mask = node.params.masks?.[0];
+	const { transform } = place;
+	const mask = (node.resolved?.masks ?? node.params.masks)?.[0];
 	if (!mask) {
 		return { mask: null, strokeLayer: null };
 	}
@@ -596,7 +809,7 @@ function buildMaskArtifacts({
 
 	const maskTextureId = `${path}:mask`;
 	const { width: canvasWidth, height: canvasHeight } = renderer;
-	const maskContentHash = `mask:${mask.type}:${JSON.stringify(mask.params)}:${transformHash(transform)}:${canvasWidth}x${canvasHeight}:body=${body.kind}:fastPath=${usesOpaqueFastPath}`;
+	const maskContentHash = `mask:${mask.type}:${JSON.stringify(mask.params)}:${place.key}:${canvasWidth}x${canvasHeight}:body=${body.kind}:fastPath=${usesOpaqueFastPath}`;
 	const drawMask: TextureCanvasDrawFn = (ctx) => {
 		const { canvas: elementMaskCanvas, context: elementMaskCtx } =
 			createCanvasSurface({
@@ -644,7 +857,7 @@ function buildMaskArtifacts({
 				break;
 		}
 
-		drawTransformedCanvas({ ctx, source: elementMaskCanvas, transform });
+		drawPlaced({ ctx, renderer, source: elementMaskCanvas, place });
 	};
 	textures.set(maskTextureId, {
 		kind: "rendered",
@@ -660,7 +873,7 @@ function buildMaskArtifacts({
 	let strokeLayer: FrameItemDescriptor | null = null;
 	if (hasStroke && stroke) {
 		const strokeTextureId = `${path}:mask-stroke`;
-		const strokeContentHash = `stroke:${mask.type}:${JSON.stringify(mask.params)}:${transformHash(transform)}:${canvasWidth}x${canvasHeight}:stroke=${stroke.kind}`;
+		const strokeContentHash = `stroke:${mask.type}:${JSON.stringify(mask.params)}:${place.key}:${canvasWidth}x${canvasHeight}:stroke=${stroke.kind}`;
 		const drawStroke: TextureCanvasDrawFn = (ctx) => {
 			const { canvas: strokeCanvas, context: strokeCtx } = createCanvasSurface({
 				width: Math.round(transform.width),
@@ -689,7 +902,7 @@ function buildMaskArtifacts({
 				}
 			}
 
-			drawTransformedCanvas({ ctx, source: strokeCanvas, transform });
+			drawPlaced({ ctx, renderer, source: strokeCanvas, place });
 		};
 		textures.set(strokeTextureId, {
 			kind: "rendered",

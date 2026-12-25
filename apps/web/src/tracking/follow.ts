@@ -7,6 +7,7 @@ import { getClipTimeAtSourceTime } from "@/retime";
 import type { TimelineElement, VideoElement } from "@/timeline";
 import { resolveAnimationTarget } from "@/timeline/animation-targets";
 import { TICKS_PER_SECOND, type MediaTime } from "@/wasm";
+import { croppedSize, insideCrop } from "@/crop/crop";
 import type { TrackingData } from "./types";
 
 /** At most this many keyframes per second. */
@@ -32,11 +33,12 @@ export function trackedPointsOnCanvas({
 	source: { width: number; height: number };
 	canvas: { width: number; height: number };
 }): Array<{ time: number; x: number; y: number }> {
-	const contain = Math.min(canvas.width / source.width, canvas.height / source.height);
+	const left = croppedSize(source, video.crop);
+	const contain = Math.min(canvas.width / left.width, canvas.height / left.height);
 	const scaleX = num(video.params["transform.scaleX"], 1);
 	const scaleY = num(video.params["transform.scaleY"], scaleX);
-	const width = source.width * contain * scaleX;
-	const height = source.height * contain * scaleY;
+	const width = left.width * contain * scaleX;
+	const height = left.height * contain * scaleY;
 	const posX = num(video.params["transform.positionX"], 0);
 	const posY = num(video.params["transform.positionY"], 0);
 	const points: Array<{ time: number; x: number; y: number }> = [];
@@ -45,11 +47,8 @@ export function trackedPointsOnCanvas({
 		if (sourceTicks < 0) return;
 		const time = video.startTime + getClipTimeAtSourceTime({ sourceTime: sourceTicks, retime: video.retime });
 		if (time > video.startTime + video.duration) return;
-		points.push({
-			time,
-			x: posX + (tracking.x[i] - 0.5) * width,
-			y: posY + (tracking.y[i] - 0.5) * height,
-		});
+		const at = insideCrop({ x: tracking.x[i], y: tracking.y[i] }, video.crop);
+		points.push({ time, x: posX + (at.x - 0.5) * width, y: posY + (at.y - 0.5) * height });
 	});
 	return points;
 }

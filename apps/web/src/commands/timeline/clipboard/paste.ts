@@ -1,3 +1,4 @@
+import { relinkCopies } from "@/stage/copies";
 import {
 	Command,
 	createElementSelectionResult,
@@ -56,6 +57,7 @@ export class PasteCommand extends Command {
 		);
 
 		let updatedTracks = this.savedState;
+		const copies = new Map<string, string>();
 		const itemsByTrackId = groupClipboardItemsByTrackId({
 			clipboardItems: this.clipboardItems,
 		});
@@ -65,6 +67,7 @@ export class PasteCommand extends Command {
 				items,
 				minStart,
 				time: this.time,
+				copies,
 			});
 
 			if (elementsToAdd.length === 0) {
@@ -162,7 +165,7 @@ export class PasteCommand extends Command {
 			}
 		}
 
-		editor.timeline.updateTracks(updatedTracks);
+		editor.timeline.updateTracks(relinkCopies(updatedTracks, copies));
 
 		if (this.pastedElements.length > 0) {
 			return createElementSelectionResult(this.pastedElements);
@@ -201,10 +204,13 @@ function buildPastedElements({
 	items,
 	minStart,
 	time,
+	copies,
 }: {
 	items: ElementClipboardItem[];
 	minStart: MediaTime;
 	time: MediaTime;
+	/** Filled in: which clip each new one is a copy of. */
+	copies: Map<string, string>;
 }): TimelineElement[] {
 	const elementsToAdd: TimelineElement[] = [];
 
@@ -218,6 +224,7 @@ function buildPastedElements({
 			b: addMediaTime({ a: time, b: relativeOffset }),
 		});
 		const newElementId = generateUUID();
+		copies.set(item.copyOf, newElementId);
 
 		elementsToAdd.push({
 			...item.element,

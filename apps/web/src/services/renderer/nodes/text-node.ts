@@ -6,7 +6,10 @@ import { drawMeasuredTextLayout } from "@/text/primitives";
 import { drawCurved, readTextCurve } from "@/text/curve";
 import type { MeasuredTextElement } from "@/text/measure-element";
 import type { RevealFrame } from "@/text/reveal";
+import type { ClipFx } from "@/fx/definitions";
 import type { LetterFrame } from "@/text/letters";
+import type { Flight } from "@/stage/place";
+import type { Rig } from "@/stage/rig";
 
 export type TextNodeParams = TextElement & {
 	transform: Transform;
@@ -15,6 +18,10 @@ export type TextNodeParams = TextElement & {
 	canvasCenter: { x: number; y: number };
 	canvasHeight: number;
 	textBaseline?: CanvasTextBaseline;
+	/** What carries the text and which cameras look at it. */
+	rig?: Rig;
+	/** How long the shutter stays open while it moves, in frames. */
+	motionBlur?: number;
 };
 
 export interface ResolvedTextNodeState {
@@ -28,6 +35,22 @@ export interface ResolvedTextNodeState {
 	reveal?: RevealFrame | null;
 	/** Letter-by-letter animation for this frame. */
 	letters?: LetterFrame | null;
+	/** Set when the text cannot be placed flat: how it gets onto the frame, and the sheet it is written on. */
+	flight?: Flight;
+	sheet?: TextSheet;
+	/** Effects on the text's own picture. */
+	fx?: ClipFx[];
+	seconds?: number;
+}
+
+/** A sheet just large enough for a text, which is then placed in space. */
+export interface TextSheet {
+	width: number;
+	height: number;
+	/** Pixels of the sheet for one pixel of the text at its own size. */
+	scale: number;
+	/** The point of the text in the middle of the sheet. */
+	middle: { x: number; y: number };
 }
 
 export class TextNode extends BaseNode<TextNodeParams, ResolvedTextNodeState> {}
@@ -43,16 +66,20 @@ export function renderTextToContext({
 	if (!resolved) {
 		return;
 	}
-
-	const x = resolved.transform.position.x + node.params.canvasCenter.x;
-	const y = resolved.transform.position.y + node.params.canvasCenter.y;
 	const baseline = node.params.textBaseline ?? "middle";
 
 	ctx.save();
-	ctx.translate(x, y);
-	ctx.scale(resolved.transform.scaleX, resolved.transform.scaleY);
-	if (resolved.transform.rotate) {
-		ctx.rotate((resolved.transform.rotate * Math.PI) / 180);
+	const { sheet } = resolved;
+	if (sheet) {
+		ctx.translate(sheet.width / 2, sheet.height / 2);
+		ctx.scale(sheet.scale, sheet.scale);
+		ctx.translate(-sheet.middle.x, -sheet.middle.y);
+	} else {
+		const { position, rotate, scaleX, scaleY } = resolved.transform;
+		ctx.translate(position.x + node.params.canvasCenter.x, position.y + node.params.canvasCenter.y);
+		// Turned after it is stretched, like every other layer.
+		if (rotate) ctx.rotate((rotate * Math.PI) / 180);
+		ctx.scale(scaleX, scaleY);
 	}
 
 	const paint = (target: typeof ctx | OffscreenCanvasRenderingContext2D) =>

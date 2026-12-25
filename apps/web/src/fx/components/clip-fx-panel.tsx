@@ -28,7 +28,7 @@ import { LibraryToolbar, NothingFound, useCategory } from "@/library/components/
 import { useEffectsPanel } from "../panel-mode";
 import { AppliedFx, type FxTarget, setFx } from "./applied-fx";
 
-const FX_TARGET_TYPES = new Set(["video", "image", "sticker"]);
+const FX_TARGET_TYPES = new Set(["video", "image", "sticker", "text"]);
 const MAX_FX_PER_CLIP = 6;
 
 function getTargets(editor: EditorCore): FxTarget[] {
@@ -79,7 +79,7 @@ export function ClipFxPanel() {
 		const live = getTargets(editor);
 		if (live.length === 0) {
 			toast.error("Select a clip first", {
-				description: "Effects apply to the selected video, image or sticker.",
+				description: "Effects apply to the selected video, picture, text or sticker.",
 			});
 			return;
 		}
@@ -109,7 +109,7 @@ export function ClipFxPanel() {
 			<div className="border-b pb-4">
 				{targets.length === 0 ? (
 					<p className="text-muted-foreground text-xs">
-						Select a video, image or sticker on the timeline, then tap an effect.
+						Select a video, picture, text or sticker on the timeline, then tap an effect.
 						Tap it again to remove it.
 					</p>
 				) : applied.length === 0 ? (

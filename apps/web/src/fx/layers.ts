@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 // Copyright (C) 2026 AWS ALRAMMAHI
+import { resolveAnimationPathValueAtTime } from "@/animation";
+import type { ElementAnimations } from "@/animation/types";
 import { TICKS_PER_SECOND } from "@/wasm";
 import type { ClipFx } from "./definitions";
 import { getFxDefinition } from "./definitions";
@@ -8,8 +10,9 @@ import { getFxDefinition } from "./definitions";
 export interface FxLayer {
 	id: string;
 	type: string;
-	/** 0..1 */
+	/** 0..1, unless its keyframes say otherwise. */
 	amount: number;
+	animations?: ElementAnimations;
 	startTime: number;
 	duration: number;
 }
@@ -20,6 +23,7 @@ export function fxLayerFromElement(element: {
 	id: string;
 	effectType: string;
 	params: Record<string, unknown>;
+	animations?: ElementAnimations;
 	startTime: number;
 	duration: number;
 }): FxLayer | null {
@@ -28,7 +32,7 @@ export function fxLayerFromElement(element: {
 	if (!getFxDefinition(type)) return null;
 	const raw = element.params.amount;
 	const amount = typeof raw === "number" && Number.isFinite(raw) ? raw / 100 : 0.5;
-	return { id: element.id, type, amount, startTime: element.startTime, duration: element.duration };
+	return { id: element.id, type, amount, animations: element.animations, startTime: element.startTime, duration: element.duration };
 }
 
 /** Clip effects plus every effect clip active at `time` (ticks). */
@@ -48,7 +52,13 @@ export function combineFx({
 		active.push({
 			id: `layer:${layer.id}`,
 			type: layer.type,
-			amount: layer.amount,
+			amount:
+				resolveAnimationPathValueAtTime({
+					animations: layer.animations,
+					propertyPath: "amount",
+					localTime: Math.max(0, time - layer.startTime),
+					fallbackValue: layer.amount * 100,
+				}) / 100,
 			enabled: true,
 			time: (time - layer.startTime) / TICKS_PER_SECOND,
 		});

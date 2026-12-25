@@ -25,8 +25,10 @@ import { useEditor } from "@/editor/use-editor";
 import type { NumberParamDefinition } from "@/params";
 import { getElementParam } from "@/params/registry";
 import { type FrameSide, moveToSide, shortTurn, sizeFor } from "@/preview/arrange";
-import { getElementBounds } from "@/preview/element-bounds";
-import type { TimelineElement, VisualElement } from "@/timeline";
+import { getElementBounds, getVisibleElementsWithBounds } from "@/preview/element-bounds";
+import { openCrop } from "@/crop/components/crop-dialog";
+import { movedOver } from "@/stage/matrix";
+import type { ImageElement, TimelineElement, VideoElement, VisualElement } from "@/timeline";
 import { keyframesAt, negatedPatch, numberAt, valuesPatch } from "@/timeline/clip-values";
 import { cn } from "@/utils/ui";
 import { useElementPlayhead } from "../hooks/use-element-playhead";
@@ -127,10 +129,21 @@ export function TransformTab({ element, trackId }: { element: VisualElement; tra
 	};
 
 	const moveTo = (side: FrameSide) => {
-		const box = bounds();
+		// Where it is seen: carried along by another clip, or through a camera.
+		const seen = getVisibleElementsWithBounds({
+			tracks: editor.timeline.getPreviewTracks() ?? editor.scenes.getActiveScene().tracks,
+			currentTime: Math.min(Math.max(editor.playback.getCurrentTime(), element.startTime), element.startTime + element.duration - 1),
+			canvasSize,
+			mediaAssets: editor.media.getAssets(),
+		}).find((item) => item.elementId === element.id);
+		const box = seen?.bounds ?? bounds();
 		if (!box) return;
-		const move = moveToSide({ bounds: box, frame: canvasSize, side });
-		apply(patch(move.x !== 0 ? { [POSITION[0]]: now(POSITION[0]) + move.x } : { [POSITION[1]]: now(POSITION[1]) + move.y }));
+		const to = movedOver(
+			seen?.ground ?? null,
+			{ x: now(POSITION[0]), y: now(POSITION[1]) },
+			moveToSide({ bounds: box, frame: canvasSize, side }),
+		);
+		apply(patch({ [POSITION[0]]: to.x, [POSITION[1]]: to.y }));
 	};
 
 	const keyframes = (names: readonly string[], title: string) => {
@@ -190,6 +203,14 @@ export function TransformTab({ element, trackId }: { element: VisualElement; tra
 								</Button>
 								<Button variant="secondary" size="sm" className="h-7 px-2.5 text-xs" onClick={() => cover("fill")}>
 									Fill
+								</Button>
+								<Button
+									variant="secondary"
+									size="sm"
+									className="h-7 px-2.5 text-xs"
+									onClick={() => openCrop({ trackId, element: element as VideoElement | ImageElement })}
+								>
+									Crop
 								</Button>
 							</>
 						)}
