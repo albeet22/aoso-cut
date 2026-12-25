@@ -20,8 +20,8 @@ export function MigrationDialog() {
 		? "Updating project"
 		: "Updating projects";
 	const description = migrationState.projectName
-		? `Upgrading "${migrationState.projectName}" from v${migrationState.fromVersion} to v${migrationState.toVersion}`
-		: `Upgrading projects from v${migrationState.fromVersion} to v${migrationState.toVersion}`;
+		? `"${migrationState.projectName}" was made with an older version. This happens once.`
+		: "They were made with an older version. This happens once.";
 
 	return (
 		<Dialog open={true}>

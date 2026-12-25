@@ -5,10 +5,6 @@ export interface MediaUploadToastResult {
 	assetNames?: string[];
 }
 
-function getAssetLabel({ count }: { count: number }): string {
-	return count === 1 ? "media asset" : "media assets";
-}
-
 function waitForNextPaint(): Promise<void> {
 	return new Promise((resolve) => {
 		requestAnimationFrame(() => {
@@ -29,22 +25,20 @@ export async function showMediaUploadToast<T extends MediaUploadToastResult>({
 		await waitForNextPaint();
 		return run();
 	}, {
-		loading: `Uploading ${getAssetLabel({ count: filesCount })}...`,
+		loading: filesCount === 1 ? "Adding the file…" : `Adding ${filesCount} files…`,
 		success: ({ uploadedCount, assetNames }) => {
 			if (uploadedCount === 1) {
 				const assetName = assetNames?.[0];
-				return assetName
-					? `${assetName} has been uploaded`
-					: "1 media asset has been uploaded";
+				return assetName ? `${assetName} added` : "File added";
 			}
 
 			if (uploadedCount > 1) {
-				return `${uploadedCount} media assets have been uploaded`;
+				return `${uploadedCount} files added`;
 			}
 
-			return "No media assets were uploaded";
+			return "No files were added";
 		},
-		error: `Failed to upload ${getAssetLabel({ count: filesCount })}`,
+		error: filesCount === 1 ? "Couldn't add the file" : "Couldn't add the files",
 	});
 
 	return toastPromise.unwrap();

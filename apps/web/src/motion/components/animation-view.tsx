@@ -216,8 +216,7 @@ export function AnimationView() {
 			<div className="border-b pb-4">
 				{targets.length === 0 ? (
 					<p className="text-muted-foreground text-xs">
-						Select a clip, sticker or text on the timeline, then pick an
-						animation below.
+						Select a clip, sticker or text on the timeline, then pick an animation below.
 					</p>
 				) : (
 					<div className="flex flex-col gap-3">

@@ -28,6 +28,7 @@ Windows may show "Windows protected your PC" because the installer is not signed
 **أُصلح**
 - سحب مقطع له إطارات مفتاحية على الصورة لم يكن يفعل شيئًا، وسحب زواياه كان يمحوها. الآن يضيف إطارًا مفتاحيًا في مكانه.
 - نص مدوَّر ومشدود في اتجاه واحد كان يظهر مائلًا.
+- رسائل كثيرة (إضافة الملفات، امتلاء المساحة، حذف المشروع) كانت بالإنجليزية أو غير واضحة.
 
 ## New in 1.23.0
 
@@ -53,3 +54,4 @@ Windows may show "Windows protected your PC" because the installer is not signed
 **Fixed**
 - Dragging a clip that has keyframes on the picture did nothing, and dragging its corners wiped them. It now adds a keyframe there.
 - A text that was turned and stretched one way came out slanted.
+- Many messages (adding files, running out of space, deleting a project) were unclear, or in English in the Arabic app.

@@ -226,9 +226,10 @@ function Cropper({ element, trackId, onClose }: Target & { onClose: () => void }
 				)}
 			</div>
 			</div>
-			<div className="scrollbar-hidden flex gap-1.5 overflow-x-auto px-6" dir="ltr">
+			<div className="scrollbar-hidden flex gap-1.5 overflow-x-auto px-6">
 				{RATIOS.map((choice) => (
 					<button
+						dir="ltr"
 						key={choice.label}
 						type="button"
 						aria-pressed={isChosen(choice.ratio)}

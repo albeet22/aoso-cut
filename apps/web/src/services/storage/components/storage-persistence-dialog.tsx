@@ -22,8 +22,7 @@ export function StoragePersistenceDialog() {
 				</DialogHeader>
 				<DialogBody>
 					<p className="text-base text-muted-foreground">
-						Your browser can automatically delete your projects when storage
-						runs low.
+						When the device runs low on space, it may delete your projects.
 					</p>
 					<p className="text-base text-muted-foreground">
 						Allow AOSO CUT to protect them?

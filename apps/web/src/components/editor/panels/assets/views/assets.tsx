@@ -373,7 +373,6 @@ function MediaItemWithContextMenu({
 			<ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
 			<ContextMenuContent>
 				<MediaLibraryMenuItems item={item} ids={idsToDelete} />
-				<ContextMenuItem>Export clips</ContextMenuItem>
 				<ContextMenuItem
 					variant="destructive"
 					onClick={(event: React.MouseEvent<HTMLDivElement>) =>
@@ -639,7 +638,7 @@ function MediaActions({
 								onSort={onSort}
 							/>
 							<SortMenuItem
-								label="File size"
+								label="Size"
 								sortKey="size"
 								currentSortBy={sortBy}
 								currentSortOrder={sortOrder}
@@ -648,10 +647,7 @@ function MediaActions({
 						</DropdownMenuContent>
 					</DropdownMenu>
 					<TooltipContent>
-						<p>
-							Sort by {sortBy} (
-							{sortOrder === "asc" ? "ascending" : "descending"})
-						</p>
+						<p>Sort media</p>
 					</TooltipContent>
 				</Tooltip>
 			</TooltipProvider>

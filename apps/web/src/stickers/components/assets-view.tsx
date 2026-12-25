@@ -212,7 +212,7 @@ function StickersContentView() {
 
 		// "all" tab search — sections are in browseContent, fall through to section rendering below
 		if (selectedCategory !== "all" && searchQuery) {
-			return <EmptyView message={`No stickers found for "${searchQuery}"`} />;
+			return <EmptyView message={`No stickers match "${searchQuery}"`} />;
 		}
 	}
 
@@ -230,10 +230,10 @@ function StickersContentView() {
 			<EmptyView
 				message={
 					viewMode === "search"
-						? `No stickers found for "${searchQuery}"`
+						? `No stickers match "${searchQuery}"`
 						: selectedCategory === "all"
-							? "No stickers available yet."
-							: `No stickers available in ${categoryLabel.toLowerCase()} yet.`
+							? "No stickers yet."
+							: `No stickers in ${categoryLabel} yet.`
 				}
 			/>
 		);

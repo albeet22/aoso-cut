@@ -96,7 +96,7 @@ export function Captions() {
 			if (result.captions.length === 0) {
 				dispatch({
 					type: "fail",
-					error: "No valid subtitle cues were found in the subtitle file",
+					error: "This file has no captions that can be read.",
 				});
 				return;
 			}
@@ -104,14 +104,14 @@ export function Captions() {
 			dispatch({ type: "update_step", step: "Importing subtitles..." });
 
 			if (!insertCaptions({ captions: result.captions })) {
-				dispatch({ type: "fail", error: "No captions were generated" });
+				dispatch({ type: "fail", error: "No captions were added." });
 				return;
 			}
 
 			const nextWarnings = [...result.warnings];
 			if (result.skippedCueCount > 0) {
 				nextWarnings.unshift(
-					`Imported ${result.captions.length} subtitle cue(s) and skipped ${result.skippedCueCount} malformed cue(s).`,
+					`Captions added: ${result.captions.length}, skipped because they are broken: ${result.skippedCueCount}.`,
 				);
 			}
 

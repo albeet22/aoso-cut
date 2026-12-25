@@ -53,6 +53,7 @@ import {
 import { buildWaveformGainSamples, isElementMuted } from "@/timeline/audio-state";
 import { getTimelinePixelsPerSecond } from "@/timeline";
 import { clampTransitionSeconds } from "@/transitions/runtime";
+import { getTransitionDefinition } from "@/transitions/definitions";
 import { buildWaveformSourceKey } from "@/media/waveform-summary";
 import { addMediaTime, type MediaTime, TICKS_PER_SECOND } from "@/wasm";
 import {
@@ -686,7 +687,7 @@ function ResizeHandle({
 			data-touch="handle"
 			onMouseDown={(event) => onResizeStart({ event, element, track, side })}
 			onClick={(event) => event.stopPropagation()}
-			aria-label={`${isLeft ? "Left" : "Right"} resize handle`}
+			aria-label={isLeft ? "Drag to change the start" : "Drag to change the end"}
 		></button>
 	);
 }
@@ -1303,8 +1304,8 @@ function DeleteMenuItem({
 			icon={<HugeiconsIcon icon={Delete02Icon} />}
 		>
 			{isMultipleSelected && isCurrentElementSelected
-				? `Delete ${selectedCount} elements`
-				: `Delete ${elementType === "text" ? "text" : "clip"}`}
+				? `Delete ${selectedCount} items`
+				: (elementType === "text" ? "Delete text" : "Delete clip")}
 		</ActionMenuItem>
 	);
 }
@@ -1392,7 +1393,7 @@ function TransitionBar({
 		<div
 			className="absolute top-0 left-0 z-10 h-full"
 			style={{ width }}
-			title={`Transition: ${type} (${duration.toFixed(1)}s) - drag the edge to change`}
+			title={`${getTransitionDefinition(type)?.name ?? type}, ${duration.toFixed(1)} s. Drag its edge to change the length.`}
 		>
 			<div
 				className="pointer-events-none absolute inset-0 border-r-2 border-white/90"

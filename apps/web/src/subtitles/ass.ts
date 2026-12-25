@@ -228,25 +228,25 @@ export function parseAss({ input }: { input: string }): ParseSubtitleResult {
 
 	if (strippedInlineTagCueCount > 0) {
 		warnings.add(
-			`Stripped unsupported ASS inline override tags from ${strippedInlineTagCueCount} subtitle cue(s).`,
+			`Styling inside the line was left out of ${strippedInlineTagCueCount} captions.`,
 		);
 	}
 
 	if (ignoredEffectCount > 0) {
 		warnings.add(
-			`Ignored ASS event effects in ${ignoredEffectCount} subtitle cue(s).`,
+			`Effects were left out of ${ignoredEffectCount} captions.`,
 		);
 	}
 
 	if (missingStyleCueCount > 0) {
 		warnings.add(
-			`Fell back to default subtitle styling for ${missingStyleCueCount} cue(s) that referenced missing ASS styles.`,
+			`The style of ${missingStyleCueCount} captions is missing from the file, so they have the usual one.`,
 		);
 	}
 
 	if (skippedNonDialogueEventCount > 0) {
 		warnings.add(
-			`Ignored ${skippedNonDialogueEventCount} non-dialogue ASS event(s).`,
+			`Lines that are not captions, left out: ${skippedNonDialogueEventCount}.`,
 		);
 	}
 

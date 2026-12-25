@@ -15,11 +15,9 @@ const getUnsupportedVideoDescription = ({
 }: {
 	codec: VideoFileData["codec"];
 }): string => {
-	const codecLabel = codec ? codec.toUpperCase() : "this video codec";
-
-	return codec === "hevc"
-		? `${codecLabel} cannot be decoded in this browser, so this clip may not preview correctly. Convert it to H.264 MP4 or try importing it in Safari.`
-		: `${codecLabel} cannot be decoded in this browser, so this clip may not preview correctly. Convert it to H.264 MP4 and reimport it.`;
+	return codec
+		? `This device can't play ${codec.toUpperCase()} video. Convert it to MP4 (H.264) and add it again.`
+		: "This device can't play this kind of video. Convert it to MP4 (H.264) and add it again.";
 };
 
 const getStorageLimitDescription = ({
@@ -32,12 +30,12 @@ const getStorageLimitDescription = ({
 	const fileSizeLabel = formatStorageBytes({ bytes: fileSize });
 
 	if (availableBytes === null) {
-		return `File size is ${fileSizeLabel}.`;
+		return `The file is ${fileSizeLabel}.`;
 	}
 
-	return `File size is ${fileSizeLabel}, but only ${formatStorageBytes({
+	return `The file is ${fileSizeLabel} and ${formatStorageBytes({
 		bytes: availableBytes,
-	})} is safely available in browser storage.`;
+	})} is free for the app.`;
 };
 
 async function generateImageThumbnail({
@@ -102,7 +100,7 @@ export async function processMediaAssets({
 		const fileType = getMediaTypeFromFile({ file });
 
 		if (!fileType) {
-			toast.error(`Unsupported file type: ${file.name}`);
+			toast.error(`This kind of file can't be opened: ${file.name}`);
 			continue;
 		}
 
@@ -111,7 +109,7 @@ export async function processMediaAssets({
 		});
 
 		if (!storageCheck.canStore) {
-			toast.error(`Not enough browser storage for ${file.name}`, {
+			toast.error(`Not enough space for ${file.name}`, {
 				description: getStorageLimitDescription({
 					fileSize: file.size,
 					availableBytes: storageCheck.availableBytes,
@@ -147,7 +145,7 @@ export async function processMediaAssets({
 					thumbnailUrl = videoData.thumbnailUrl ?? undefined;
 
 					if (!videoData.canDecode) {
-						toast.error(`Can't preview ${file.name}`, {
+						toast.error(`Can't play ${file.name}`, {
 							description: getUnsupportedVideoDescription({
 								codec: videoData.codec,
 							}),
@@ -157,9 +155,9 @@ export async function processMediaAssets({
 					const message =
 						error instanceof Error
 							? error.message
-							: "Could not process video";
+							: "The video may be damaged.";
 
-					toast.error(`Couldn't process ${file.name}`, {
+					toast.error(`Couldn't open ${file.name}`, {
 						description: message,
 					});
 				}
