@@ -18,7 +18,8 @@ import androidx.annotation.Nullable;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
 import androidx.core.app.ServiceCompat;
-import androidx.core.content.ContextCompat;
+
+import com.getcapacitor.Logger;
 
 /**
  * Tells Android that a video is being made, with a notification showing how
@@ -51,7 +52,10 @@ public class ExportService extends Service {
             return;
         }
         channels(context, newTitle);
-        ContextCompat.startForegroundService(context, new Intent(context, ExportService.class));
+        // An ordinary start, which the app may ask for while it is on the
+        // screen. After startForegroundService Android closes the whole app if
+        // the notification can't be shown for any reason.
+        context.startService(new Intent(context, ExportService.class));
     }
 
     static void stop(Context context) {
@@ -119,14 +123,9 @@ public class ExportService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        int type = 0;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) type = ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING;
-        else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) type = ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC;
         channels(this, title);
-        try {
-            ServiceCompat.startForeground(this, RUNNING_ID, runningNotification(this), type);
-        } catch (RuntimeException e) {
-            // Not allowed just now (the app isn't on the screen): the export goes on without it.
+        if (!comeForward()) {
+            // Not allowed just now: the export goes on without it.
             stopSelf();
             return START_NOT_STICKY;
         }
@@ -138,6 +137,33 @@ public class ExportService extends Service {
             wakeLock.acquire(LONGEST_MS);
         }
         return START_NOT_STICKY;
+    }
+
+    /**
+     * Shows the notification. (ServiceCompat drops the kind of work Android 15
+     * has for this, and Android then refuses.)
+     */
+    private boolean comeForward() {
+        Notification notification = runningNotification(this);
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            startForeground(RUNNING_ID, notification);
+            return true;
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+            try {
+                startForeground(RUNNING_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING);
+                return true;
+            } catch (RuntimeException e) {
+                Logger.warn("ExportService", "Not as media work: " + e.getMessage());
+            }
+        }
+        try {
+            startForeground(RUNNING_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
+            return true;
+        } catch (RuntimeException e) {
+            Logger.warn("ExportService", "Not at all: " + e.getMessage());
+            return false;
+        }
     }
 
     private void finish() {

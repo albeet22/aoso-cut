@@ -69,5 +69,5 @@ PY
 fi
 adb shell dumpsys package com.google.android.webview | grep -m1 versionName > "$OUT/webview-version.txt" || true
 cat "$OUT/webview-version.txt" || true
-adb logcat -d | grep -iE "chromium|AndroidRuntime|Capacitor|AosoMedia" | tail -300 > "$OUT/logcat.txt"
+adb logcat -d | grep -iE "chromium|AndroidRuntime|Capacitor|AosoMedia|ExportService|com.aoso.cut|MediaCodec|lowmemory" | grep -vE "mailbox|SafeAreaInset" | tail -600 > "$OUT/logcat.txt"
 exit $STATUS
