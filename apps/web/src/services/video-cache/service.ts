@@ -1,4 +1,5 @@
 import { measureSpanAsync } from "@/diagnostics/render-perf";
+import { onNewChip } from "@/services/renderer/chip";
 import { noteUnreadable } from "@/services/renderer/problems";
 import { isPhoneLayout } from "@/utils/phone";
 import { ALL_FORMATS, BlobSource, Input, type InputVideoTrack, type VideoSample, VideoSampleSink } from "mediabunny";
@@ -465,6 +466,11 @@ export class VideoCache {
 		for (const stream of [...this.streams.values()]) this.closeStream(stream);
 	}
 
+	/** The pictures were on a graphics chip that is gone: they are read again. */
+	forgetPictures(): void {
+		this.closeStreams();
+	}
+
 	clearVideo({ mediaId }: { mediaId: string }): void {
 		for (const stream of [...this.streams.values()]) {
 			if (stream.key.startsWith(`${mediaId}|`)) {
@@ -557,3 +563,4 @@ function drawSample(stream: FrameStream, sample: VideoSample): DecodedFrame {
 }
 
 export const videoCache = new VideoCache();
+onNewChip(() => videoCache.forgetPictures());

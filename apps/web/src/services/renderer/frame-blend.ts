@@ -8,6 +8,7 @@
 import type { RetimeConfig } from "@/timeline";
 import { getSourceTimeAtClipTime } from "@/retime";
 import { TICKS_PER_SECOND } from "@/wasm";
+import { ChipMap } from "./chip";
 
 type Source = CanvasImageSource & { width: number; height: number };
 
@@ -16,7 +17,7 @@ interface Surfaces {
 	flip: number;
 }
 
-const surfaces = new WeakMap<object, Surfaces>();
+const surfaces = new ChipMap<object, Surfaces>();
 
 /** Playback speed of the clip around `clipTime` (1 = as filmed). */
 export function speedAt(retime: RetimeConfig | undefined, clipTime: number): number {

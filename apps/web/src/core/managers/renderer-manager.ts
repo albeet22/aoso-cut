@@ -14,6 +14,7 @@ import { buildScene } from "@/services/renderer/scene-builder";
 import { createTimelineAudioBuffer } from "@/media/audio";
 import { hasSoundReactiveGraphics, refreshSoundAnalysis } from "@/audio-visual/analyze";
 import { formatTimecode } from "opencut-wasm";
+import { useExportScreen } from "@/export/export-screen-store";
 import { frameRateToFloat } from "@/fps/utils";
 import { downloadBlob } from "@/utils/browser";
 
@@ -353,6 +354,8 @@ export class RendererManager {
 					: progress;
 				onProgress?.({ progress: adjustedProgress });
 			});
+
+			exporter.on("waiting", (waiting) => useExportScreen.getState().setWaiting(waiting));
 
 			let cancelled = false;
 			const checkCancel = () => {

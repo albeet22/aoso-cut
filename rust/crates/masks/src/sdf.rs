@@ -1,5 +1,5 @@
 use bytemuck::{Pod, Zeroable};
-use gpu::{FULLSCREEN_SHADER_SOURCE, GpuContext};
+use gpu::{FULLSCREEN_SHADER_SOURCE, GpuContext, TexturePool};
 use wgpu::util::DeviceExt;
 
 const JFA_INIT_SHADER_SOURCE: &str = include_str!("shaders/jfa_init.wgsl");
@@ -117,55 +117,38 @@ impl SdfPipeline {
         }
     }
 
-    pub fn compute_signed_distance_field(
-        &self,
-        context: &GpuContext,
-        source_texture: &wgpu::Texture,
-        width: u32,
-        height: u32,
-    ) -> SignedDistanceFieldTextures {
-        let mut encoder =
-            context
-                .device()
-                .create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                    label: Some("gpu-sdf-command-encoder"),
-                });
-        let textures = self.compute_signed_distance_field_with_encoder(
-            context,
-            &mut encoder,
-            source_texture,
-            width,
-            height,
-        );
-        context.queue().submit([encoder.finish()]);
-        textures
-    }
-
+    /// How far each pixel is from the edge, as far as `reach` pixels: beyond it nothing
+    /// is asked, and the search takes a step for every doubling.
     pub fn compute_signed_distance_field_with_encoder(
         &self,
         context: &GpuContext,
         encoder: &mut wgpu::CommandEncoder,
+        pool: &mut TexturePool,
         source_texture: &wgpu::Texture,
-        width: u32,
-        height: u32,
+        size: (u32, u32),
+        reach: f32,
     ) -> SignedDistanceFieldTextures {
         SignedDistanceFieldTextures {
-            inside_texture: self.run_jfa(context, encoder, source_texture, width, height, false),
-            outside_texture: self.run_jfa(context, encoder, source_texture, width, height, true),
+            inside_texture: self
+                .run_jfa(context, encoder, pool, source_texture, size, reach, false),
+            outside_texture: self
+                .run_jfa(context, encoder, pool, source_texture, size, reach, true),
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn run_jfa(
         &self,
         context: &GpuContext,
         encoder: &mut wgpu::CommandEncoder,
+        pool: &mut TexturePool,
         source_texture: &wgpu::Texture,
-        width: u32,
-        height: u32,
+        (width, height): (u32, u32),
+        reach: f32,
         is_inverted: bool,
     ) -> wgpu::Texture {
-        let ping_texture = context.create_render_texture(width, height, "gpu-jfa-ping-texture");
-        let pong_texture = context.create_render_texture(width, height, "gpu-jfa-pong-texture");
+        let ping_texture = pool.acquire(context, width, height, "gpu-jfa-ping-texture");
+        let pong_texture = pool.acquire(context, width, height, "gpu-jfa-pong-texture");
 
         self.run_pass(
             context,
@@ -181,7 +164,8 @@ impl SdfPipeline {
         );
 
         let mut source_is_ping = true;
-        let steps = (width.max(height) as f32).log2().ceil() as u32;
+        let farthest = (width.max(height) as f32).min(reach.max(1.0) + 1.0);
+        let steps = farthest.log2().ceil().max(1.0) as u32;
         for step_index in (0..steps).rev() {
             let step_size = 2u32.pow(step_index).max(1);
             let input_texture = if source_is_ping {
@@ -209,11 +193,13 @@ impl SdfPipeline {
             source_is_ping = !source_is_ping;
         }
 
-        if source_is_ping {
-            ping_texture
+        let (found, spare) = if source_is_ping {
+            (ping_texture, pong_texture)
         } else {
-            pong_texture
-        }
+            (pong_texture, ping_texture)
+        };
+        pool.release(&spare);
+        found
     }
 
     fn run_pass(

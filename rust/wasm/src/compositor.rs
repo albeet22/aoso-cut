@@ -1,6 +1,6 @@
 #![cfg(target_arch = "wasm32")]
 
-use std::cell::RefCell;
+use std::{cell::RefCell, rc::Rc};
 
 use compositor::{Compositor, FrameDescriptor, RenderFrameOptions};
 use gpu::wgpu;
@@ -20,8 +20,24 @@ struct CompositorRuntime {
     surface_size: (u32, u32),
 }
 
+type SharedRuntime = Rc<RefCell<CompositorRuntime>>;
+
 thread_local! {
-    static COMPOSITOR_RUNTIME: RefCell<Option<CompositorRuntime>> = const { RefCell::new(None) };
+    static COMPOSITOR_RUNTIME: RefCell<Option<SharedRuntime>> = const { RefCell::new(None) };
+}
+
+fn compositor_runtime() -> Result<SharedRuntime, JsValue> {
+    COMPOSITOR_RUNTIME
+        .with(|runtime| runtime.borrow().clone())
+        .ok_or_else(|| {
+            JsValue::from_str("Compositor is not initialized. Call initCompositor() first.")
+        })
+}
+
+pub(crate) fn abandon_compositor() {
+    if let Some(runtime) = COMPOSITOR_RUNTIME.with(|runtime| runtime.take()) {
+        std::mem::forget(runtime);
+    }
 }
 
 #[wasm_bindgen(js_name = initCompositor)]
@@ -57,12 +73,12 @@ pub fn init_compositor(width: u32, height: u32) -> Result<(), JsValue> {
             .map_err(|error| JsValue::from_str(&error.to_string()))?;
 
         COMPOSITOR_RUNTIME.with(|runtime| {
-            runtime.replace(Some(CompositorRuntime {
+            runtime.replace(Some(Rc::new(RefCell::new(CompositorRuntime {
                 canvas,
                 compositor,
                 surface,
                 surface_size: (width, height),
-            }));
+            }))));
         });
 
         Ok(())
@@ -72,38 +88,24 @@ pub fn init_compositor(width: u32, height: u32) -> Result<(), JsValue> {
 #[wasm_bindgen(js_name = resizeCompositor)]
 pub fn resize_compositor(width: u32, height: u32) -> Result<(), JsValue> {
     with_gpu_runtime(|gpu_runtime| {
-        COMPOSITOR_RUNTIME.with(|runtime| {
-            let mut borrow = runtime.borrow_mut();
-            let Some(runtime) = borrow.as_mut() else {
-                return Err(JsValue::from_str(
-                    "Compositor is not initialized. Call initCompositor() first.",
-                ));
-            };
-            runtime.canvas.set_width(width);
-            runtime.canvas.set_height(height);
-            if runtime.surface_size != (width, height) {
-                gpu_runtime
-                    .context
-                    .configure_surface(&runtime.surface, width, height)
-                    .map_err(|error| JsValue::from_str(&error.to_string()))?;
-                runtime.surface_size = (width, height);
-            }
-            Ok(())
-        })
+        let shared = compositor_runtime()?;
+        let mut runtime = shared.borrow_mut();
+        runtime.canvas.set_width(width);
+        runtime.canvas.set_height(height);
+        if runtime.surface_size != (width, height) {
+            gpu_runtime
+                .context
+                .configure_surface(&runtime.surface, width, height)
+                .map_err(|error| JsValue::from_str(&error.to_string()))?;
+            runtime.surface_size = (width, height);
+        }
+        Ok(())
     })
 }
 
 #[wasm_bindgen(js_name = getCompositorCanvas)]
 pub fn get_compositor_canvas() -> Result<web_sys::HtmlCanvasElement, JsValue> {
-    COMPOSITOR_RUNTIME.with(|runtime| {
-        let borrow = runtime.borrow();
-        let Some(runtime) = borrow.as_ref() else {
-            return Err(JsValue::from_str(
-                "Compositor is not initialized. Call initCompositor() first.",
-            ));
-        };
-        Ok(runtime.canvas.clone())
-    })
+    Ok(compositor_runtime()?.borrow().canvas.clone())
 }
 
 #[wasm_bindgen(js_name = uploadTexture)]
@@ -116,39 +118,28 @@ pub fn upload_texture(options: JsValue) -> Result<(), JsValue> {
     } = parse_upload_texture_options(options)?;
 
     with_gpu_runtime(|gpu_runtime| {
-        COMPOSITOR_RUNTIME.with(|runtime| {
-            let mut borrow = runtime.borrow_mut();
-            let Some(runtime) = borrow.as_mut() else {
-                return Err(JsValue::from_str(
-                    "Compositor is not initialized. Call initCompositor() first.",
-                ));
-            };
-
-            let texture = import_canvas_texture(
-                &gpu_runtime.context,
-                &source,
-                width,
-                height,
-                "compositor-upload-texture",
-            );
+        let shared = compositor_runtime()?;
+        let mut runtime = shared.borrow_mut();
+        let context = &gpu_runtime.context;
+        // A video gives a new picture of the same size for every frame.
+        if let Some(texture) = runtime.compositor.reusable_texture(&id, width, height) {
+            context.write_offscreen_canvas(&source, &texture);
+        } else {
+            let texture =
+                import_canvas_texture(context, &source, width, height, "compositor-upload-texture");
             runtime.compositor.upsert_texture(id, texture);
-            Ok(())
-        })
+        }
+        Ok(())
     })
 }
 
 #[wasm_bindgen(js_name = releaseTexture)]
 pub fn release_texture(id: String) -> Result<(), JsValue> {
-    COMPOSITOR_RUNTIME.with(|runtime| {
-        let mut borrow = runtime.borrow_mut();
-        let Some(runtime) = borrow.as_mut() else {
-            return Err(JsValue::from_str(
-                "Compositor is not initialized. Call initCompositor() first.",
-            ));
-        };
-        runtime.compositor.release_texture(&id);
-        Ok(())
-    })
+    compositor_runtime()?
+        .borrow_mut()
+        .compositor
+        .release_texture(&id);
+    Ok(())
 }
 
 #[wasm_bindgen(js_name = renderFrame)]
@@ -161,60 +152,55 @@ pub fn render_frame(options: JsValue) -> Result<(), JsValue> {
     perf::record("wasm.deserialize", perf::now_ms() - t_deserialize);
 
     with_gpu_runtime(|gpu_runtime| {
-        COMPOSITOR_RUNTIME.with(|runtime| {
-            let mut borrow = runtime.borrow_mut();
-            let Some(runtime) = borrow.as_mut() else {
-                return Err(JsValue::from_str(
-                    "Compositor is not initialized. Call initCompositor() first.",
-                ));
-            };
+        let shared = compositor_runtime()?;
+        let mut borrow = shared.borrow_mut();
+        let runtime = &mut *borrow;
 
-            if runtime.surface_size != (frame.width, frame.height) {
-                runtime.canvas.set_width(frame.width);
-                runtime.canvas.set_height(frame.height);
-                let t_surface = perf::now_ms();
-                gpu_runtime
-                    .context
-                    .configure_surface(&runtime.surface, frame.width, frame.height)
-                    .map_err(|error| JsValue::from_str(&error.to_string()))?;
-                perf::record("wasm.surfaceConfigure", perf::now_ms() - t_surface);
-                runtime.surface_size = (frame.width, frame.height);
-            }
+        if runtime.surface_size != (frame.width, frame.height) {
+            runtime.canvas.set_width(frame.width);
+            runtime.canvas.set_height(frame.height);
+            let t_surface = perf::now_ms();
+            gpu_runtime
+                .context
+                .configure_surface(&runtime.surface, frame.width, frame.height)
+                .map_err(|error| JsValue::from_str(&error.to_string()))?;
+            perf::record("wasm.surfaceConfigure", perf::now_ms() - t_surface);
+            runtime.surface_size = (frame.width, frame.height);
+        }
 
-            if gpu_runtime.context.supports_surface_rendering() {
-                let t_render = perf::now_ms();
-                let result = runtime
-                    .compositor
-                    .render_frame(
-                        &gpu_runtime.context,
-                        RenderFrameOptions {
-                            frame: &frame,
-                            surface: &runtime.surface,
-                        },
-                    )
-                    .map_err(|error| JsValue::from_str(&error.to_string()));
-                perf::record("wasm.renderFrameToSurface", perf::now_ms() - t_render);
-                result
-            } else {
-                // WebGL still needs a separate composition pass, but the output
-                // surface is now persistent just like the WebGPU path.
-                let t_composite = perf::now_ms();
-                let texture = runtime
-                    .compositor
-                    .render_frame_to_texture(&gpu_runtime.context, &frame)
-                    .map_err(|error| JsValue::from_str(&error.to_string()))?;
-                perf::record("wasm.compositeToTexture", perf::now_ms() - t_composite);
+        if gpu_runtime.context.supports_surface_rendering() {
+            let t_render = perf::now_ms();
+            let result = runtime
+                .compositor
+                .render_frame(
+                    &gpu_runtime.context,
+                    RenderFrameOptions {
+                        frame: &frame,
+                        surface: &runtime.surface,
+                    },
+                )
+                .map_err(|error| JsValue::from_str(&error.to_string()));
+            perf::record("wasm.renderFrameToSurface", perf::now_ms() - t_render);
+            result
+        } else {
+            // WebGL still needs a separate composition pass, but the output
+            // surface is now persistent just like the WebGPU path.
+            let t_composite = perf::now_ms();
+            let texture = runtime
+                .compositor
+                .render_frame_to_texture(&gpu_runtime.context, &frame)
+                .map_err(|error| JsValue::from_str(&error.to_string()))?;
+            perf::record("wasm.compositeToTexture", perf::now_ms() - t_composite);
 
-                let t_present = perf::now_ms();
-                gpu_runtime
-                    .context
-                    .present_texture_to_surface(&texture, &runtime.surface)
-                    .map_err(|error| JsValue::from_str(&error.to_string()))?;
-                perf::record("wasm.presentToSurface", perf::now_ms() - t_present);
+            let t_present = perf::now_ms();
+            gpu_runtime
+                .context
+                .present_texture_to_surface(&texture, &runtime.surface)
+                .map_err(|error| JsValue::from_str(&error.to_string()))?;
+            perf::record("wasm.presentToSurface", perf::now_ms() - t_present);
 
-                Ok(())
-            }
-        })
+            Ok(())
+        }
     })
 }
 

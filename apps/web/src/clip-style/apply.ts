@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 // Copyright (C) 2026 AWS ALRAMMAHI
 /** Draws a clip's frame with its style (see ./style.ts). */
+import { ChipMap } from "@/services/renderer/chip";
 import { type ClipStyle, isStyled, styleMetrics } from "./style";
 
 interface Surface {
@@ -10,7 +11,7 @@ interface Surface {
 	last: { source: CanvasImageSource; width: number; height: number; pad: number } | null;
 }
 
-const surfaces = new WeakMap<object, Surface>();
+const surfaces = new ChipMap<object, Surface>();
 const sourceIds = new WeakMap<object, number>();
 let nextId = 1;
 

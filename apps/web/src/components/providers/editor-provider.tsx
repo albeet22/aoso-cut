@@ -167,13 +167,14 @@ function EditorRuntimeBindings() {
 
 	useEffect(
 		() =>
-			// Nothing can be drawn any more: open the editor again, with everything saved.
+			// Nothing can be drawn until there is a new graphics chip. When the phone gives
+			// none, the editor is opened again, with everything saved.
 			wasmCompositor.onLost(() => {
-				if (isCompositorExporting()) return; // The export says so itself.
-				void editor.save
-					.flushIfDirty()
-					.catch(() => {})
-					.finally(reopenEditor);
+				if (isCompositorExporting()) return; // The export sees to it itself.
+				void editor.save.flushIfDirty().catch(() => {});
+				void wasmCompositor.revive().then((back) => {
+					if (!back) reopenEditor();
+				});
 			}),
 		[editor],
 	);

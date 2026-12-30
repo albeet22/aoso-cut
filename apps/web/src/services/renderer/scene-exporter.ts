@@ -27,7 +27,9 @@ import { frameRateToFloat } from "@/fps/utils";
 import type { RootNode } from "./nodes/root-node";
 import type { ExportFormat, ExportQuality } from "@/export";
 import { CanvasRenderer } from "./canvas-renderer";
+import { type Milestone, nextTurn } from "./chip";
 import { wasmCompositor } from "./compositor/wasm-compositor";
+import { SafeDrawing } from "./safe-drawing";
 import { SeeThroughRenderer } from "./see-through";
 import { encoderWorks, SteadyEncoder } from "./steady-encoder";
 
@@ -93,8 +95,8 @@ const GROUP_SECONDS = 2;
 /** The file is written in pieces of this size. */
 const WRITE_BYTES = 2 * 1024 * 1024;
 
-/** Shown with "Export failed". */
-const OUT_OF_GRAPHICS_MEMORY = "The phone ran out of graphics memory. Close other apps or choose a smaller size.";
+/** Pictures the graphics chip may still be busy with while the next one is prepared. */
+const PICTURES_AHEAD = 1;
 
 type TrackParams = { output: Output; rootNode: RootNode; fpsFloat: number };
 
@@ -104,17 +106,6 @@ interface PictureTrack {
 	add(index: number, time: number): Promise<number>;
 	finish(frames: number): Promise<number | null>;
 	close(): void;
-}
-
-let turnChannel: MessageChannel | null = null;
-/** Lets waiting events (taps, painting) run. A timer would wait at least 4 ms each time. */
-function nextTurn(): Promise<void> {
-	turnChannel ??= new MessageChannel();
-	const { port1, port2 } = turnChannel;
-	return new Promise((resolve) => {
-		port1.onmessage = () => resolve();
-		port2.postMessage(null);
-	});
 }
 
 /** The lowest H.264 level that fits this size and frame rate (hex, e.g. "28" = 4.0). */
@@ -201,6 +192,8 @@ export type SceneExporterEvents = {
 	progress: [progress: number];
 	complete: [buffer: ArrayBuffer];
 	error: [error: Error];
+	/** The graphics chip is away; it goes on when it is back. */
+	waiting: [waiting: boolean];
 	cancelled: [];
 };
 
@@ -214,6 +207,10 @@ export class SceneExporter extends EventEmitter<SceneExporterEvents> {
 	private seeThrough: boolean;
 
 	private isCancelled = false;
+	private drawing = new SafeDrawing({
+		isCancelled: () => this.isCancelled,
+		onWaiting: (waiting) => this.emit("waiting", waiting),
+	});
 
 	constructor({
 		width,
@@ -332,6 +329,7 @@ export class SceneExporter extends EventEmitter<SceneExporterEvents> {
 		}
 
 		const cancel = async () => {
+			video.close();
 			await output.cancel().catch(() => {});
 			await this.writable?.abort().catch(() => {});
 			this.emit("cancelled");
@@ -347,7 +345,6 @@ export class SceneExporter extends EventEmitter<SceneExporterEvents> {
 				while (i < frameCount) {
 					if (this.isCancelled) return cancel();
 					i = await video.add(i, i * ticksPerFrame);
-					if (wasmCompositor.isLost()) throw new Error("The drawing was lost");
 
 					const now = performance.now();
 					if (now - lastProgressAt >= PROGRESS_INTERVAL_MS) {
@@ -374,7 +371,7 @@ export class SceneExporter extends EventEmitter<SceneExporterEvents> {
 			video.close();
 			await output.cancel().catch(() => {});
 			await this.writable?.abort().catch(() => {});
-			throw wasmCompositor.isLost() ? new Error(OUT_OF_GRAPHICS_MEMORY) : error;
+			throw error;
 		}
 		this.emit("progress", 1);
 
@@ -411,23 +408,67 @@ export class SceneExporter extends EventEmitter<SceneExporterEvents> {
 			groupFrames: Math.max(1, Math.round(fpsFloat * GROUP_SECONDS)),
 			deliver: ({ packet, meta }) => source.add(packet, meta),
 		});
+		/** Drawn, but perhaps not finished by the chip yet. */
+		const drawn: Array<{ index: number; frame: VideoFrame; work: Milestone }> = [];
+		const throwAway = () => {
+			for (const { frame } of drawn.splice(0)) frame.close();
+		};
+		/**
+		 * Gives the oldest picture to the encoder once the chip has finished it. Waiting
+		 * for it keeps the pictures of a heavy project from piling up until the phone has no
+		 * memory left. Returns null, or the frame to draw again from.
+		 */
+		const passOn = async (): Promise<number | null> => {
+			const [first] = drawn;
+			if (!(await first.work.reached())) {
+				throwAway();
+				// Unless there is a new chip already: the picture after it found that out.
+				if (first.work.gl === wasmCompositor.getGl()) await this.drawing.startAgain();
+				return first.index;
+			}
+			this.drawing.succeeded();
+			drawn.shift();
+			const next = await encoder.add(first.frame, first.index);
+			if (next === first.index + 1) return null;
+			throwAway();
+			return next;
+		};
 		return {
 			add: async (index, time) => {
-				await this.renderer.render({ node: rootNode, time });
-				// Taken in the same step as it was drawn, before the preview can draw over it.
-				const frame = new VideoFrame(wasmCompositor.getCanvas(), {
-					timestamp: Math.round(mediaTimeToSeconds({ time }) * 1e6),
-					duration: Math.round(1e6 / fpsFloat),
-					alpha: "discard",
+				let frame: VideoFrame | null = null;
+				const whole = await this.drawing.draw(async () => {
+					frame?.close();
+					frame = null;
+					await this.renderer.render({ node: rootNode, time });
+					// Taken in the same step as it was drawn, before the preview can draw over it.
+					frame = new VideoFrame(wasmCompositor.getCanvas(), {
+						timestamp: Math.round(mediaTimeToSeconds({ time }) * 1e6),
+						duration: Math.round(1e6 / fpsFloat),
+						alpha: "discard",
+					});
 				});
-				return encoder.add(frame, index);
+				if (!frame) return index;
+				if (!whole) {
+					(frame as VideoFrame).close();
+					return index;
+				}
+				drawn.push({ index, frame, work: this.drawing.mark() });
+				if (drawn.length <= PICTURES_AHEAD) return index + 1;
+				return (await passOn()) ?? index + 1;
 			},
 			finish: async (frames) => {
+				while (drawn.length > 0) {
+					const again = await passOn();
+					if (again !== null) return again;
+				}
 				const again = await encoder.finish(frames);
 				if (again === null) source.close();
 				return again;
 			},
-			close: () => encoder.close(),
+			close: () => {
+				throwAway();
+				encoder.close();
+			},
 		};
 	}
 
@@ -446,7 +487,8 @@ export class SceneExporter extends EventEmitter<SceneExporterEvents> {
 		output.addVideoTrack(source, { frameRate: fpsFloat });
 		return {
 			add: async (index, time) => {
-				await pictures.render({ time, target });
+				if (!(await this.drawing.draw(() => pictures.render({ time, target })))) return index;
+				this.drawing.succeeded();
 				await source.add(mediaTimeToSeconds({ time }), 1 / fpsFloat);
 				return index + 1;
 			},
@@ -520,8 +562,12 @@ export class SceneExporter extends EventEmitter<SceneExporterEvents> {
 				return null;
 			}
 			const timeTicks = Math.round((i / gifFps) * TICKS_PER_SECOND);
-			context.clearRect(0, 0, width, height);
-			await this.renderer.render({ node: rootNode, time: timeTicks, copyTo: { canvas, context } });
+			const whole = await this.drawing.draw(async () => {
+				context.clearRect(0, 0, width, height);
+				await this.renderer.render({ node: rootNode, time: timeTicks, copyTo: { canvas, context } });
+			});
+			if (!whole) continue;
+			this.drawing.succeeded();
 			encoder.addFrame(context.getImageData(0, 0, width, height).data, 1000 / gifFps);
 			const now = performance.now();
 			if (now - lastProgressAt >= PROGRESS_INTERVAL_MS) {

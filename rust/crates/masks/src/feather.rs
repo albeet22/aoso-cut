@@ -1,10 +1,13 @@
 use bytemuck::{Pod, Zeroable};
-use gpu::{FULLSCREEN_SHADER_SOURCE, GpuContext};
+use gpu::{FULLSCREEN_SHADER_SOURCE, GpuContext, TexturePool};
 use wgpu::util::DeviceExt;
 
 use crate::SdfPipeline;
 
 const JFA_DISTANCE_SHADER_SOURCE: &str = include_str!("shaders/jfa_distance.wgsl");
+
+/// Soft edges are drawn at a size where they are at least this many pixels wide.
+const SMALLEST_FEATHER: f32 = 24.0;
 
 pub struct ApplyMaskFeatherOptions<'a> {
     pub mask: &'a wgpu::Texture,
@@ -169,6 +172,7 @@ impl MaskFeatherPipeline {
         let output = self.apply_mask_feather_with_encoder(
             context,
             &mut encoder,
+            &mut TexturePool::default(),
             ApplyMaskFeatherOptions {
                 mask,
                 width,
@@ -180,10 +184,13 @@ impl MaskFeatherPipeline {
         output
     }
 
+    /// The result belongs to the caller. A soft edge needs no detail, so it can be smaller
+    /// than asked for; whoever draws it stretches it again.
     pub fn apply_mask_feather_with_encoder(
         &self,
         context: &GpuContext,
         encoder: &mut wgpu::CommandEncoder,
+        pool: &mut TexturePool,
         ApplyMaskFeatherOptions {
             mask,
             width,
@@ -191,9 +198,25 @@ impl MaskFeatherPipeline {
             feather,
         }: ApplyMaskFeatherOptions<'_>,
     ) -> wgpu::Texture {
-        let sdf = self
-            .sdf_pipeline
-            .compute_signed_distance_field_with_encoder(context, encoder, mask, width, height);
+        let mut small = mask.clone();
+        let (mut width, mut height, mut feather) = (width, height, feather);
+        while feather >= 2.0 * SMALLEST_FEATHER {
+            (width, height, feather) = (width.div_ceil(2), height.div_ceil(2), feather / 2.0);
+            let half = pool.acquire(context, width, height, "masks-half");
+            let view = half.create_view(&wgpu::TextureViewDescriptor::default());
+            context.encode_texture_blit_to_view(encoder, &small, &view, "masks-half-pass");
+            pool.release(&small);
+            small = half;
+        }
+        let sdf = self.sdf_pipeline.compute_signed_distance_field_with_encoder(
+            context,
+            encoder,
+            pool,
+            &small,
+            (width, height),
+            feather / 2.0,
+        );
+        pool.release(&small);
         let output_texture = context.create_render_texture(width, height, "masks-feather-output");
         let inside_view = sdf
             .inside_texture
@@ -280,6 +303,8 @@ impl MaskFeatherPipeline {
             render_pass.set_bind_group(2, &uniform_bind_group, &[]);
             render_pass.draw(0..6, 0..1);
         }
+        pool.release(&sdf.inside_texture);
+        pool.release(&sdf.outside_texture);
         output_texture
     }
 }

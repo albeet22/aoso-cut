@@ -6,6 +6,8 @@
  * caches textures by object identity, always sees a new source when the
  * picture changes.
  */
+import { ChipMap } from "@/services/renderer/chip";
+
 interface FilterSurface {
 	canvases: [OffscreenCanvas | null, OffscreenCanvas | null];
 	index: number;
@@ -13,7 +15,7 @@ interface FilterSurface {
 	lastOutput: OffscreenCanvas | null;
 }
 
-const surfaces = new WeakMap<object, FilterSurface>();
+const surfaces = new ChipMap<object, FilterSurface>();
 const sourceIds = new WeakMap<object, number>();
 let nextSourceId = 1;
 

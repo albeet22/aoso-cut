@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 // Copyright (C) 2026 AWS ALRAMMAHI
+import { ChipMap } from "@/services/renderer/chip";
 import { type ClipCrop, croppedSize, isCropped } from "./crop";
 
 interface Surface {
@@ -10,7 +11,7 @@ interface Surface {
 	last: OffscreenCanvas | null;
 }
 
-const surfaces = new WeakMap<object, Surface>();
+const surfaces = new ChipMap<object, Surface>();
 
 /** What is left of a clip's picture. Two canvases take turns, as the compositor tells pictures apart by identity. */
 export function applyCrop({

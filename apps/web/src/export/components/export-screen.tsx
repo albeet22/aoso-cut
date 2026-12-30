@@ -58,8 +58,8 @@ function useWakeLock(on: boolean) {
 function closeScreen(editor: EditorCore) {
 	useExportScreen.getState().close();
 	editor.project.clearExportState();
-	// The preview can't draw either until the page is opened again.
-	if (wasmCompositor.isLost()) reopenEditor();
+	// The preview can't draw either until there is a new graphics chip.
+	if (wasmCompositor.isLost()) void wasmCompositor.revive().then((back) => !back && reopenEditor());
 }
 
 /**
@@ -112,9 +112,12 @@ export function ExportScreen() {
 	if (!visible) return null;
 
 	const progress = phase === "making" ? making.progress : 1;
-	const percent = Math.min(100, Math.floor(progress * 100));
 	const elapsed = startedAt.current === null ? 0 : (now - startedAt.current) / 1000;
 	const left = phase === "making" && making.progress > 0.03 ? (elapsed / making.progress) * (1 - making.progress) : null;
+
+	// Where 1% takes a while, the tenths show that it goes on.
+	const isSlow = elapsed > 8 && elapsed / Math.max(making.progress, 1e-3) > 150;
+	const percent = isSlow ? Math.min(99.9, Math.floor(progress * 1000) / 10).toFixed(1) : Math.min(100, Math.floor(progress * 100));
 
 	const close = () => closeScreen(editor);
 
@@ -155,7 +158,11 @@ export function ExportScreen() {
 							)}
 							<span className="text-base font-medium">Making your video…</span>
 							<span className="text-muted-foreground text-sm">
-								{left === null ? "Working out the time left…" : `About ${formatTime(left)} left`}
+								{screen.waiting
+									? "The phone is busy. It goes on in a moment…"
+									: left === null
+										? "Working out the time left…"
+										: `About ${formatTime(left)} left`}
 							</span>
 						</>
 					)}

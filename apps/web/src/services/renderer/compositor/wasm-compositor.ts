@@ -1,7 +1,9 @@
 import {
+	abandonGpu,
 	getCompositorCanvas,
 	getLastFrameProfile,
 	initCompositor,
+	initializeGpu,
 	releaseTexture,
 	renderFrame,
 	resizeCompositor,
@@ -12,6 +14,8 @@ import {
 	isRenderPerfEnabled,
 	recordWasmFrameProfile,
 } from "@/diagnostics/render-perf";
+import { forgetPictures } from "../chip";
+import { noteCompositorUse } from "./usage";
 import type {
 	ExternalTextureDescriptor,
 	FrameDescriptor,
@@ -39,20 +43,35 @@ type ExternalCacheEntry = {
 	height: number;
 };
 
+/** How long to wait before each try for a new chip. A browser can keep a page from it for two minutes. */
+const PAUSES_MS = [100, 400, 1000, 2000, 4000, 8000, 15_000, 20_000, 30_000, 30_000, 30_000];
+
+export class ChipLost extends Error {
+	constructor() {
+		super("The graphics chip was taken away");
+	}
+}
+
 class WasmCompositor {
 	private canvas: HTMLCanvasElement | null = null;
+	private gl: WebGL2RenderingContext | null = null;
 	private initializedSize: { width: number; height: number } | null = null;
 	private cache = new Map<string, RenderedCacheEntry | ExternalCacheEntry>();
 	private lost = false;
 	private lostListeners = new Set<() => void>();
+	private canvasListeners = new Set<() => void>();
+	private reviving: Promise<boolean> | null = null;
 
 	ensureInitialized({ width, height }: { width: number; height: number }) {
+		if (this.isLost()) throw new ChipLost();
 		if (!this.canvas) {
 			initCompositor(width, height);
-			this.canvas = getCompositorCanvas();
-			this.canvas.addEventListener("webglcontextlost", () => {
-				this.lost = true;
-				for (const listener of this.lostListeners) listener();
+			const canvas = getCompositorCanvas();
+			this.canvas = canvas;
+			// The one the drawing module made; null when it draws with WebGPU.
+			this.gl = canvas.getContext("webgl2");
+			canvas.addEventListener("webglcontextlost", () => {
+				if (this.canvas === canvas) this.markLost();
 			});
 			this.initializedSize = { width, height };
 			return;
@@ -73,11 +92,68 @@ class WasmCompositor {
 	}
 
 	/**
-	 * Phones take the graphics memory back when they need it. Nothing can be
-	 * drawn after that until the page is opened again; it all comes out black.
+	 * Phones take the graphics chip back when they need it. Nothing can be
+	 * drawn after that until `revive` has found a new one; it all comes out black.
 	 */
 	isLost(): boolean {
+		if (!this.lost && this.gl?.isContextLost()) this.markLost();
 		return this.lost;
+	}
+
+	private markLost(): void {
+		if (this.lost) return;
+		this.lost = true;
+		for (const listener of this.lostListeners) listener();
+	}
+
+	/** The compositor's own way to the chip, to ask how far it is; null with WebGPU. */
+	getGl(): WebGL2RenderingContext | null {
+		return this.gl;
+	}
+
+	/**
+	 * Starts again with a new chip: new canvas, nothing uploaded. False when the
+	 * phone doesn't give one, however long it is asked.
+	 */
+	revive({ patient = false }: { patient?: boolean } = {}): Promise<boolean> {
+		this.reviving ??= this.lookForChip(patient).finally(() => {
+			this.reviving = null;
+		});
+		return this.reviving;
+	}
+
+	private async lookForChip(patient: boolean): Promise<boolean> {
+		const size = this.initializedSize ?? { width: 16, height: 16 };
+		this.lost = true;
+		for (const pause of patient ? PAUSES_MS : PAUSES_MS.slice(0, 6)) {
+			await new Promise((resolve) => setTimeout(resolve, pause));
+			try {
+				// One that is only out of order has to let go of its memory first.
+				this.gl?.getExtension("WEBGL_lose_context")?.loseContext();
+				abandonGpu();
+				await initializeGpu();
+				this.canvas = null;
+				this.gl = null;
+				this.cache.clear();
+				this.lost = false;
+				this.ensureInitialized(size);
+				if (this.isLost()) continue;
+				forgetPictures();
+				noteCompositorUse();
+				for (const listener of this.canvasListeners) listener();
+				return true;
+			} catch (error) {
+				this.lost = true;
+				console.warn("No graphics chip yet:", error);
+			}
+		}
+		return false;
+	}
+
+	/** Called when the pictures come out on another canvas. */
+	onNewCanvas(listener: () => void): () => void {
+		this.canvasListeners.add(listener);
+		return () => this.canvasListeners.delete(listener);
 	}
 
 	onLost(listener: () => void): () => void {
@@ -93,6 +169,7 @@ class WasmCompositor {
 	}
 
 	syncTextures(textures: TextureUploadDescriptor[]) {
+		if (this.isLost()) throw new ChipLost();
 		const nextIds = new Set(textures.map((texture) => texture.id));
 		for (const previousId of this.cache.keys()) {
 			if (!nextIds.has(previousId)) {
@@ -111,6 +188,7 @@ class WasmCompositor {
 	}
 
 	render(frame: FrameDescriptor) {
+		if (this.isLost()) throw new ChipLost();
 		renderFrame(frame);
 		if (isRenderPerfEnabled()) {
 			recordWasmFrameProfile(
@@ -182,7 +260,13 @@ class WasmCompositor {
 			throw new Error(`Failed to get 2d context for texture ${texture.id}`);
 		}
 		ctx.clearRect(0, 0, texture.width, texture.height);
-		texture.draw(ctx);
+		try {
+			texture.draw(ctx);
+		} catch (error) {
+			// The layer stays empty; everything else is drawn.
+			console.warn("A layer couldn't be drawn:", error);
+			ctx.reset();
+		}
 
 		incrementCounter({ name: "textureUpload" });
 		incrementCounter({

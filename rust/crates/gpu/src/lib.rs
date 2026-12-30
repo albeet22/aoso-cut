@@ -1,8 +1,10 @@
 mod context;
+mod texture_pool;
 
 use thiserror::Error;
 
 pub use context::GpuContext;
+pub use texture_pool::TexturePool;
 pub use wgpu;
 
 pub const GPU_TEXTURE_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Bgra8Unorm;

@@ -8,6 +8,7 @@
  * per-clip output canvases. The compositor caches textures by object
  * identity, so alternating outputs guarantees it notices new pixels.
  */
+import { ChipMap, drawInPieces, noteMishap } from "@/services/renderer/chip";
 import { type ClipFx, FX_HEADER, getFxDefinition } from "./definitions";
 
 type GL = WebGL2RenderingContext;
@@ -37,7 +38,7 @@ void main() {
 }`;
 
 let engine: Engine | null | undefined;
-const surfaces = new WeakMap<object, Surface>();
+const surfaces = new ChipMap<object, Surface>();
 const sourceIds = new WeakMap<object, number>();
 let nextSourceId = 1;
 
@@ -77,7 +78,14 @@ function setupTexture(gl: GL, tex: WebGLTexture) {
 	gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 }
 
+let worked = false;
+
+/** Null when there is no graphics chip, or none just now: then the picture is marked to be drawn again. */
 function getEngine(): Engine | null {
+	if (engine?.gl.isContextLost()) {
+		noteMishap();
+		engine = undefined;
+	}
 	if (engine === undefined) {
 		try {
 			engine = createEngine();
@@ -85,13 +93,28 @@ function getEngine(): Engine | null {
 			console.error("Video effects unavailable:", error);
 			engine = null;
 		}
-	}
-	if (engine?.gl.isContextLost()) {
-		engine = undefined;
-		return getEngine();
+		if (engine) worked = true;
+		else if (worked) {
+			// It is only away for a while.
+			noteMishap();
+			engine = undefined;
+		}
 	}
 	return engine ?? null;
 }
+
+/** Effects that look at the picture many times for every pixel; the others do a handful of times. */
+const MANY_LOOKS: Record<string, number> = {
+	"privacy-blur": 81,
+	"tilt-shift": 65,
+	"oil-paint": 64,
+	glow: 48,
+	dreamy: 24,
+	"directional-blur": 20,
+	"zoom-blur": 16,
+	bokeh: 18,
+};
+const FEW_LOOKS = 5;
 
 function compile(gl: GL, type: number, src: string): WebGLShader | null {
 	const shader = gl.createShader(type);
@@ -267,7 +290,7 @@ export function applyClipFx({
 		gl.uniform1f(gl.getUniformLocation(program, "u_oval"), region.oval ? 1 : 0);
 		gl.clearColor(0, 0, 0, 0);
 		gl.clear(gl.COLOR_BUFFER_BIT);
-		gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+		drawInPieces(gl, { width, height, looks: MANY_LOOKS[item.type] ?? FEW_LOOKS });
 		if (target) input = target.tex;
 	}
 
@@ -281,6 +304,10 @@ export function applyClipFx({
 	if (!ctx) return source;
 	ctx.clearRect(0, 0, width, height);
 	ctx.drawImage(e.canvas, 0, 0);
+	if (gl.isContextLost()) {
+		noteMishap();
+		return source;
+	}
 
 	surface.lastKey = key;
 	surface.lastOutput = out;

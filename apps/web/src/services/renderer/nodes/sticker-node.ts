@@ -1,3 +1,4 @@
+import { onNewChip } from "../chip";
 import { resolveStickerId } from "@/stickers";
 import {
 	VisualNode,
@@ -18,6 +19,7 @@ interface CachedStickerSource {
 }
 
 const stickerSourceCache = new Map<string, Promise<CachedStickerSource>>();
+onNewChip(() => stickerSourceCache.clear());
 
 export function loadStickerSource({
 	stickerId,

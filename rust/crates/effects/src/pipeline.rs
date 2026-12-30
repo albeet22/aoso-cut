@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use bytemuck::{Pod, Zeroable};
-use gpu::{FULLSCREEN_SHADER_SOURCE, GpuContext};
+use gpu::{FULLSCREEN_SHADER_SOURCE, GpuContext, TexturePool};
 use thiserror::Error;
 use wgpu::util::DeviceExt;
 
@@ -143,12 +143,7 @@ impl EffectPipeline {
     pub fn apply(
         &self,
         context: &GpuContext,
-        ApplyEffectsOptions {
-            source,
-            width,
-            height,
-            passes,
-        }: ApplyEffectsOptions<'_>,
+        options: ApplyEffectsOptions<'_>,
     ) -> Result<wgpu::Texture, EffectsError> {
         let mut encoder =
             context
@@ -156,24 +151,19 @@ impl EffectPipeline {
                 .create_command_encoder(&wgpu::CommandEncoderDescriptor {
                     label: Some("effects-command-encoder"),
                 });
-        let output = self.apply_with_encoder(
-            context,
-            &mut encoder,
-            ApplyEffectsOptions {
-                source,
-                width,
-                height,
-                passes,
-            },
-        )?;
+        let output =
+            self.apply_with_encoder(context, &mut encoder, &mut TexturePool::default(), options)?;
         context.queue().submit([encoder.finish()]);
         Ok(output)
     }
 
+    /// The result can be smaller than asked for: a soft picture has no detail to lose.
+    /// Whoever draws it stretches it again.
     pub fn apply_with_encoder(
         &self,
         context: &GpuContext,
         encoder: &mut wgpu::CommandEncoder,
+        pool: &mut TexturePool,
         ApplyEffectsOptions {
             source,
             width,
@@ -181,85 +171,178 @@ impl EffectPipeline {
             passes,
         }: ApplyEffectsOptions<'_>,
     ) -> Result<wgpu::Texture, EffectsError> {
-        let mut current_texture: Option<wgpu::Texture> = None;
-
-        for pass in passes {
-            let input_texture = current_texture.as_ref().unwrap_or(source);
-            let output_texture =
-                context.create_render_texture(width, height, "effects-pass-output");
-            let input_view = input_texture.create_view(&wgpu::TextureViewDescriptor::default());
-            let output_view = output_texture.create_view(&wgpu::TextureViewDescriptor::default());
-            let texture_bind_group =
-                context
-                    .device()
-                    .create_bind_group(&wgpu::BindGroupDescriptor {
-                        label: Some("effects-texture-bind-group"),
-                        layout: context.texture_sampler_bind_group_layout(),
-                        entries: &[
-                            wgpu::BindGroupEntry {
-                                binding: 0,
-                                resource: wgpu::BindingResource::TextureView(&input_view),
-                            },
-                            wgpu::BindGroupEntry {
-                                binding: 1,
-                                resource: wgpu::BindingResource::Sampler(context.linear_sampler()),
-                            },
-                        ],
-                    });
-            let uniform_buffer =
-                context
-                    .device()
-                    .create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                        label: Some("effects-uniform-buffer"),
-                        contents: bytemuck::bytes_of(&pack_effect_uniforms(pass, width, height)?),
-                        usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-                    });
-            let uniform_bind_group =
-                context
-                    .device()
-                    .create_bind_group(&wgpu::BindGroupDescriptor {
-                        label: Some("effects-uniform-bind-group"),
-                        layout: &self.uniform_bind_group_layout,
-                        entries: &[wgpu::BindGroupEntry {
-                            binding: 0,
-                            resource: uniform_buffer.as_entire_binding(),
-                        }],
-                    });
-            let pipeline = self.pipelines.get(&pass.shader).ok_or_else(|| {
-                EffectsError::UnknownEffectShader {
-                    shader: pass.shader.clone(),
-                }
-            })?;
-
-            {
-                let mut render_pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                    label: Some("effects-render-pass"),
-                    color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                        view: &output_view,
-                        resolve_target: None,
-                        depth_slice: None,
-                        ops: wgpu::Operations {
-                            load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
-                            store: wgpu::StoreOp::Store,
-                        },
-                    })],
-                    depth_stencil_attachment: None,
-                    occlusion_query_set: None,
-                    timestamp_writes: None,
-                    multiview_mask: None,
-                });
-                render_pass.set_pipeline(pipeline);
-                render_pass.set_vertex_buffer(0, context.fullscreen_quad().slice(..));
-                render_pass.set_bind_group(0, &texture_bind_group, &[]);
-                render_pass.set_bind_group(1, &uniform_bind_group, &[]);
-                render_pass.draw(0..6, 0..1);
-            }
-
-            current_texture = Some(output_texture);
+        if passes.is_empty() {
+            return Err(EffectsError::MissingEffectPasses);
         }
-
-        current_texture.ok_or(EffectsError::MissingEffectPasses)
+        // Blurs one after the other are one stronger blur: their squares add up.
+        let mut across = 0.0;
+        let mut down = 0.0;
+        for pass in passes {
+            if !self.pipelines.contains_key(&pass.shader) {
+                return Err(EffectsError::UnknownEffectShader {
+                    shader: pass.shader.clone(),
+                });
+            }
+            let uniforms = pack_effect_uniforms(pass, width, height)?;
+            let [x, y] = uniforms.direction;
+            let square = uniforms.scalars[0] * uniforms.scalars[0];
+            across += square * x * x;
+            down += square * y * y;
+        }
+        Ok(self.blur(context, encoder, pool, source, (width, height), (across, down)))
     }
+
+    /// A blur of these squared sigmas, in pixels of the full size. A wide one is made on a
+    /// smaller picture: it looks the same and takes a phone a fraction of the time.
+    fn blur(
+        &self,
+        context: &GpuContext,
+        encoder: &mut wgpu::CommandEncoder,
+        pool: &mut TexturePool,
+        source: &wgpu::Texture,
+        size: (u32, u32),
+        squares: (f32, f32),
+    ) -> wgpu::Texture {
+        let halvings = (halvings_for(squares.0), halvings_for(squares.1));
+        let mut current = source.clone();
+        let mut small = size;
+        for step in 0..halvings.0.max(halvings.1) {
+            small = (
+                if step < halvings.0 { small.0.div_ceil(2) } else { small.0 },
+                if step < halvings.1 { small.1.div_ceil(2) } else { small.1 },
+            );
+            let half = pool.acquire(context, small.0, small.1, "effects-half");
+            let view = half.create_view(&wgpu::TextureViewDescriptor::default());
+            context.encode_texture_blit_to_view(encoder, &current, &view, "effects-half-pass");
+            if current != *source {
+                pool.release(&current);
+            }
+            current = half;
+        }
+        for (square, halvings, direction) in [
+            (squares.0, halvings.0, [1.0, 0.0]),
+            (squares.1, halvings.1, [0.0, 1.0]),
+        ] {
+            let sigma = sigma_after(square, halvings);
+            if sigma < 0.05 {
+                continue;
+            }
+            let output = pool.acquire(context, small.0, small.1, "effects-pass-output");
+            self.blur_pass(context, encoder, &current, &output, small, sigma, direction);
+            if current != *source {
+                pool.release(&current);
+            }
+            current = output;
+        }
+        if current == *source {
+            // Too little to see. The caller lets go of the source and of the result.
+            let copy = pool.acquire(context, size.0, size.1, "effects-copy");
+            let view = copy.create_view(&wgpu::TextureViewDescriptor::default());
+            context.encode_texture_blit_to_view(encoder, source, &view, "effects-copy-pass");
+            current = copy;
+        }
+        current
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn blur_pass(
+        &self,
+        context: &GpuContext,
+        encoder: &mut wgpu::CommandEncoder,
+        input: &wgpu::Texture,
+        output: &wgpu::Texture,
+        (width, height): (u32, u32),
+        sigma: f32,
+        direction: [f32; 2],
+    ) {
+        let input_view = input.create_view(&wgpu::TextureViewDescriptor::default());
+        let output_view = output.create_view(&wgpu::TextureViewDescriptor::default());
+        let texture_bind_group = context
+            .device()
+            .create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("effects-texture-bind-group"),
+                layout: context.texture_sampler_bind_group_layout(),
+                entries: &[
+                    wgpu::BindGroupEntry {
+                        binding: 0,
+                        resource: wgpu::BindingResource::TextureView(&input_view),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 1,
+                        resource: wgpu::BindingResource::Sampler(context.linear_sampler()),
+                    },
+                ],
+            });
+        let uniforms = EffectUniformBuffer {
+            resolution: [width as f32, height as f32],
+            direction,
+            scalars: [sigma, 1.0, (sigma * 3.0).ceil().max(1.0), 0.0],
+        };
+        let uniform_buffer =
+            context
+                .device()
+                .create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                    label: Some("effects-uniform-buffer"),
+                    contents: bytemuck::bytes_of(&uniforms),
+                    usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+                });
+        let uniform_bind_group = context
+            .device()
+            .create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("effects-uniform-bind-group"),
+                layout: &self.uniform_bind_group_layout,
+                entries: &[wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: uniform_buffer.as_entire_binding(),
+                }],
+            });
+        let mut render_pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("effects-render-pass"),
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view: &output_view,
+                resolve_target: None,
+                depth_slice: None,
+                ops: wgpu::Operations {
+                    load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                    store: wgpu::StoreOp::Store,
+                },
+            })],
+            depth_stencil_attachment: None,
+            occlusion_query_set: None,
+            timestamp_writes: None,
+            multiview_mask: None,
+        });
+        render_pass.set_pipeline(&self.pipelines[GAUSSIAN_BLUR_SHADER_ID]);
+        render_pass.set_vertex_buffer(0, context.fullscreen_quad().slice(..));
+        render_pass.set_bind_group(0, &texture_bind_group, &[]);
+        render_pass.set_bind_group(1, &uniform_bind_group, &[]);
+        render_pass.draw(0..6, 0..1);
+    }
+}
+
+/// What is left to blur on the small picture is at least this wide, so its pixels never show.
+const SMALLEST_SIGMA: f32 = 5.0;
+const MOST_HALVINGS: u32 = 5;
+
+/// How often a picture can be halved before a blur of this squared sigma.
+fn halvings_for(square: f32) -> u32 {
+    let sigma = square.max(0.0).sqrt();
+    let mut halvings = 0;
+    while halvings < MOST_HALVINGS && sigma / 2f32.powi(halvings as i32 + 1) >= SMALLEST_SIGMA {
+        halvings += 1;
+    }
+    halvings
+}
+
+/// The sigma for the small picture. Halving and stretching blur a little themselves.
+fn sigma_after(square: f32, halvings: u32) -> f32 {
+    if halvings == 0 {
+        return square.max(0.0).sqrt();
+    }
+    let scale = 4f32.powi(halvings as i32);
+    (square / scale - (1.0 - 1.0 / scale) / 12.0 - 1.0 / 6.0)
+        .max(0.0)
+        .sqrt()
 }
 
 fn pack_effect_uniforms(

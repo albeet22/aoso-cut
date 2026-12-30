@@ -4,6 +4,7 @@ import { DEFAULT_GRAPHIC_SOURCE_SIZE } from "@/graphics";
 import { getMaskDefinition } from "@/masks";
 import { incrementCounter } from "@/diagnostics/render-perf";
 import type { AnyBaseNode } from "../nodes/base-node";
+import { ChipMap } from "../chip";
 import type { CanvasRenderer } from "../canvas-renderer";
 import { createCanvasSurface } from "../canvas-utils";
 import { BlurBackgroundNode } from "../nodes/blur-background-node";
@@ -579,7 +580,7 @@ function textKey(node: TextNode, renderer: CanvasRenderer): string {
 	})}`;
 }
 
-const textSheets = new WeakMap<TextNode, { key: string; canvas: OffscreenCanvas }>();
+const textSheets = new ChipMap<TextNode, { key: string; canvas: OffscreenCanvas }>();
 
 /** The text on a sheet of its own, written again only when it changes. */
 function sheetOf(node: TextNode): OffscreenCanvas | null {

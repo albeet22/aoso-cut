@@ -1,3 +1,4 @@
+import { onNewChip } from "../chip";
 import { isPhoneLayout } from "@/utils/phone";
 import {
 	VisualNode,
@@ -83,6 +84,11 @@ export function loadImageSource({
 	);
 	return promise;
 }
+
+onNewChip(() => {
+	imageSourceCache.clear();
+	sourceBytes.clear();
+});
 
 /** Memory the pictures in use take, by cache key. */
 const sourceBytes = new Map<string, number>();

@@ -6,6 +6,7 @@
  * Two output canvases alternate per clip because the compositor caches
  * textures by object identity.
  */
+import { ChipMap, noteMishap } from "@/services/renderer/chip";
 import { bakeGradeLut } from "./lut";
 import { type ClipGrade, isGradeActive, LUT_SIZE } from "./types";
 
@@ -51,7 +52,7 @@ void main() {
 }`;
 
 let engine: GradeEngine | null | undefined;
-const surfaces = new WeakMap<object, Surface>();
+const surfaces = new ChipMap<object, Surface>();
 const gradeKeys = new WeakMap<ClipGrade, string>();
 const sourceIds = new WeakMap<object, number>();
 let nextSourceId = 1;
@@ -136,7 +137,14 @@ function createEngine(): GradeEngine | null {
 	return { canvas, gl, program, quad, source, lut, lutKey: "" };
 }
 
+let worked = false;
+
+/** Null when there is no graphics chip, or none just now: then the picture is marked to be drawn again. */
 function getEngine(): GradeEngine | null {
+	if (engine?.gl.isContextLost()) {
+		noteMishap();
+		engine = undefined;
+	}
 	if (engine === undefined) {
 		try {
 			engine = createEngine();
@@ -144,10 +152,12 @@ function getEngine(): GradeEngine | null {
 			console.error("Colour grading unavailable:", error);
 			engine = null;
 		}
-	}
-	if (engine?.gl.isContextLost()) {
-		engine = undefined;
-		return getEngine();
+		if (engine) worked = true;
+		else if (worked) {
+			// It is only away for a while.
+			noteMishap();
+			engine = undefined;
+		}
 	}
 	return engine ?? null;
 }
@@ -254,6 +264,10 @@ export function applyGrade({
 	if (!ctx) return source;
 	ctx.clearRect(0, 0, width, height);
 	ctx.drawImage(e.canvas, 0, 0);
+	if (gl.isContextLost()) {
+		noteMishap();
+		return source;
+	}
 	surface.lastKey = key;
 	surface.lastOutput = out;
 	return out;

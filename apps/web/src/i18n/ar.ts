@@ -5287,6 +5287,8 @@ export const AR: Record<string, string> = {
 	"Parts of these files couldn't be read": "تعذّرت قراءة أجزاء من هذه الملفات",
 	// Update message (1.24.0)
 	Download: "تنزيل",
+	// Export while the graphics chip is away (1.24.1)
+	"The phone is busy. It goes on in a moment…": "الهاتف مشغول. سيكمل بعد لحظات…",
 };
 
 /** Dynamic text: patterns with numbers or names. */

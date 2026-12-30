@@ -1,6 +1,6 @@
 #![cfg(target_arch = "wasm32")]
 
-use std::cell::RefCell;
+use std::{cell::RefCell, rc::Rc};
 
 use effects::EffectPipeline;
 use gpu::{GpuContext, wgpu};
@@ -15,8 +15,9 @@ pub(crate) struct GpuRuntime {
     pub(crate) masks: MaskFeatherPipeline,
 }
 
+// Behind an Rc, so that it can be replaced even when a call that used it never came back.
 thread_local! {
-    static GPU_RUNTIME: RefCell<Option<GpuRuntime>> = const { RefCell::new(None) };
+    static GPU_RUNTIME: RefCell<Option<Rc<GpuRuntime>>> = const { RefCell::new(None) };
 }
 
 fn set_panic_hook() {
@@ -52,28 +53,36 @@ pub async fn initialize_gpu() -> Result<(), JsValue> {
     let masks = MaskFeatherPipeline::new(&context);
 
     GPU_RUNTIME.with(|runtime| {
-        runtime.replace(Some(GpuRuntime {
+        runtime.replace(Some(Rc::new(GpuRuntime {
             context,
             effects,
             masks,
-        }));
+        })));
     });
 
     Ok(())
 }
 
+/// Lets go of a graphics chip that the system has taken away; `initializeGpu` and
+/// `initCompositor` then start with a new one. Nothing of the old one can be asked for
+/// any more, not even to be freed, so it is left where it is.
+#[wasm_bindgen(js_name = abandonGpu)]
+pub fn abandon_gpu() {
+    crate::compositor::abandon_compositor();
+    if let Some(runtime) = GPU_RUNTIME.with(|runtime| runtime.take()) {
+        std::mem::forget(runtime);
+    }
+}
+
 pub(crate) fn with_gpu_runtime<T>(
     action: impl FnOnce(&GpuRuntime) -> Result<T, JsValue>,
 ) -> Result<T, JsValue> {
-    GPU_RUNTIME.with(|runtime| {
-        let borrow = runtime.borrow();
-        let Some(gpu_runtime) = borrow.as_ref() else {
-            return Err(JsValue::from_str(
-                "GPU context not initialized. Call initializeGpu() first.",
-            ));
-        };
-        action(gpu_runtime)
-    })
+    let Some(gpu_runtime) = GPU_RUNTIME.with(|runtime| runtime.borrow().clone()) else {
+        return Err(JsValue::from_str(
+            "GPU context not initialized. Call initializeGpu() first.",
+        ));
+    };
+    action(&gpu_runtime)
 }
 
 pub(crate) fn import_canvas_texture(

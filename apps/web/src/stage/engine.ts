@@ -10,6 +10,7 @@
  * from, once for each moment of the shutter and each point of the lens, and
  * averages what it finds.
  */
+import { careTaken, drawInPieces, noteMishap } from "@/services/renderer/chip";
 import { invertHomography, project, type FrameSize, type Homography } from "./matrix";
 
 export type Edges = "mirror" | "repeat";
@@ -174,8 +175,14 @@ function createEngine(): Engine | null {
 	};
 }
 
+let worked = false;
+
+/** Null when there is no graphics chip, or none just now: then the picture is marked to be drawn again. */
 function getEngine(): Engine | null {
-	if (engine?.gl.isContextLost()) engine = undefined;
+	if (engine?.gl.isContextLost()) {
+		noteMishap();
+		engine = undefined;
+	}
 	if (engine === undefined) {
 		try {
 			engine = createEngine();
@@ -183,8 +190,14 @@ function getEngine(): Engine | null {
 			console.error("Layers in space unavailable:", error);
 			engine = null;
 		}
+		if (engine) worked = true;
+		else if (worked) {
+			// It is only away for a while.
+			noteMishap();
+			engine = undefined;
+		}
 	}
-	return engine;
+	return engine ?? null;
 }
 
 /** Column by column, as WebGL takes them. */
@@ -194,7 +207,8 @@ function columns(h: Homography): number[] {
 
 /** A soft lens needs many looks whatever the layer does. */
 function countLooks({ focus, looks }: StageLayer): number {
-	return Math.min(mostLooks, focus && focus.blur > 0 ? Math.max(32, looks) : Math.max(1, looks));
+	// A chip that has given up once is asked for less.
+	return Math.min(mostLooks >> Math.min(2, careTaken()), focus && focus.blur > 0 ? Math.max(32, looks) : Math.max(1, looks));
 }
 
 type Target = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
@@ -230,7 +244,8 @@ export function drawStaged(ctx: Target, frame: FrameSize, layer: StageLayer): vo
 	}
 	gl.uniformMatrix3fv(uniforms.back, false, back.flatMap(columns));
 	gl.uniform1i(uniforms.moments, back.length);
-	gl.uniform1i(uniforms.looks, countLooks(layer));
+	const looks = countLooks(layer);
+	gl.uniform1i(uniforms.looks, looks);
 	gl.uniform2f(uniforms.plane, layer.plane.width, layer.plane.height);
 	gl.uniform1f(uniforms.height, height);
 	gl.uniform2f(uniforms.focus, layer.focus?.sharp ?? 1, layer.focus?.blur ?? 0);
@@ -244,8 +259,10 @@ export function drawStaged(ctx: Target, frame: FrameSize, layer: StageLayer): vo
 	gl.uniform1i(uniforms.layer, 0);
 	gl.clearColor(0, 0, 0, 0);
 	gl.clear(gl.COLOR_BUFFER_BIT);
-	gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+	// Each look reads the layer a few times over, to stay sharp at an angle.
+	drawInPieces(gl, { width, height, looks: looks * 4 });
 	ctx.drawImage(e.canvas, 0, 0);
+	if (gl.isContextLost()) noteMishap();
 }
 
 /** Without WebGL: the layer in the right place and size, but not turned or smeared. */

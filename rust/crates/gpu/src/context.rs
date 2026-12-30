@@ -63,6 +63,11 @@ impl GpuContext {
         let (instance, adapter, device, queue, gl_canvas) = Self::acquire_device().await?;
         #[cfg(not(all(feature = "wasm", target_arch = "wasm32")))]
         let (instance, adapter, device, queue) = Self::acquire_device().await?;
+        // One layer that can't be drawn must not take everything else with it.
+        #[cfg(all(feature = "wasm", target_arch = "wasm32"))]
+        device.on_uncaptured_error(std::sync::Arc::new(|error: wgpu::Error| {
+            web_sys::console::error_1(&format!("Drawing: {error}").into());
+        }));
         let texture_format = if adapter.get_info().backend == wgpu::Backend::Gl {
             wgpu::TextureFormat::Rgba8Unorm
         } else {
@@ -501,6 +506,54 @@ impl GpuContext {
         render_pass.draw(0..6, 0..1);
     }
 
+    /// Puts what is on a canvas into `texture`, which has its size. The picture goes from
+    /// the graphics chip to the graphics chip; reading it back first made phones wait for
+    /// every layer of every frame.
+    #[cfg(all(feature = "wasm", target_arch = "wasm32"))]
+    pub fn write_offscreen_canvas(
+        &self,
+        canvas: &wgpu::web_sys::OffscreenCanvas,
+        texture: &wgpu::Texture,
+    ) {
+        let size = texture.size();
+        let (width, height) = (
+            size.width.min(canvas.width()),
+            size.height.min(canvas.height()),
+        );
+        if width == 0 || height == 0 {
+            return;
+        }
+        let source = if self.supports_external_texture_copies {
+            wgpu::ExternalImageSource::OffscreenCanvas(canvas.clone())
+        } else {
+            // WebGL 2 takes one just as well, but wgpu only passes on canvases of the page.
+            // The two answer to the same names, which is all that is asked of them.
+            wgpu::ExternalImageSource::HTMLCanvasElement(canvas.clone().unchecked_into())
+        };
+        self.queue.copy_external_image_to_texture(
+            &wgpu::CopyExternalImageSourceInfo {
+                source,
+                origin: wgpu::Origin2d::ZERO,
+                flip_y: false,
+            },
+            wgpu::CopyExternalImageDestInfo {
+                texture,
+                mip_level: 0,
+                origin: wgpu::Origin3d::ZERO,
+                aspect: wgpu::TextureAspect::All,
+                color_space: wgpu::PredefinedColorSpace::Srgb,
+                premultiplied_alpha: false,
+            },
+            wgpu::Extent3d {
+                width,
+                height,
+                depth_or_array_layers: 1,
+            },
+        );
+        // Now, not with the next frame: the canvas may have another picture by then.
+        self.queue.submit([]);
+    }
+
     #[cfg(all(feature = "wasm", target_arch = "wasm32"))]
     pub fn import_offscreen_canvas_texture(
         &self,
@@ -510,71 +563,7 @@ impl GpuContext {
         label: &'static str,
     ) -> wgpu::Texture {
         let texture = self.create_render_texture(width, height, label);
-
-        if self.supports_external_texture_copies {
-            self.queue.copy_external_image_to_texture(
-                &wgpu::CopyExternalImageSourceInfo {
-                    source: wgpu::ExternalImageSource::OffscreenCanvas(canvas.clone()),
-                    origin: wgpu::Origin2d::ZERO,
-                    flip_y: false,
-                },
-                wgpu::CopyExternalImageDestInfo {
-                    texture: &texture,
-                    mip_level: 0,
-                    origin: wgpu::Origin3d::ZERO,
-                    aspect: wgpu::TextureAspect::All,
-                    color_space: wgpu::PredefinedColorSpace::Srgb,
-                    premultiplied_alpha: false,
-                },
-                wgpu::Extent3d {
-                    width,
-                    height,
-                    depth_or_array_layers: 1,
-                },
-            );
-        } else {
-            let ctx: web_sys::OffscreenCanvasRenderingContext2d = canvas
-                .get_context("2d")
-                .ok()
-                .flatten()
-                .expect("Failed to get 2d context for texture import")
-                .unchecked_into();
-            let image_data = ctx
-                .get_image_data(0.0, 0.0, width as f64, height as f64)
-                .expect("Failed to read pixel data from canvas");
-            let rgba_bytes = image_data.data();
-
-            let pixel_bytes = if self.texture_format == wgpu::TextureFormat::Bgra8Unorm {
-                let mut bytes = rgba_bytes.to_vec();
-                for pixel in bytes.chunks_exact_mut(4) {
-                    pixel.swap(0, 2);
-                }
-                bytes
-            } else {
-                rgba_bytes.to_vec()
-            };
-
-            self.queue.write_texture(
-                wgpu::TexelCopyTextureInfo {
-                    texture: &texture,
-                    mip_level: 0,
-                    origin: wgpu::Origin3d::ZERO,
-                    aspect: wgpu::TextureAspect::All,
-                },
-                &pixel_bytes,
-                wgpu::TexelCopyBufferLayout {
-                    offset: 0,
-                    bytes_per_row: Some(width * 4),
-                    rows_per_image: Some(height),
-                },
-                wgpu::Extent3d {
-                    width,
-                    height,
-                    depth_or_array_layers: 1,
-                },
-            );
-        }
-
+        self.write_offscreen_canvas(canvas, &texture);
         texture
     }
 

@@ -1,0 +1,14 @@
+{
+  "name": "opencut-wasm",
+  "type": "module",
+  "description": "The drawing and time code in rust/, compiled to WebAssembly by rust/wasm/build.sh",
+  "version": "0.3.0",
+  "private": true,
+  "license": "MIT",
+  "main": "opencut_wasm.js",
+  "types": "opencut_wasm.d.ts",
+  "sideEffects": [
+    "./opencut_wasm.js",
+    "./snippets/*"
+  ]
+}

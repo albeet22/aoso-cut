@@ -21,6 +21,9 @@ interface ExportScreenState {
 	share: (() => void) | null;
 	/** Several sizes at once: which video is being made. */
 	batch: { index: number; total: number } | null;
+	/** The phone has taken the graphics chip back for now. */
+	waiting: boolean;
+	setWaiting: (waiting: boolean) => void;
 	begin: () => void;
 	setBatch: (batch: { index: number; total: number } | null) => void;
 	finish: (result: { name: string; where?: string; share?: (() => void) | null; unreadable?: string[] }) => void;
@@ -37,7 +40,9 @@ export const useExportScreen = create<ExportScreenState>((set) => ({
 	unreadable: [],
 	share: null,
 	batch: null,
-	begin: () => set({ watching: true, phase: "idle", name: "", where: "", error: "", unreadable: [], share: null, batch: null }),
+	waiting: false,
+	setWaiting: (waiting) => set({ waiting }),
+	begin: () => set({ watching: true, waiting: false, phase: "idle", name: "", where: "", error: "", unreadable: [], share: null, batch: null }),
 	setBatch: (batch) => set({ batch }),
 	finish: ({ name, where = "", share = null, unreadable = [] }) => set({ phase: "done", name, where, share, unreadable }),
 	fail: (error) => set({ phase: "failed", error }),

@@ -120,7 +120,7 @@ export class CanvasRenderer {
 			width: this.width,
 			height: this.height,
 		});
-		limitLooks(isCompositorExporting() ? null : isPhoneLayout() ? 14 : 24);
+		limitLooks(isCompositorExporting() ? (isPhoneLayout() ? 32 : null) : isPhoneLayout() ? 14 : 24);
 		measureSpanSync({
 			name: "syncTextures",
 			fn: () => wasmCompositor.syncTextures(textures),

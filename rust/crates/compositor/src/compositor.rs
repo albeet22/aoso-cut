@@ -1,7 +1,8 @@
 use bytemuck::{Pod, Zeroable};
 use effects::{ApplyEffectsOptions, EffectPass, EffectPipeline, UniformValue};
-use gpu::{FULLSCREEN_SHADER_SOURCE, GpuContext, wgpu};
+use gpu::{FULLSCREEN_SHADER_SOURCE, GpuContext, TexturePool, wgpu};
 use masks::{ApplyMaskFeatherOptions, MaskFeatherPipeline};
+use std::collections::HashMap;
 use thiserror::Error;
 use wgpu::util::DeviceExt;
 
@@ -9,9 +10,8 @@ use crate::{
     BlendMode,
     frame::{
         EffectPassDescriptor, EffectUniformValueDescriptor, FrameDescriptor, FrameItemDescriptor,
-        LayerDescriptor,
+        LayerDescriptor, LayerMaskDescriptor,
     },
-    texture_pool::TexturePool,
     texture_store::TextureStore,
 };
 
@@ -24,8 +24,17 @@ pub struct RenderFrameOptions<'a, 'surface> {
     pub surface: &'a wgpu::Surface<'surface>,
 }
 
+/// A mask with soft edges, kept as long as nothing about it changes: most masks stand still.
+struct SoftMask {
+    texture: wgpu::Texture,
+    version: u64,
+    feather: f32,
+    size: (u32, u32),
+}
+
 pub struct Compositor {
     textures: TextureStore,
+    soft_masks: HashMap<String, SoftMask>,
     texture_pool: TexturePool,
     effects: EffectPipeline,
     masks: MaskFeatherPipeline,
@@ -268,6 +277,7 @@ impl Compositor {
 
         Self {
             textures: TextureStore::default(),
+            soft_masks: HashMap::new(),
             texture_pool: TexturePool::default(),
             effects: EffectPipeline::new(context),
             masks: MaskFeatherPipeline::new(context),
@@ -286,6 +296,12 @@ impl Compositor {
 
     pub fn release_texture(&mut self, id: &str) {
         self.textures.remove(id);
+        self.soft_masks.remove(id);
+    }
+
+    /// The texture to write a layer's new picture into, when it has one of this size.
+    pub fn reusable_texture(&mut self, id: &str, width: u32, height: u32) -> Option<wgpu::Texture> {
+        self.textures.rewrite(id, width, height)
     }
 
     /// Composites all frame items into a texture and returns it.
@@ -302,40 +318,7 @@ impl Compositor {
                 .create_command_encoder(&wgpu::CommandEncoderDescriptor {
                     label: Some("compositor-frame-encoder"),
                 });
-        let mut scene = self.create_cleared_texture(
-            context,
-            &mut encoder,
-            frame.width,
-            frame.height,
-            frame.clear.color,
-        );
-
-        for item in &frame.items {
-            match item {
-                FrameItemDescriptor::Layer(layer) => {
-                    let layer_texture = self.render_layer(context, &mut encoder, frame, layer)?;
-                    scene = self.blend_texture(
-                        context,
-                        &mut encoder,
-                        &scene,
-                        &layer_texture,
-                        layer.blend_mode,
-                        frame.width,
-                        frame.height,
-                    )?;
-                }
-                FrameItemDescriptor::SceneEffect { effect_pass_groups } => {
-                    scene = self.apply_effect_groups(
-                        context,
-                        &mut encoder,
-                        &scene,
-                        frame.width,
-                        frame.height,
-                        effect_pass_groups,
-                    )?;
-                }
-            }
-        }
+        let scene = self.draw_items(context, &mut encoder, frame)?;
 
         context.queue().submit([encoder.finish()]);
         Ok(scene)
@@ -358,40 +341,7 @@ impl Compositor {
                 .create_command_encoder(&wgpu::CommandEncoderDescriptor {
                     label: Some("compositor-frame-encoder"),
                 });
-        let mut scene = self.create_cleared_texture(
-            context,
-            &mut encoder,
-            frame.width,
-            frame.height,
-            frame.clear.color,
-        );
-
-        for item in &frame.items {
-            match item {
-                FrameItemDescriptor::Layer(layer) => {
-                    let layer_texture = self.render_layer(context, &mut encoder, frame, layer)?;
-                    scene = self.blend_texture(
-                        context,
-                        &mut encoder,
-                        &scene,
-                        &layer_texture,
-                        layer.blend_mode,
-                        frame.width,
-                        frame.height,
-                    )?;
-                }
-                FrameItemDescriptor::SceneEffect { effect_pass_groups } => {
-                    scene = self.apply_effect_groups(
-                        context,
-                        &mut encoder,
-                        &scene,
-                        frame.width,
-                        frame.height,
-                        effect_pass_groups,
-                    )?;
-                }
-            }
-        }
+        let scene = self.draw_items(context, &mut encoder, frame)?;
 
         context.encode_texture_blit_to_view(
             &mut encoder,
@@ -402,6 +352,56 @@ impl Compositor {
         context.queue().submit([encoder.finish()]);
         surface_texture.present();
         Ok(())
+    }
+
+    /// Draws every layer in turn. What a layer no longer needs is used again for the next.
+    fn draw_items(
+        &mut self,
+        context: &GpuContext,
+        encoder: &mut wgpu::CommandEncoder,
+        frame: &FrameDescriptor,
+    ) -> Result<wgpu::Texture, CompositorError> {
+        let mut scene = self.create_cleared_texture(
+            context,
+            encoder,
+            frame.width,
+            frame.height,
+            frame.clear.color,
+        );
+        for item in &frame.items {
+            let next = match item {
+                FrameItemDescriptor::Layer(layer) => {
+                    let layer_texture = self.render_layer(context, encoder, frame, layer)?;
+                    let blended = self.blend_texture(
+                        context,
+                        encoder,
+                        &scene,
+                        &layer_texture,
+                        layer.blend_mode,
+                        frame.width,
+                        frame.height,
+                    )?;
+                    self.texture_pool.release(&layer_texture);
+                    blended
+                }
+                FrameItemDescriptor::SceneEffect { effect_pass_groups } => {
+                    match self.apply_effect_groups(
+                        context,
+                        encoder,
+                        &scene,
+                        frame.width,
+                        frame.height,
+                        effect_pass_groups,
+                    )? {
+                        Some(changed) => changed,
+                        None => continue,
+                    }
+                }
+            };
+            self.texture_pool.release(&scene);
+            scene = next;
+        }
+        Ok(scene)
     }
 
     fn render_layer(
@@ -431,44 +431,23 @@ impl Compositor {
         );
 
         if !layer.effect_pass_groups.is_empty() {
-            current = self.apply_effect_groups(
+            if let Some(changed) = self.apply_effect_groups(
                 context,
                 encoder,
                 &current,
                 frame.width,
                 frame.height,
                 &layer.effect_pass_groups,
-            )?;
+            )? {
+                self.texture_pool.release(&current);
+                current = changed;
+            }
         }
 
         if let Some(mask) = &layer.mask {
-            let mask_source = self.textures.get(&mask.texture_id).ok_or_else(|| {
-                CompositorError::MissingTexture {
-                    texture_id: mask.texture_id.clone(),
-                }
-            })?;
-            let mask_source_texture = mask_source.texture().clone();
-            let mask_texture = if mask.feather > 0.0 {
-                self.masks.apply_mask_feather_with_encoder(
-                    context,
-                    encoder,
-                    ApplyMaskFeatherOptions {
-                        mask: &mask_source_texture,
-                        width: frame.width,
-                        height: frame.height,
-                        feather: mask.feather,
-                    },
-                )
-            } else {
-                self.copy_texture(
-                    context,
-                    encoder,
-                    &mask_source_texture,
-                    frame.width,
-                    frame.height,
-                )
-            };
-            current = self.apply_mask(
+            let mask_texture =
+                self.mask_texture(context, encoder, mask, frame.width, frame.height)?;
+            let masked = self.apply_mask(
                 context,
                 encoder,
                 &current,
@@ -477,11 +456,64 @@ impl Compositor {
                 frame.width,
                 frame.height,
             );
+            self.texture_pool.release(&current);
+            current = masked;
         }
 
         Ok(current)
     }
 
+    /// The mask as it is, or with soft edges.
+    fn mask_texture(
+        &mut self,
+        context: &GpuContext,
+        encoder: &mut wgpu::CommandEncoder,
+        mask: &LayerMaskDescriptor,
+        width: u32,
+        height: u32,
+    ) -> Result<wgpu::Texture, CompositorError> {
+        let source =
+            self.textures
+                .get(&mask.texture_id)
+                .ok_or_else(|| CompositorError::MissingTexture {
+                    texture_id: mask.texture_id.clone(),
+                })?;
+        if mask.feather <= 0.0 {
+            return Ok(source.texture().clone());
+        }
+        let version = source.version();
+        let size = (width, height);
+        if let Some(soft) = self.soft_masks.get(&mask.texture_id)
+            && soft.version == version
+            && soft.feather == mask.feather
+            && soft.size == size
+        {
+            return Ok(soft.texture.clone());
+        }
+        let texture = self.masks.apply_mask_feather_with_encoder(
+            context,
+            encoder,
+            &mut self.texture_pool,
+            ApplyMaskFeatherOptions {
+                mask: source.texture(),
+                width,
+                height,
+                feather: mask.feather,
+            },
+        );
+        self.soft_masks.insert(
+            mask.texture_id.clone(),
+            SoftMask {
+                texture: texture.clone(),
+                version,
+                feather: mask.feather,
+                size,
+            },
+        );
+        Ok(texture)
+    }
+
+    /// None when there is nothing to do.
     fn apply_effect_groups(
         &mut self,
         context: &GpuContext,
@@ -490,20 +522,27 @@ impl Compositor {
         width: u32,
         height: u32,
         effect_pass_groups: &[Vec<EffectPassDescriptor>],
-    ) -> Result<wgpu::Texture, CompositorError> {
-        let mut current = self.copy_texture(context, encoder, source, width, height);
+    ) -> Result<Option<wgpu::Texture>, CompositorError> {
+        let mut current: Option<wgpu::Texture> = None;
         for group in effect_pass_groups {
+            if group.is_empty() {
+                continue;
+            }
             let passes = map_effect_passes(group);
-            current = self.effects.apply_with_encoder(
+            let changed = self.effects.apply_with_encoder(
                 context,
                 encoder,
+                &mut self.texture_pool,
                 ApplyEffectsOptions {
-                    source: &current,
+                    source: current.as_ref().unwrap_or(source),
                     width,
                     height,
                     passes: &passes,
                 },
             )?;
+            if let Some(previous) = current.replace(changed) {
+                self.texture_pool.release(&previous);
+            }
         }
         Ok(current)
     }
@@ -543,21 +582,6 @@ impl Compositor {
                 multiview_mask: None,
             });
         }
-        texture
-    }
-
-    fn copy_texture(
-        &mut self,
-        context: &GpuContext,
-        encoder: &mut wgpu::CommandEncoder,
-        source: &wgpu::Texture,
-        width: u32,
-        height: u32,
-    ) -> wgpu::Texture {
-        let texture = self
-            .texture_pool
-            .acquire(context, width, height, "compositor-copy-texture");
-        self.blit_texture(context, encoder, source, &texture);
         texture
     }
 
@@ -835,17 +859,6 @@ impl Compositor {
             render_pass.draw(0..6, 0..1);
         }
         Ok(target)
-    }
-
-    fn blit_texture(
-        &self,
-        context: &GpuContext,
-        encoder: &mut wgpu::CommandEncoder,
-        source: &wgpu::Texture,
-        target: &wgpu::Texture,
-    ) {
-        let target_view = target.create_view(&wgpu::TextureViewDescriptor::default());
-        context.encode_texture_blit_to_view(encoder, source, &target_view, "compositor-blit-pass");
     }
 }
 

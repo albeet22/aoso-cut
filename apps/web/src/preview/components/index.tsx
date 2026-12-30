@@ -20,6 +20,7 @@ import { useFullscreen } from "@/hooks/use-fullscreen";
 import { useFontsVersion, watchFonts } from "@/fonts/fonts-version";
 import { getElementFontFamilies } from "@/timeline/element-utils";
 import { CanvasRenderer } from "@/services/renderer/canvas-renderer";
+import { wasmCompositor } from "@/services/renderer/compositor/wasm-compositor";
 import { TICKS_PER_SECOND } from "@/wasm";
 import type { RootNode } from "@/services/renderer/nodes/root-node";
 import { buildScene } from "@/services/renderer/scene-builder";
@@ -305,9 +306,11 @@ function PreviewCanvas({
 	// Mount the compositor's output canvas directly into the preview. wgpu
 	// renders straight into this element, so there is no intermediate copy —
 	// the container div owns positioning/styling, the canvas itself fills it.
+	const [chip, setChip] = useState(0);
+	useEffect(() => wasmCompositor.onNewCanvas(() => setChip((n) => n + 1)), []);
 	useEffect(() => {
 		const mount = canvasMountRef.current;
-		if (!mount) return;
+		if (!mount || wasmCompositor.isLost()) return;
 		const outputCanvas = renderer.getOutputCanvas();
 		outputCanvas.style.display = "block";
 		outputCanvas.style.width = "100%";
@@ -318,10 +321,10 @@ function PreviewCanvas({
 				mount.removeChild(outputCanvas);
 			}
 		};
-	}, [renderer]);
+	}, [renderer, chip]);
 
 	const render = useCallback(() => {
-		if (!renderTree || renderingRef.current) return;
+		if (!renderTree || renderingRef.current || wasmCompositor.isLost()) return;
 		// Behind the phone's export page nobody sees it, and the export needs all there is.
 		if (isCompositorExporting() && useExportScreen.getState().watching) return;
 

@@ -51,6 +51,7 @@ import { sampleAt } from "@/tracking/core";
 import type { StabilizeData } from "@/tracking/types";
 import { combineFx } from "@/fx/layers";
 import type { CanvasRenderer } from "./canvas-renderer";
+import { ChipMap } from "./chip";
 import { noteUnreadable } from "./problems";
 import type { AnyBaseNode } from "./nodes/base-node";
 import {
@@ -107,6 +108,28 @@ async function resolveNode({
 	node: AnyBaseNode;
 	context: ResolveContext;
 }): Promise<void> {
+	try {
+		await resolveOwn({ node, context });
+	} catch (error) {
+		// One clip that can't be drawn doesn't end a whole export: it is left out, and named.
+		console.warn("A clip couldn't be prepared:", error);
+		(node as { resolved?: unknown }).resolved = null;
+		const { name } = node.params as { name?: string };
+		if (name) noteUnreadable(name);
+	}
+
+	await Promise.all(
+		node.children.map((child) => resolveNode({ node: child, context })),
+	);
+}
+
+async function resolveOwn({
+	node,
+	context,
+}: {
+	node: AnyBaseNode;
+	context: ResolveContext;
+}): Promise<void> {
 	if (node instanceof VideoNode) {
 		node.resolved = await resolveVideoNode({ node, context });
 	} else if (node instanceof ImageNode) {
@@ -124,10 +147,6 @@ async function resolveNode({
 	} else if (node instanceof EffectLayerNode) {
 		node.resolved = resolveEffectLayerNode({ node, context });
 	}
-
-	await Promise.all(
-		node.children.map((child) => resolveNode({ node: child, context })),
-	);
 }
 
 function resolveEffectPassGroups({
@@ -979,7 +998,7 @@ function planeOf(size: { width: number; height: number }, frame: { width: number
 	return { width: size.width * contain, height: size.height * contain };
 }
 
-const animatedSurfaces = new WeakMap<object, { canvases: OffscreenCanvas[]; index: number; lastKey: string }>();
+const animatedSurfaces = new ChipMap<object, { canvases: OffscreenCanvas[]; index: number; lastKey: string }>();
 
 /** Draws the moving background for this frame into one of two canvases. */
 function resolveAnimatedBackgroundNode({
