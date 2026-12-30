@@ -57,6 +57,7 @@ export function SearchEverythingButton({ className }: { className?: string }) {
 			</Button>
 			<Dialog open={open} onOpenChange={setOpen}>
 				<DialogContent
+					aria-describedby={undefined}
 					className="flex max-h-[85dvh] flex-col gap-3 p-4 phone:inset-0 phone:top-0 phone:left-0 phone:h-dvh phone:max-h-none phone:w-full phone:max-w-none phone:translate-x-0 phone:translate-y-0 phone:rounded-none"
 					data-rtl-region
 					data-search-dialog

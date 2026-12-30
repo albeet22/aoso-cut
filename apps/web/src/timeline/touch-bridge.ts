@@ -55,7 +55,7 @@ export function attachTimelineTouch(container: HTMLElement): () => void {
 		if (event.touches.length === 2) {
 			endDrag();
 			mode = { kind: "pinch", distance: distance(event.touches[0], event.touches[1]) };
-			event.preventDefault();
+			if (event.cancelable) event.preventDefault();
 			return;
 		}
 		if (event.touches.length !== 1) return;
@@ -66,7 +66,7 @@ export function attachTimelineTouch(container: HTMLElement): () => void {
 		const kind = part.getAttribute("data-touch");
 		if (kind === "handle" || kind === "ruler") {
 			// Edges, playhead and ruler react at once.
-			event.preventDefault();
+			if (event.cancelable) event.preventDefault();
 			startDrag(part, touch.clientX, touch.clientY);
 			return;
 		}
@@ -82,7 +82,7 @@ export function attachTimelineTouch(container: HTMLElement): () => void {
 
 	const onMove = (event: TouchEvent) => {
 		if (mode.kind === "pinch" && event.touches.length === 2) {
-			event.preventDefault();
+			if (event.cancelable) event.preventDefault();
 			const now = distance(event.touches[0], event.touches[1]);
 			const ratio = now / Math.max(1, mode.distance);
 			if (Math.abs(Math.log(ratio)) < 0.02) return;
@@ -106,7 +106,7 @@ export function attachTimelineTouch(container: HTMLElement): () => void {
 			return;
 		}
 		if (mode.kind === "dragging") {
-			event.preventDefault();
+			if (event.cancelable) event.preventDefault();
 			mode = { kind: "dragging", x: touch.clientX, y: touch.clientY };
 			mouse("mousemove", document, touch.clientX, touch.clientY);
 		}

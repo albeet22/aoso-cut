@@ -4,6 +4,28 @@
 
 Windows may show "Windows protected your PC" because the installer is not signed: click **More info → Run anyway**.
 
+## الجديد في 1.24.1
+
+**التصدير مع تأثيرات كثيرة**
+- كان التصدير يفشل إذا كان على المقطع قناع مع حركة تكبير من الصفر.
+- إذا سحب الهاتف معالج الرسوميات أثناء التصدير، ينتظره التطبيق ويكمل من الصورة نفسها بدل أن يتوقف.
+- لا تختفي التأثيرات من بقية الفيديو بعد ذلك، وتعود المعاينة وحدها.
+- الضبابية والأقنعة الناعمة أسرع بكثير وبالشكل نفسه، والتأثيرات الثقيلة تُرسم على أجزاء حتى لا يعلق الهاتف.
+- ذاكرة أقل: لا تتراكم الصور عندما يكون المشروع ثقيلًا.
+- إذا تعذّر رسم مقطع واحد، يكمل التصدير ويخبرك باسمه.
+- عندما يكون التصدير بطيئًا تظهر النسبة بأجزاء (مثل 12.4%) لترى أنه يتقدم.
+
+## New in 1.24.1
+
+**Exporting with many effects**
+- An export failed when a clip had a mask and an animation that grows it from nothing.
+- When the phone takes the graphics chip away during an export, the app waits for it and goes on from the same picture instead of stopping.
+- Effects no longer go missing from the rest of the video after that, and the preview comes back by itself.
+- Blurs and soft masks are much faster and look the same, and heavy effects are drawn in parts so the phone doesn't hang.
+- Less memory: pictures no longer pile up in a heavy project.
+- If one clip can't be drawn, the export goes on and names it.
+- When an export is slow, the percentage shows tenths (such as 12.4%), so you can see it moving.
+
 ## الجديد في 1.24.0
 
 **التصدير على الهاتف**
