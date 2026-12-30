@@ -23,7 +23,12 @@ export function useIsPhone(): boolean {
 /** A keyboard takes at least this much of the screen's height. */
 const KEYBOARD_PX = 140;
 
-/** Whether a phone's keyboard is up: something is being written, and the page has become shorter. */
+/**
+ * Whether a phone's keyboard is up: something is being written, and the page
+ * has become shorter. It stays so until the page is tall again, not until the
+ * box loses the focus: that happens in the middle of a tap on a button, which
+ * would then move away from under the finger.
+ */
 export function useIsWriting(): boolean {
 	const [writing, setWriting] = useState(false);
 	useEffect(() => {
@@ -36,15 +41,14 @@ export function useIsWriting(): boolean {
 			tallest = Math.max(tallest, window.innerHeight);
 			const active = document.activeElement;
 			const typing = active instanceof HTMLElement && (active.isContentEditable || active.matches("textarea, input:not([type=checkbox], [type=radio], [type=range])"));
-			setWriting(typing && tallest - window.innerHeight > KEYBOARD_PX);
+			const isShort = tallest - window.innerHeight > KEYBOARD_PX;
+			setWriting((was) => isShort && (typing || was));
 		};
 		window.addEventListener("resize", update);
 		document.addEventListener("focusin", update);
-		document.addEventListener("focusout", update);
 		return () => {
 			window.removeEventListener("resize", update);
 			document.removeEventListener("focusin", update);
-			document.removeEventListener("focusout", update);
 		};
 	}, []);
 	return writing;
