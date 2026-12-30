@@ -168,6 +168,9 @@ const waitFor = async (fn, seconds, what) => {
 const adb = (command) => execSync(`adb ${command}`, { maxBuffer: 64 << 20 }).toString();
 const percentNow = async () => Number.parseInt((await page.evaluate(() => document.querySelector("[data-export-percent]")?.textContent ?? "100").catch(() => "0")) || "0", 10);
 
+/** Runs `fn` in the page with the editor itself. */
+const core = (fn, arg) => page.evaluate((src, arg) => { const find = () => { if (window.__core) return window.__core; const root = document.querySelector("[data-timeline-root], main, body > div"); const start = [...document.querySelectorAll("*")].find((x) => Object.keys(x).some((k) => k.startsWith("__reactFiber"))); let f = start[Object.keys(start).find((k) => k.startsWith("__reactFiber"))]; while (f.return) f = f.return; const seen = new Set(); const stack = [f]; const isCore = (v) => v && typeof v === "object" && v.timeline && v.playback && v.scenes && v.command; while (stack.length) { const n = stack.pop(); if (!n || seen.has(n)) continue; seen.add(n); let h = n.memoizedState; for (let i = 0; h && i < 60; i++, h = h.next) { const v = h.memoizedState; if (isCore(v)) return (window.__core = v); if (v && isCore(v.current)) return (window.__core = v.current); if (Array.isArray(v) && isCore(v[0])) return (window.__core = v[0]); if (h.queue && isCore(h.queue.value)) return (window.__core = h.queue.value); } for (const v of Object.values(n.memoizedProps ?? {})) if (isCore(v)) return (window.__core = v); stack.push(n.child, n.sibling); } return null; }; const c = find(); if (!c) return "no core"; return (0, eval)(`(${src})`)(c, arg); }, fn.toString(), arg);
+
 /** A slow emulator's own launcher can hang: its "isn't responding" window then takes the keyboard from the app. */
 const closeSystemDialogs = async () => {
 	for (let i = 0; i < 5; i++) {
@@ -678,7 +681,48 @@ if (process.env.SKIP_CAPTIONS !== "1") {
 	}
 }
 
-// 8. The phone's Back button: it closes an open panel first, then leaves the
+// 8. Many effects on one clip, with the graphics chip taken away half way, as phones
+//    do when it is busy: the video still gets every picture.
+{
+	const mixed = await core(async (c) => {
+		const tracks = c.scenes.getActiveScene().tracks;
+		const photo = tracks.main.elements.find((e) => e.type === "image");
+		if (!photo) return { error: "no photo on the timeline" };
+		const second = 120000;
+		const fx = (type) => ({ id: type, type, enabled: true, amount: 0.7 });
+		const rectangle = { feather: 40, inverted: false, strokeColor: "#ffffff", strokeWidth: 0, strokeAlign: "center", centerX: 0, centerY: 0, width: 0.8, height: 0.8, rotation: 0, scale: 1 };
+		const clip = {
+			...photo,
+			startTime: 0,
+			duration: second,
+			params: { ...photo.params, "transform.turnY": 25, motionBlur: 1 },
+			videoFx: ["glow", "zoom-blur", "tilt-shift", "vhs", "film-grain", "rgb-split"].map(fx),
+			motion: { in: { type: "in-zoom-in", duration: 0.4 } },
+			masks: [{ id: "mask", type: "rectangle", params: rectangle }],
+		};
+		const blur = { type: "effect", effectType: "blur", id: "blur", name: "Blur", startTime: 0, duration: second, trimStart: 0, trimEnd: 0, params: { intensity: 40 } };
+		c.timeline.updateTracks({ overlay: [{ id: "blurs", type: "effect", name: "Effect", hidden: false, elements: [blur] }], main: { ...tracks.main, elements: [clip] }, audio: [] });
+		await new Promise((resolve) => setTimeout(resolve, 2000));
+		const started = performance.now();
+		let taken = 0;
+		const result = await c.renderer.exportProject({
+			options: { format: "mp4", quality: "medium", resolution: 480, includeAudio: false },
+			onProgress: ({ progress }) => {
+				if (taken > 0 || progress < 0.4) return;
+				taken++;
+				document.querySelector("[data-mobile-layout] canvas")?.getContext("webgl2")?.getExtension("WEBGL_lose_context")?.loseContext();
+			},
+		});
+		return { success: result.success, error: result.error, bytes: result.buffer?.byteLength, taken, seconds: Math.round((performance.now() - started) / 1000) };
+	}).catch((error) => ({ error: String(error).slice(0, 300) }));
+	log("many effects, graphics chip taken away", JSON.stringify(mixed));
+	if (!mixed.success || !(mixed.bytes > 5000)) fail("a video with many effects isn't finished");
+	await sleep(2500);
+	log("preview after that", JSON.stringify(await previewState()));
+	await shot("many-effects");
+}
+
+// 9. The phone's Back button: it closes an open panel first, then leaves the
 //    editor for the project list, and doesn't close the app.
 {
 	const back = async () => {
