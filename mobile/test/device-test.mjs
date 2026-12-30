@@ -40,10 +40,8 @@ if (process.env.DEVTOOLS_URL) {
 	browser = await puppeteer.launch({ executablePath: process.env.CHROME ?? "/usr/bin/google-chrome", headless: "new", args: ["--no-sandbox", "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
 	page = await browser.newPage();
 	await page.emulate({ viewport: { width: 412, height: 915, deviceScaleFactor: 2, isMobile: true, hasTouch: true }, userAgent: "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131 Mobile Safari/537.36" });
-	// Stand-in for the native plugin: keeps the bytes it is sent.
+	await page.evaluateOnNewDocument(fs.readFileSync(new URL("./phone-stand-in.js", import.meta.url), "utf8"));
 	await page.evaluateOnNewDocument(() => {
-		const files = {};
-		window.__saved = files;
 		// Like newer Android WebViews: the save and folder dialogs are listed but
 		// can't open (cancelled at once). The app must not depend on them.
 		window.__pickerCalls = 0;
@@ -53,21 +51,6 @@ if (process.env.DEVTOOLS_URL) {
 		};
 		Object.defineProperty(window, "showSaveFilePicker", { value: broken, configurable: true });
 		Object.defineProperty(window, "showDirectoryPicker", { value: broken, configurable: true });
-		window.Capacitor = {
-			isNativePlatform: () => true,
-			Plugins: {
-				AosoMedia: {
-					begin: async ({ name }) => ((files[name] = 0), { name }),
-					append: async ({ name, data }) => void (files[name] += atob(data).length),
-					saveToGallery: async ({ name }) => ({ where: `Movies/AOSO CUT/${name}` }),
-					share: async () => {},
-					clear: async () => {},
-					info: async () => ({ version: "0.0.0", sdk: 34 }),
-					openUrl: async () => {},
-					keepAwake: async () => {},
-				},
-			},
-		};
 	});
 	// Like some Android WebViews: WebGPU is listed but its canvas does not work.
 	if (process.env.BREAK_WEBGPU_CANVAS) {
@@ -182,13 +165,50 @@ const waitFor = async (fn, seconds, what) => {
 	return false;
 };
 
+const adb = (command) => execSync(`adb ${command}`, { maxBuffer: 64 << 20 }).toString();
+const percentNow = async () => Number.parseInt((await page.evaluate(() => document.querySelector("[data-export-percent]")?.textContent ?? "100").catch(() => "0")) || "0", 10);
+
+/** Opens the home screen, then turns the screen off, while a video is being made: it has to go on. */
+const leaveTheApp = async () => {
+	const before = await percentNow();
+	adb("shell input keyevent KEYCODE_HOME");
+	await sleep(15000);
+	const away = await percentNow();
+	const front = adb("shell dumpsys activity activities").match(/topResumedActivity=.*/)?.[0] ?? "";
+	const notification = adb("shell dumpsys notification --noredact").match(/android\.title=String \(([^)]*)\)[\s\S]{0,400}?android\.text=String \((\d+%)\)/);
+	fs.writeFileSync(path.join(outDir, "home-while-exporting.png"), execSync("adb shell cmd statusbar expand-notifications; sleep 2; adb exec-out screencap -p", { maxBuffer: 64 << 20 }));
+	adb("shell cmd statusbar collapse");
+	log(`export with another app open: ${before}% -> ${away}% in 15 s;`, front.trim(), "| notification:", notification ? `${notification[1]} ${notification[2]}` : "none");
+	if (/com\.aoso\.cut/.test(front)) fail("the app didn't leave the screen");
+	if (away < 100 && away <= before) fail("the export stops when another app is opened");
+	const service = adb("shell dumpsys activity services com.aoso.cut");
+	if (!/ExportService/.test(service) && away < 100) fail("the export service isn't running");
+	if (away < 90) {
+		adb("shell input keyevent KEYCODE_SLEEP");
+		await sleep(15000);
+		const dark = await percentNow();
+		log(`with the screen off: ${away}% -> ${dark}% in 15 s`);
+		if (dark < 100 && dark <= away) fail("the export stops when the screen turns off");
+		adb("shell input keyevent KEYCODE_WAKEUP");
+		adb("shell wm dismiss-keyguard");
+	}
+	adb("shell am start -n com.aoso.cut/.MainActivity");
+	await sleep(3000);
+};
+
 /**
  * Waits for an export on the full-screen export page (or the older "Saved"
  * message), logging the percentage as it climbs, then taps Done.
  */
-const waitForExport = async (what, name) => {
+const waitForExport = async (what, name, { leave = false } = {}) => {
 	const seen = [];
 	for (let i = 0; i < 600; i++) {
+		// People touch the screen while they wait. That must not end the export.
+		if (i % 6 === 3 && seen.length > 0) await page.touchscreen.tap(80 + ((i * 37) % 240), 140 + ((i * 53) % 380)).catch(() => {});
+		if (leave && seen.length >= 2 && process.env.DEVTOOLS_URL) {
+			leave = false;
+			await leaveTheApp();
+		}
 		const state = await page
 			.evaluate(() => {
 				const screen = document.querySelector("[data-export-screen]");
@@ -392,6 +412,47 @@ await sleep(1000);
 		const undone = await size();
 		if (undone?.says !== start.says) fail(`one Undo doesn't take the slider back (${undone?.says})`);
 	}
+	// Writing with the phone's own keyboard: it opens, the words stay in sight
+	// above it, and what it writes gets to the text on the timeline.
+	const box = () =>
+		page.evaluate(() => {
+			const area = document.querySelector("[data-mobile-sheet] textarea");
+			if (!area) return null;
+			const r = area.getBoundingClientRect();
+			return { x: r.x + r.width / 2, y: r.y + r.height / 2, top: r.top, bottom: r.bottom, height: innerHeight, value: area.value, focused: document.activeElement === area };
+		});
+	await page.evaluate(() => document.querySelector("[data-mobile-sheet] textarea")?.scrollIntoView({ block: "center" }));
+	await sleep(500);
+	const resting = await box();
+	if (!resting) fail("no box to write the text in");
+	else {
+		await page.touchscreen.tap(resting.x, resting.y);
+		await sleep(3000);
+		const writing = await box();
+		log("writing", JSON.stringify({ resting, writing }));
+		if (!writing?.focused) fail("a tap doesn't put the cursor in the text");
+		if (writing && (writing.top < 0 || writing.bottom > writing.height)) fail("the keyboard covers the text being written");
+		if (process.env.DEVTOOLS_URL) {
+			fs.writeFileSync(path.join(outDir, "keyboard.png"), execSync("adb exec-out screencap -p", { maxBuffer: 64 << 20 }));
+			if (!/mInputShown=true/.test(adb("shell dumpsys input_method"))) fail("the keyboard doesn't open");
+			// The middle of the keyboard's second row of letters, on a Pixel 7.
+			const [width, height] = (adb("shell wm size").match(/(\d+)x(\d+)/) ?? []).slice(1).map(Number);
+			for (let i = 0; i < 3; i++) {
+				adb(`shell input tap ${Math.round(width * 0.5)} ${Math.round(height * 0.815)}`);
+				await sleep(700);
+			}
+			const written = await box();
+			const clip = await page.evaluate(() => [...document.querySelectorAll('[data-touch="clip"]')].map((c) => c.textContent.trim()));
+			log("written with the phone's keyboard", JSON.stringify(written?.value), JSON.stringify(clip));
+			if (written?.value === resting.value) fail("the phone's keyboard doesn't write");
+			else if (!clip.includes(written.value)) fail("what the keyboard wrote isn't in the clip");
+			for (let i = 0; i < 3; i++) adb("shell input keyevent KEYCODE_DEL");
+			await sleep(500);
+			adb("shell input keyevent KEYCODE_BACK");
+			await sleep(1500);
+			if (!(await page.evaluate(() => Boolean(document.querySelector("[data-mobile-sheet]"))))) fail("closing the keyboard closed the panel");
+		} else await page.evaluate(() => document.activeElement?.blur());
+	}
 	const outline = () => page.evaluate(() => Boolean(document.querySelector('[data-part="stroke.width"] [role=slider]')));
 	const had = await outline();
 	await page.evaluate(() => document.querySelector('[data-part="stroke.width"] [role=switch]')?.click());
@@ -472,10 +533,10 @@ const saved = await waitForExport("the export", "exported");
 const toasts = await page.evaluate(() => [...document.querySelectorAll("[data-sonner-toast]")].map((t) => t.textContent.trim()));
 log("toasts", JSON.stringify(toasts));
 if (saved) log("export saved");
-const local = await page.evaluate(() => window.__saved ?? null).catch(() => null);
+const local = await page.evaluate(() => window.__phone?.saved() ?? null).catch(() => null);
 if (local) {
-	log("bytes sent to the stand-in plugin", JSON.stringify(local));
-	if (!Object.values(local).some((n) => n > 1000)) fail("the export was empty");
+	log("files written to the stand-in phone", JSON.stringify(local));
+	if (!local.some((file) => file.bytes > 1000)) fail("the export was empty");
 }
 
 // 5. Reopen from the project list (projects must survive).
@@ -591,7 +652,7 @@ if (process.env.SKIP_CAPTIONS !== "1") {
 	await openExportMenu();
 	await sleep(1000);
 	await tap("Export", "[data-radix-popper-content-wrapper]");
-	const savedAgain = await waitForExport("the export with sound", "exported-with-sound");
+	const savedAgain = await waitForExport("the export with sound", "exported-with-sound", { leave: true });
 	log("export with sound", savedAgain ? "saved" : "not saved");
 	if (!savedAgain) {
 		await shot("export-with-sound");
