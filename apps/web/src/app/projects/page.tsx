@@ -742,8 +742,8 @@ function ProjectItem({
 									className={`absolute z-10 size-5 top-2 start-2 bg-background ${
 										isSelected || isDropdownOpen
 											? "opacity-100"
-											: "opacity-0 group-hover:opacity-100"
-									}`}
+											: "opacity-0 group-hover:opacity-100 phone:opacity-100"
+									} phone:size-7`}
 								/>
 
 								{!isMultiSelect && (
@@ -938,7 +938,7 @@ function ProjectMenu({
 					variant="background"
 					className={
 						isGrid
-							? `absolute z-10 top-2 end-2 ${isOpen ? "opacity-100" : "opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"}`
+							? `absolute z-10 top-2 end-2 ${isOpen ? "opacity-100" : "opacity-0 group-hover:opacity-100 focus-visible:opacity-100 phone:opacity-100 [@media(hover:none)]:opacity-100"}`
 							: "!bg-transparent !shadow-none"
 					}
 					size="icon"

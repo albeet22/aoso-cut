@@ -3,7 +3,7 @@
 "use client";
 
 import { getAndroid } from "@/android/bridge";
-import { AndroidUpdatesSection, compareVersions, latestAndroidRelease } from "@/android/updates";
+import { AndroidUpdatesSection, APK_URL, compareVersions, latestAndroidRelease } from "@/android/updates";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -187,11 +187,21 @@ export function UpdateNotifier() {
 		} catch {
 			// Ignore: check anyway.
 		}
-		const timer = setTimeout(async () => {
+		let timer: ReturnType<typeof setTimeout>;
+		const lookForUpdate = async () => {
+			// Not over the video of someone at work: when they are back at their projects.
+			if (window.location.pathname.includes("/editor")) {
+				timer = setTimeout(lookForUpdate, 5000);
+				return;
+			}
 			if (!desktop) {
 				const [release, info] = await Promise.all([latestAndroidRelease().catch(() => null), android?.info().catch(() => null)]);
 				if (release?.hasApk && info && compareVersions(release.version, info.version) > 0) {
-					toast.info(`AOSO CUT ${release.version} is available`, { description: "You can install it from Updates in Settings.", duration: 12000 });
+					toast.info(`AOSO CUT ${release.version} is available`, {
+						description: "Open the downloaded file to install it over this version. Your projects stay.",
+						duration: 15000,
+						action: { label: "Download", onClick: () => void android?.openUrl({ url: APK_URL }) },
+					});
 				}
 				return;
 			}
@@ -202,7 +212,8 @@ export function UpdateNotifier() {
 					duration: 12000,
 				});
 			}
-		}, 5000);
+		};
+		timer = setTimeout(lookForUpdate, 5000);
 		return () => clearTimeout(timer);
 	}, []);
 	return null;

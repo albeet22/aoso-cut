@@ -18,7 +18,6 @@ export interface AosoMedia {
 	/** A notification when the app isn't on the screen. */
 	announce(options: { title: string; text: string }): Promise<void>;
 	askNotifications(): Promise<void>;
-	memory(): Promise<{ total: number; free: number; low: boolean }>;
 	info(): Promise<{ version: string; sdk: number }>;
 	openUrl(options: { url: string }): Promise<void>;
 	keepAwake(options: { on: boolean }): Promise<void>;

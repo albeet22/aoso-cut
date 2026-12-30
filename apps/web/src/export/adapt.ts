@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 // Copyright (C) 2026 AWS ALRAMMAHI
 /**
- * Re-lays a timeline for another frame shape, for exporting several sizes at
- * once. Nothing in the project changes; the exporter gets adjusted copies.
+ * Re-lays a timeline for another frame size or shape, for exporting smaller,
+ * larger or several shapes at once. Nothing in the project changes; the
+ * exporter gets adjusted copies.
  *
  * - Main-track videos and pictures either fill the new frame (cropping) or
  *   fit inside it (with the background around them).
@@ -13,9 +14,11 @@
 import type { ChannelData, ElementAnimations } from "@/animation/types";
 import type { MediaAsset } from "@/media/types";
 import { croppedSize } from "@/crop/crop";
+import type { Mask } from "@/masks/types";
 import { CAMERA } from "@/stage/camera";
 import { focalLength } from "@/stage/matrix";
 import type { SceneTracks, TimelineElement, TimelineTrack } from "@/timeline";
+import { maskPath } from "@/timeline/deep-settings";
 
 export type FitMode = "fill" | "fit";
 type Size = { width: number; height: number };
@@ -109,7 +112,29 @@ export function adaptElement(
 	animations = scaled(element, params, animations, "transform.scaleY", scaleFactor, num(element.params["transform.scaleX"], 1));
 	animations = scaled(element, params, animations, "transform.positionX", posX, 0);
 	animations = scaled(element, params, animations, "transform.positionY", posY, 0);
-	return { ...element, params, ...(animations && { animations }) } as TimelineElement;
+	if (element.type === "text") {
+		// In pixels, where the letters follow the frame's height.
+		animations = scaled(element, params, animations, "letterSpacing", to.height / from.height, 0);
+	}
+	const masks = "masks" in element ? element.masks : undefined;
+	const pixels = Math.min(to.width, to.height) / Math.min(from.width, from.height);
+	if (!masks?.length || pixels === 1) return { ...element, params, ...(animations && { animations }) } as TimelineElement;
+	for (const { id } of masks) {
+		for (const key of MASK_PIXELS) {
+			const path = maskPath(id, key);
+			if (animations?.[path]) animations = { ...animations, [path]: scaleChannel(animations[path], pixels) };
+		}
+	}
+	return { ...element, params, masks: masks.map((mask) => scaledMask(mask, pixels)), ...(animations && { animations }) } as TimelineElement;
+}
+
+/** What masks measure in the frame's own pixels. */
+const MASK_PIXELS = ["feather", "strokeWidth", "letterSpacing"];
+
+function scaledMask(mask: Mask, factor: number): Mask {
+	const params = { ...mask.params } as Record<string, unknown>;
+	for (const key of MASK_PIXELS) if (typeof params[key] === "number") params[key] = (params[key] as number) * factor;
+	return { ...mask, params } as unknown as Mask;
 }
 
 /** How a clip's size and place change with the frame. */

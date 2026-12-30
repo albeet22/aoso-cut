@@ -84,7 +84,6 @@ function buildTrackNodes({
 	mediaMap,
 	canvasSize,
 	isPreview,
-	outputSize,
 }: {
 	tracks: TimelineTrack[];
 	/** The same with the hidden ones: a hidden clip still carries others. */
@@ -92,14 +91,13 @@ function buildTrackNodes({
 	mediaMap: Map<string, MediaAsset>;
 	canvasSize: TCanvasSize;
 	isPreview?: boolean;
-	outputSize?: TCanvasSize;
 }): AnyBaseNode[] {
 	const nodes: AnyBaseNode[] = [];
 	const hasCamera = tracks.some((track) => track.elements.some((element) => element.type === "effect" && element.effectType === CAMERA));
 	/** For an export: no larger than it is seen. */
 	const sideFor = (element: TimelineElement, { width, height }: MediaAsset) =>
 		width && height
-			? sourceSideFor({ element, source: { width, height }, canvas: canvasSize, output: outputSize ?? canvasSize, hasCamera })
+			? sourceSideFor({ element, source: { width, height }, canvas: canvasSize, hasCamera })
 			: undefined;
 
 	// Effect clips (fx engine) apply to every clip on the tracks below them.
@@ -380,8 +378,6 @@ export type BuildSceneParams = {
 	duration: number;
 	background: TBackground;
 	isPreview?: boolean;
-	/** Of the video being exported, where it differs from the canvas. */
-	outputSize?: TCanvasSize;
 };
 
 export function buildScene({
@@ -391,7 +387,6 @@ export function buildScene({
 	duration,
 	background,
 	isPreview,
-	outputSize,
 }: BuildSceneParams) {
 	const rootNode = new RootNode({ duration });
 	const mediaMap = new Map(mediaAssets.map((m) => [m.id, m]));
@@ -409,7 +404,6 @@ export function buildScene({
 		mediaMap,
 		canvasSize,
 		isPreview,
-		outputSize,
 	});
 
 	if (background.type === "blur") {

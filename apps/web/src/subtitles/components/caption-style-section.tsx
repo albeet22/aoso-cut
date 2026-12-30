@@ -64,7 +64,7 @@ export function CaptionStyleSection() {
 				</div>
 				<button
 					type="button"
-					className="text-muted-foreground shrink-0 text-xs underline"
+					className="text-muted-foreground reach shrink-0 text-xs underline"
 					onClick={() => {
 						reset();
 						toast.info("Caption style reset for new captions");

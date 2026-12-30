@@ -157,12 +157,12 @@ describe("reading no more than is shown", () => {
 	const canvas = { width: 1080, height: 1920 };
 	const clip = (params: object = {}, more: object = {}) => ({ params, ...more }) as unknown as TimelineElement;
 	const side = (element: TimelineElement, source: { width: number; height: number }, more: object = {}) =>
-		sourceSideFor({ element, source, canvas, output: canvas, hasCamera: false, ...more });
+		sourceSideFor({ element, source, canvas, hasCamera: false, ...more });
 	const uhd = { width: 2160, height: 3840 };
 
 	test("a 4K video in a Full HD project is read at about Full HD", () => {
 		expect(side(clip(), uhd)).toBe(2304);
-		expect(side(clip(), uhd, { output: { width: 720, height: 1280 } })).toBe(1536);
+		expect(side(clip(), uhd, { canvas: { width: 720, height: 1280 } })).toBe(1536);
 	});
 
 	test("closer up it is read larger, never larger than it is", () => {

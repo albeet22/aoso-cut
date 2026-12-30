@@ -33,13 +33,11 @@ export function sourceSideFor({
 	element,
 	source,
 	canvas,
-	output,
 	hasCamera,
 }: {
 	element: Pick<TimelineElement, "params" | "animations"> & { crop?: ClipCrop };
 	source: Size;
 	canvas: Size;
-	output: Size;
 	hasCamera: boolean;
 }): number {
 	const longest = Math.max(source.width, source.height);
@@ -49,7 +47,6 @@ export function sourceSideFor({
 		const own = element.params[path];
 		return Math.max(most, typeof own === "number" ? Math.abs(own) : 1, furthest(element.animations?.[path]));
 	}, 0);
-	const bigger = output.width / canvas.width;
-	const wanted = longest * contain * scale * bigger * (hasCamera ? CAMERA_HEADROOM : HEADROOM);
+	const wanted = longest * contain * scale * (hasCamera ? CAMERA_HEADROOM : HEADROOM);
 	return Math.min(longest, MAX_SOURCE_SIDE, Math.max(STEP * 4, Math.ceil(wanted / STEP) * STEP));
 }

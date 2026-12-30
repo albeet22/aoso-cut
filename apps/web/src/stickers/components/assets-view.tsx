@@ -283,7 +283,7 @@ function StickerSection({
 								onClick={onClearRecent}
 								variant="text"
 								size="sm"
-								className="h-auto gap-1 p-0 text-xs text-muted-foreground"
+								className="reach h-auto gap-1 p-0 text-xs text-muted-foreground"
 							>
 								Clear
 							</Button>
@@ -293,7 +293,7 @@ function StickerSection({
 							<Button
 								variant="text"
 								size="sm"
-								className="h-auto gap-1 p-0 text-xs text-primary"
+								className="reach h-auto gap-1 p-0 text-xs text-primary"
 								onClick={() => {
 									onSeeAll(section.action?.category as StickerCategory);
 								}}

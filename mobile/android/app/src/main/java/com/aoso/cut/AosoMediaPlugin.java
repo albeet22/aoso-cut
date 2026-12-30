@@ -3,9 +3,7 @@
 package com.aoso.cut;
 
 import android.app.Activity;
-import android.app.ActivityManager;
 import android.content.ClipData;
-import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.content.pm.PackageInfo;
@@ -242,19 +240,8 @@ public class AosoMediaPlugin extends Plugin {
 
     @PermissionCallback
     private void notificationsAnswered(PluginCall call) {
-        call.resolve();
-    }
-
-    /** How much memory the phone has, to choose how much to keep ready at once. */
-    @PluginMethod
-    public void memory(PluginCall call) {
-        ActivityManager.MemoryInfo info = new ActivityManager.MemoryInfo();
-        ((ActivityManager) getContext().getSystemService(Context.ACTIVITY_SERVICE)).getMemoryInfo(info);
-        JSObject ret = new JSObject();
-        ret.put("total", info.totalMem);
-        ret.put("free", info.availMem);
-        ret.put("low", info.lowMemory);
-        call.resolve(ret);
+        // Asked again while the question was still open.
+        if (call != null) call.resolve();
     }
 
     @PluginMethod

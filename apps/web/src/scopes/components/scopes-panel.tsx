@@ -178,7 +178,7 @@ function ScopesPanel({ onClose }: { onClose: () => void }) {
 			s.busy = true;
 			const key = s.wantKey;
 			try {
-				const frame = await editor.renderer.renderFrame({ time: latest.current.time });
+				const frame = await editor.renderer.renderFrame({ time: latest.current.time, quick: true });
 				const canvas = canvasRef.current;
 				if (!frame || !canvas || stopped) return;
 				const height = Math.max(1, Math.round((frame.height / frame.width) * SAMPLE));

@@ -708,11 +708,12 @@ function TrackLabelsPanel({
 										}}
 									>
 										<div
-											className="flex shrink-0 items-center justify-end gap-2 px-3 phone:gap-1 phone:px-1.5"
+											className="flex shrink-0 items-center justify-end gap-2 px-3 phone:gap-0 phone:px-1"
 											style={{ height: `${baseHeight}px` }}
 										>
 											{canTrackHaveAudio(track) && (
 												<TrackToggleIcon
+													label={track.muted ? "Turn the track's sound on" : "Turn the track's sound off"}
 													isOff={track.muted}
 													icons={{
 														on: VolumeHighIcon,
@@ -727,6 +728,7 @@ function TrackLabelsPanel({
 											)}
 											{canTrackBeHidden(track) && (
 												<TrackToggleIcon
+													label={track.hidden ? "Show the track" : "Hide the track"}
 													isOff={track.hidden}
 													icons={{
 														on: ViewIcon,
@@ -741,13 +743,16 @@ function TrackLabelsPanel({
 											)}
 											{track.locked && (
 												<TrackToggleIcon
+													label="Unlock the track"
 													isOff={false}
 													icons={{ on: LockIcon, off: LockIcon }}
 													onClick={() => patchTrack(editor, track.id, { locked: false })}
 												/>
 											)}
 											{track.color && <span className="size-2 rounded-full" style={{ background: track.color }} />}
-											<TrackIcon track={track} />
+											<span className="phone:hidden">
+												<TrackIcon track={track} />
+											</span>
 										</div>
 										{expandedRows.length > 0 && (
 											<PropertyTree rows={expandedRows} />
@@ -1016,10 +1021,13 @@ function TrackIcon({ track }: { track: TimelineTrack }) {
 }
 
 function TrackToggleIcon({
+	label,
 	isOff,
 	icons,
 	onClick,
 }: {
+	/** What a tap does. */
+	label: string;
 	isOff: boolean;
 	icons: {
 		on: IconSvgElement;
@@ -1028,21 +1036,17 @@ function TrackToggleIcon({
 	onClick: () => void;
 }) {
 	return (
-		<>
-			{isOff ? (
-				<HugeiconsIcon
-					icon={icons.off}
-					className="text-destructive size-4 cursor-pointer"
-					onClick={onClick}
-				/>
-			) : (
-				<HugeiconsIcon
-					icon={icons.on}
-					className="text-muted-foreground size-4 cursor-pointer"
-					onClick={onClick}
-				/>
-			)}
-		</>
+		<button
+			type="button"
+			aria-label={label}
+			aria-pressed={isOff}
+			title={label}
+			// On a phone each takes its share of the track's head: a 16 px icon can't be hit with a thumb.
+			className="flex cursor-pointer items-center justify-center phone:h-full phone:min-w-0 phone:flex-1"
+			onClick={onClick}
+		>
+			<HugeiconsIcon icon={isOff ? icons.off : icons.on} className={cn("size-4 phone:size-5", isOff ? "text-destructive" : "text-muted-foreground")} />
+		</button>
 	);
 }
 

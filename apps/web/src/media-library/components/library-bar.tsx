@@ -29,7 +29,7 @@ function Chip({ active, onClick, children }: { active: boolean; onClick: () => v
 			aria-pressed={active}
 			onClick={onClick}
 			className={cn(
-				"shrink-0 rounded-md border border-transparent px-2.5 py-1 text-xs",
+				"shrink-0 rounded-md border border-transparent px-2.5 py-1 text-xs phone:px-3 phone:py-2",
 				active ? "border-transparent bg-foreground text-background font-medium" : "border-transparent bg-accent hover:bg-muted",
 			)}
 		>
@@ -94,7 +94,7 @@ export function LibraryBar({
 								removeBin(projectId, b.id);
 								if (bin === b.id) onBin(null);
 							}}
-							className="text-muted-foreground hover:text-destructive hidden px-0.5 text-xs group-hover/bin:block"
+							className={cn("text-muted-foreground hover:text-destructive reach hidden px-0.5 text-xs group-hover/bin:block phone:px-2", bin === b.id && "phone:block")}
 						>
 							×
 						</button>
@@ -116,7 +116,7 @@ export function LibraryBar({
 						</Button>
 					</form>
 				) : (
-					<button type="button" onClick={() => setAdding(true)} className="text-muted-foreground hover:text-foreground text-xs">
+					<button type="button" onClick={() => setAdding(true)} className="text-muted-foreground hover:text-foreground reach px-1 text-xs phone:px-2">
 						+ New bin
 					</button>
 				)}

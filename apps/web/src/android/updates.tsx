@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { getAndroid } from "./bridge";
 
 const REPO = "albeet22/aoso-cut";
-const APK_URL = `https://github.com/${REPO}/releases/latest/download/AOSO-CUT.apk`;
+export const APK_URL = `https://github.com/${REPO}/releases/latest/download/AOSO-CUT.apk`;
 
 /** -1, 0 or 1, comparing dotted versions ("1.9.0" vs "1.10.0"). */
 export function compareVersions(a: string, b: string): number {

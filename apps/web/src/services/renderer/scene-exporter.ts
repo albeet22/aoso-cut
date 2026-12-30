@@ -43,9 +43,6 @@ type ExportParams = {
 	writable?: WritableStream<StreamTargetChunk>;
 	/** Leave the background out (WebM keeps what shows through). */
 	seeThrough?: boolean;
-	/** Output size; frames are scaled from the project size when it differs. */
-	outputWidth?: number;
-	outputHeight?: number;
 };
 
 /**
@@ -74,6 +71,14 @@ export function exportSizeFor({
 	return size;
 }
 
+/** GIFs are at most this wide. */
+const GIF_WIDTH = 640;
+
+export function gifSizeFor({ width, height }: { width: number; height: number }): { width: number; height: number } {
+	const scale = Math.min(1, GIF_WIDTH / width);
+	return { width: Math.max(2, Math.round(width * scale)), height: Math.max(2, Math.round(height * scale)) };
+}
+
 /** 16 x 16 blocks in a frame of H.264 level 5.2 at most (4096 x 2304). */
 const MAX_AVC_BLOCKS = 36864;
 const blocksOf = ({ width, height }: { width: number; height: number }) =>
@@ -91,9 +96,12 @@ const WRITE_BYTES = 2 * 1024 * 1024;
 /** Shown with "Export failed". */
 const OUT_OF_GRAPHICS_MEMORY = "The phone ran out of graphics memory. Close other apps or choose a smaller size.";
 
-/** Where the drawn frames go. `add` and `finish` can ask for earlier frames again. */
+type TrackParams = { output: Output; rootNode: RootNode; fpsFloat: number };
+
+/** The picture of the video. `add` and `finish` can ask for earlier frames again. */
 interface PictureTrack {
-	add(canvas: HTMLCanvasElement | OffscreenCanvas, index: number, seconds: number): Promise<number>;
+	/** Draws and encodes frame `index`, at `time` ticks. Returns the frame to go on with. */
+	add(index: number, time: number): Promise<number>;
 	finish(frames: number): Promise<number | null>;
 	close(): void;
 }
@@ -203,8 +211,6 @@ export class SceneExporter extends EventEmitter<SceneExporterEvents> {
 	private shouldIncludeAudio: boolean;
 	private audioBuffer?: AudioBuffer;
 	private writable?: WritableStream<StreamTargetChunk>;
-	private outputWidth: number;
-	private outputHeight: number;
 	private seeThrough: boolean;
 
 	private isCancelled = false;
@@ -218,8 +224,6 @@ export class SceneExporter extends EventEmitter<SceneExporterEvents> {
 		shouldIncludeAudio,
 		audioBuffer,
 		writable,
-		outputWidth,
-		outputHeight,
 		seeThrough = false,
 	}: ExportParams) {
 		super();
@@ -234,8 +238,6 @@ export class SceneExporter extends EventEmitter<SceneExporterEvents> {
 		this.shouldIncludeAudio = shouldIncludeAudio ?? false;
 		this.audioBuffer = audioBuffer;
 		this.writable = writable;
-		this.outputWidth = outputWidth ?? width;
-		this.outputHeight = outputHeight ?? height;
 		this.seeThrough = seeThrough && format === "webm";
 	}
 
@@ -289,15 +291,9 @@ export class SceneExporter extends EventEmitter<SceneExporterEvents> {
 				: new BufferTarget(),
 		});
 
-		const frameCanvas = new OffscreenCanvas(this.outputWidth, this.outputHeight);
-		const frameContext = frameCanvas.getContext("2d");
-		if (!frameContext) throw new Error("Could not create the export canvas");
-		frameContext.imageSmoothingEnabled = true;
-		frameContext.imageSmoothingQuality = "high";
-		const seeThrough = this.seeThrough ? new SeeThroughRenderer(this.renderer, rootNode, frameCanvas) : null;
-		const video = seeThrough
-			? this.seeThroughTrack({ output, frameCanvas, fpsFloat })
-			: await this.videoTrack({ output, fpsFloat });
+		const video = this.seeThrough
+			? this.seeThroughTrack({ output, rootNode, fpsFloat })
+			: await this.videoTrack({ output, rootNode, fpsFloat });
 
 		let audioSource: AudioBufferSource | null = null;
 		if (this.shouldIncludeAudio && this.audioBuffer) {
@@ -342,18 +338,6 @@ export class SceneExporter extends EventEmitter<SceneExporterEvents> {
 			return null;
 		};
 
-		const isScaled = this.outputWidth !== this.renderer.width || this.outputHeight !== this.renderer.height;
-		/** Draws frame `i` and returns the canvas it is on, ready to be taken in the same step. */
-		const draw = async (i: number): Promise<HTMLCanvasElement | OffscreenCanvas> => {
-			const time = i * ticksPerFrame;
-			if (seeThrough) {
-				await seeThrough.render({ time, target: frameContext });
-				return frameCanvas;
-			}
-			await this.renderer.render({ node: rootNode, time, ...(isScaled && { copyTo: { canvas: frameCanvas, context: frameContext } }) });
-			return isScaled ? frameCanvas : wasmCompositor.getCanvas();
-		};
-
 		let lastProgressAt = 0;
 		let lastPauseAt = performance.now();
 		let furthest = 0;
@@ -362,9 +346,8 @@ export class SceneExporter extends EventEmitter<SceneExporterEvents> {
 			for (;;) {
 				while (i < frameCount) {
 					if (this.isCancelled) return cancel();
-					const canvas = await draw(i);
-					if (wasmCompositor.isLost()) throw new Error(OUT_OF_GRAPHICS_MEMORY);
-					i = await video.add(canvas, i, mediaTimeToSeconds({ time: i * ticksPerFrame }));
+					i = await video.add(i, i * ticksPerFrame);
+					if (wasmCompositor.isLost()) throw new Error("The drawing was lost");
 
 					const now = performance.now();
 					if (now - lastProgressAt >= PROGRESS_INTERVAL_MS) {
@@ -391,7 +374,7 @@ export class SceneExporter extends EventEmitter<SceneExporterEvents> {
 			video.close();
 			await output.cancel().catch(() => {});
 			await this.writable?.abort().catch(() => {});
-			throw error;
+			throw wasmCompositor.isLost() ? new Error(OUT_OF_GRAPHICS_MEMORY) : error;
 		}
 		this.emit("progress", 1);
 
@@ -413,17 +396,12 @@ export class SceneExporter extends EventEmitter<SceneExporterEvents> {
 	}
 
 	/** The picture of an ordinary export: frames go straight from the renderer to the encoder. */
-	private async videoTrack({ output, fpsFloat }: { output: Output; fpsFloat: number }): Promise<PictureTrack> {
+	private async videoTrack({ output, rootNode, fpsFloat }: TrackParams): Promise<PictureTrack> {
+		const { width, height } = this.renderer;
 		const { codec, config } = await pickEncoder(this.format === "webm" || this.format === "hevc" ? this.format : "mp4", {
-			width: this.outputWidth,
-			height: this.outputHeight,
-			bitrate: bitrateFor({
-				quality: this.quality,
-				width: this.outputWidth,
-				height: this.outputHeight,
-				fps: fpsFloat,
-				format: this.format,
-			}),
+			width,
+			height,
+			bitrate: bitrateFor({ quality: this.quality, width, height, fps: fpsFloat, format: this.format }),
 			framerate: fpsFloat,
 		});
 		const source = new EncodedVideoPacketSource(codec);
@@ -434,11 +412,16 @@ export class SceneExporter extends EventEmitter<SceneExporterEvents> {
 			deliver: ({ packet, meta }) => source.add(packet, meta),
 		});
 		return {
-			add: (canvas, index, seconds) =>
-				encoder.add(
-					new VideoFrame(canvas, { timestamp: Math.round(seconds * 1e6), duration: Math.round(1e6 / fpsFloat), alpha: "discard" }),
-					index,
-				),
+			add: async (index, time) => {
+				await this.renderer.render({ node: rootNode, time });
+				// Taken in the same step as it was drawn, before the preview can draw over it.
+				const frame = new VideoFrame(wasmCompositor.getCanvas(), {
+					timestamp: Math.round(mediaTimeToSeconds({ time }) * 1e6),
+					duration: Math.round(1e6 / fpsFloat),
+					alpha: "discard",
+				});
+				return encoder.add(frame, index);
+			},
 			finish: async (frames) => {
 				const again = await encoder.finish(frames);
 				if (again === null) source.close();
@@ -449,16 +432,12 @@ export class SceneExporter extends EventEmitter<SceneExporterEvents> {
 	}
 
 	/** What shows through is a second picture beside the first, which few chips can make. */
-	private seeThroughTrack({
-		output,
-		frameCanvas,
-		fpsFloat,
-	}: {
-		output: Output;
-		frameCanvas: OffscreenCanvas;
-		fpsFloat: number;
-	}): PictureTrack {
-		const source = new CanvasSource(frameCanvas, {
+	private seeThroughTrack({ output, rootNode, fpsFloat }: TrackParams): PictureTrack {
+		const canvas = new OffscreenCanvas(this.renderer.width, this.renderer.height);
+		const target = canvas.getContext("2d");
+		if (!target) throw new Error("Could not create the export canvas");
+		const pictures = new SeeThroughRenderer(this.renderer, rootNode, canvas);
+		const source = new CanvasSource(canvas, {
 			codec: "vp9",
 			bitrate: qualityMap[this.quality],
 			hardwareAcceleration: "no-preference",
@@ -466,8 +445,9 @@ export class SceneExporter extends EventEmitter<SceneExporterEvents> {
 		});
 		output.addVideoTrack(source, { frameRate: fpsFloat });
 		return {
-			add: async (_, index, seconds) => {
-				await source.add(seconds, 1 / fpsFloat);
+			add: async (index, time) => {
+				await pictures.render({ time, target });
+				await source.add(mediaTimeToSeconds({ time }), 1 / fpsFloat);
 				return index + 1;
 			},
 			finish: async () => {
@@ -514,8 +494,8 @@ export class SceneExporter extends EventEmitter<SceneExporterEvents> {
 	}
 
 	/**
-	 * Animated GIF: up to 15 fps and 640 px wide (GIFs get huge otherwise),
-	 * 256 colours per frame, looping.
+	 * Animated GIF: up to 15 fps (GIFs get huge otherwise), 256 colours per
+	 * frame, looping.
 	 */
 	private async exportGif({
 		rootNode,
@@ -527,14 +507,10 @@ export class SceneExporter extends EventEmitter<SceneExporterEvents> {
 		fpsFloat: number;
 	}): Promise<ArrayBuffer | null> {
 		const gifFps = Math.min(15, fpsFloat);
-		const maxWidth = 640;
-		const scale = Math.min(1, maxWidth / this.outputWidth);
-		const width = Math.max(2, Math.round(this.outputWidth * scale));
-		const height = Math.max(2, Math.round(this.outputHeight * scale));
+		const { width, height } = this.renderer;
 		const canvas = new OffscreenCanvas(width, height);
 		const context = canvas.getContext("2d", { willReadFrequently: true });
 		if (!context) throw new Error("Could not create the GIF canvas");
-		context.imageSmoothingQuality = "high";
 		const encoder = new GifEncoder(width, height);
 		const frames = Math.max(1, Math.floor((durationTicks / TICKS_PER_SECOND) * gifFps));
 		let lastProgressAt = 0;

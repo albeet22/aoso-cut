@@ -61,7 +61,7 @@ function LoudnessPanel() {
 				<span className="text-sm font-medium">Loudness (LUFS)</span>
 				<button
 					type="button"
-					className="text-muted-foreground hover:text-foreground text-xs"
+					className="text-muted-foreground hover:text-foreground reach text-xs"
 					onClick={() => {
 						editor.audio.loudness.reset();
 						setValues({ m: Number.NEGATIVE_INFINITY, s: Number.NEGATIVE_INFINITY, i: Number.NEGATIVE_INFINITY });

@@ -1,6 +1,9 @@
 "use client";
 
-import { previewFrameGap, startBatterySaver } from "@/power/battery-saver";
+import { previewFrameGap, startBatterySaver, useBatterySaver } from "@/power/battery-saver";
+import { adaptTracks } from "@/export/adapt";
+import { previewSizeFor } from "@/preview/render-size";
+import { useIsPhone } from "@/utils/phone";
 import { reportSlowPreview } from "@/media/proxy";
 import { useExportScreen } from "@/export/export-screen-store";
 import { isCompositorExporting } from "@/services/renderer/canvas-renderer";
@@ -175,9 +178,10 @@ function ProxyStatusBadge() {
 	const { building, progress } = getProxyActivity();
 	if (building === 0) return null;
 	return (
-		<div className="pointer-events-none absolute top-2 left-2 z-20 rounded-md bg-black/70 px-2 py-1 text-[11px] text-white">
-			Optimizing video for smooth preview… {Math.round(progress * 100)}%
-			{building > 1 ? ` (${building} videos)` : ""}
+		<div dir="auto" className="pointer-events-none absolute top-2 left-2 z-20 rounded-md bg-black/70 px-2 py-1 text-[11px] text-white">
+			{building > 1
+				? `Preparing ${building} videos for a smooth preview… ${Math.round(progress * 100)}%`
+				: `Preparing the video for a smooth preview… ${Math.round(progress * 100)}%`}
 		</div>
 	);
 }
@@ -191,6 +195,8 @@ function RenderTreeController() {
 	const activeProject = useEditor((e) => e.project.getActive());
 
 	const { width, height } = usePreviewSize();
+	const phone = useIsPhone();
+	const saver = useBatterySaver((state) => state.active);
 	// Rebuild when a preview proxy becomes ready so playback switches to it.
 	const proxyVersion = useProxyVersion();
 	// Texts are laid out again when a font they use arrives, or goes.
@@ -224,18 +230,19 @@ function RenderTreeController() {
 	useDeepCompareEffect(() => {
 		if (!activeProject) return;
 
-		const duration = editor.timeline.getTotalDuration();
+		const canvas = { width, height };
+		const size = previewSizeFor({ canvas, phone, saver });
 		const renderTree = buildScene({
-			tracks,
+			tracks: adaptTracks({ tracks, mediaAssets, from: canvas, to: size, mode: "fit" }),
 			mediaAssets,
-			duration,
-			canvasSize: { width, height },
+			duration: editor.timeline.getTotalDuration(),
+			canvasSize: size,
 			background: activeProject.settings.background,
 			isPreview: true,
 		});
 
-		editor.renderer.setRenderTree({ renderTree });
-	}, [tracks, mediaAssets, activeProject?.settings.background, width, height, proxyVersion, soundVersion, fontsVersion]);
+		editor.renderer.setRenderTree({ renderTree, size });
+	}, [tracks, mediaAssets, activeProject?.settings.background, width, height, phone, saver, proxyVersion, soundVersion, fontsVersion]);
 
 	return null;
 }
@@ -270,6 +277,7 @@ function PreviewCanvas({
 	const editor = useEditor();
 	const activeProject = useEditor((e) => e.project.getActive());
 	const renderTree = useEditor((e) => e.renderer.getRenderTree());
+	const drawnSize = useEditor((e) => e.renderer.getRenderSize());
 
 	// Entrance animations show their clip whole on its first frame only while paused.
 	useEffect(() => {
@@ -287,13 +295,12 @@ function PreviewCanvas({
 	});
 	const { canPan, panByScreenDelta, scaleZoom } = viewport;
 
-	const renderer = useMemo(() => {
-		return new CanvasRenderer({
-			width: nativeWidth,
-			height: nativeHeight,
-			fps: activeProject.settings.fps,
-		});
-	}, [nativeWidth, nativeHeight, activeProject.settings.fps]);
+	const drawnWidth = drawnSize?.width ?? nativeWidth;
+	const drawnHeight = drawnSize?.height ?? nativeHeight;
+	const renderer = useMemo(
+		() => new CanvasRenderer({ width: drawnWidth, height: drawnHeight, fps: activeProject.settings.fps }),
+		[drawnWidth, drawnHeight, activeProject.settings.fps],
+	);
 
 	// Mount the compositor's output canvas directly into the preview. wgpu
 	// renders straight into this element, so there is no intermediate copy —

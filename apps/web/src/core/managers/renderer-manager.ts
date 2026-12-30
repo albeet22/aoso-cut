@@ -2,12 +2,13 @@ import { SEE_THROUGH_BACKGROUND, SeeThroughRenderer } from "@/services/renderer/
 import { beginCompositorExport } from "@/services/renderer/canvas-renderer";
 import type { EditorCore } from "@/core";
 import type { RootNode } from "@/services/renderer/nodes/root-node";
+import type { TBackground, TCanvasSize } from "@/project/types";
 import type { ExportOptions, ExportResult } from "@/export";
 import { adaptTracks } from "@/export/adapt";
 import { addReviewOverlays } from "@/export/review";
 import { CanvasRenderer } from "@/services/renderer/canvas-renderer";
 import { takeUnreadable } from "@/services/renderer/problems";
-import { SceneExporter, exportSizeFor } from "@/services/renderer/scene-exporter";
+import { SceneExporter, exportSizeFor, gifSizeFor } from "@/services/renderer/scene-exporter";
 import { AUDIO_ONLY_FORMATS } from "@/export";
 import { buildScene } from "@/services/renderer/scene-builder";
 import { createTimelineAudioBuffer } from "@/media/audio";
@@ -22,6 +23,7 @@ type SnapshotResult =
 
 export class RendererManager {
 	private renderTree: RootNode | null = null;
+	private renderSize: TCanvasSize | null = null;
 	private _isDegraded = false;
 	private listeners = new Set<() => void>();
 
@@ -37,9 +39,27 @@ export class RendererManager {
 		this.notify();
 	}
 
-	setRenderTree({ renderTree }: { renderTree: RootNode | null }): void {
+	/** The preview's scene, and the size it is laid out for (a phone draws it smaller than the project). */
+	setRenderTree({ renderTree, size }: { renderTree: RootNode | null; size: TCanvasSize }): void {
 		this.renderTree = renderTree;
+		if (this.renderSize?.width !== size.width || this.renderSize.height !== size.height) this.renderSize = size;
 		this.notify();
+	}
+
+	getRenderSize(): TCanvasSize | null {
+		return this.renderSize;
+	}
+
+	/** The project the way it is exported: original files, at its own size. */
+	private buildFullScene(background?: TBackground): RootNode {
+		const { settings } = this.editor.project.getActive();
+		return buildScene({
+			tracks: this.editor.timeline.getPreviewTracks() ?? this.editor.scenes.getActiveScene().tracks,
+			mediaAssets: this.editor.media.getAssets(),
+			duration: this.editor.timeline.getTotalDuration(),
+			canvasSize: settings.canvasSize,
+			background: background ?? settings.background,
+		});
 	}
 
 	getRenderTree(): RootNode | null {
@@ -85,12 +105,20 @@ export class RendererManager {
 		}
 	}
 
-	/** Draws the project at `time` (default: the playhead) into a new canvas. */
-	async renderFrame({ time, seeThrough = false }: { time?: number; seeThrough?: boolean } = {}): Promise<HTMLCanvasElement | null> {
-		const renderTree = this.getRenderTree();
+	/**
+	 * Draws the project at `time` (default: the playhead) into a new canvas.
+	 * `quick` takes the preview's own scene: smaller, and there already.
+	 */
+	async renderFrame({
+		time,
+		seeThrough = false,
+		quick = false,
+	}: { time?: number; seeThrough?: boolean; quick?: boolean } = {}): Promise<HTMLCanvasElement | null> {
 		const activeProject = this.editor.project.getActive();
-		if (!renderTree || !activeProject || this.editor.timeline.getTotalDuration() === 0) return null;
-		const { canvasSize, fps } = activeProject.settings;
+		if (!activeProject || this.editor.timeline.getTotalDuration() === 0) return null;
+		const { fps } = activeProject.settings;
+		const ready = quick ? this.renderTree : null;
+		const canvasSize = (ready && this.renderSize) || activeProject.settings.canvasSize;
 		const renderTime = Math.max(
 			0,
 			Math.min(time ?? this.editor.playback.getCurrentTime(), this.editor.timeline.getLastFrameTime()),
@@ -100,20 +128,14 @@ export class RendererManager {
 		canvas.width = canvasSize.width;
 		canvas.height = canvasSize.height;
 		if (seeThrough) await this.drawSeeThrough(renderer, canvas)(renderTime);
-		else await renderer.renderToCanvas({ node: renderTree, time: renderTime, targetCanvas: canvas });
+		else await renderer.renderToCanvas({ node: ready ?? this.buildFullScene(), time: renderTime, targetCanvas: canvas });
 		return canvas;
 	}
 
 	/** Draws frames of the project without its background into this canvas. */
 	private drawSeeThrough(renderer: CanvasRenderer, canvas: HTMLCanvasElement): (time: number) => Promise<void> {
 		const { canvasSize } = this.editor.project.getActive().settings;
-		const node = buildScene({
-			tracks: this.editor.scenes.getActiveScene().tracks,
-			mediaAssets: this.editor.media.getAssets(),
-			duration: this.editor.timeline.getTotalDuration(),
-			canvasSize,
-			background: SEE_THROUGH_BACKGROUND,
-		});
+		const node = this.buildFullScene(SEE_THROUGH_BACKGROUND);
 		const target = canvas.getContext("2d");
 		if (!target) throw new Error("Could not create the picture");
 		const seeThrough = new SeeThroughRenderer(renderer, node, canvasSize);
@@ -135,9 +157,9 @@ export class RendererManager {
 		onFrame: (canvas: HTMLCanvasElement, index: number) => Promise<void>;
 		isCancelled?: () => boolean;
 	}): Promise<number> {
-		const renderTree = this.getRenderTree();
 		const activeProject = this.editor.project.getActive();
-		if (!renderTree || !activeProject) return 0;
+		if (!activeProject) return 0;
+		const scene = this.buildFullScene();
 		const { canvasSize, fps } = activeProject.settings;
 		const renderer = new CanvasRenderer({ width: canvasSize.width, height: canvasSize.height, fps });
 		const canvas = document.createElement("canvas");
@@ -145,7 +167,7 @@ export class RendererManager {
 		canvas.height = canvasSize.height;
 		const last = this.editor.timeline.getLastFrameTime();
 		let done = 0;
-		const drawPlain = (time: number) => renderer.renderToCanvas({ node: renderTree, time, targetCanvas: canvas });
+		const drawPlain = (time: number) => renderer.renderToCanvas({ node: scene, time, targetCanvas: canvas });
 		const draw = seeThrough ? this.drawSeeThrough(renderer, canvas) : drawPlain;
 		const finished = beginCompositorExport();
 		try {
@@ -163,10 +185,9 @@ export class RendererManager {
 
 	private async createSnapshot(): Promise<SnapshotResult> {
 		try {
-			const renderTree = this.getRenderTree();
 			const activeProject = this.editor.project.getActive();
 
-			if (!renderTree || !activeProject) {
+			if (!activeProject) {
 				return { success: false, error: "No project or scene to capture" };
 			}
 
@@ -192,7 +213,7 @@ export class RendererManager {
 			tempCanvas.height = canvasSize.height;
 
 			await renderer.renderToCanvas({
-				node: renderTree,
+				node: this.buildFullScene(),
 				time: renderTime,
 				targetCanvas: tempCanvas,
 			});
@@ -252,8 +273,8 @@ export class RendererManager {
 			}
 
 			const exportFps = fps ?? activeProject.settings.fps;
-			const canvasSize = options.canvasSize ?? activeProject.settings.canvasSize;
-			const adapted = options.canvasSize
+			const shape = options.canvasSize ?? activeProject.settings.canvasSize;
+			const reshaped = options.canvasSize
 				? adaptTracks({
 						tracks: sceneTracks,
 						mediaAssets,
@@ -262,6 +283,10 @@ export class RendererManager {
 						mode: options.fit ?? "fill",
 					})
 				: sceneTracks;
+			// Everything is drawn at the size of the video itself: a smaller one is
+			// made faster, a larger one is sharp instead of blown up.
+			const canvasSize = format === "gif" ? gifSizeFor(shape) : exportSizeFor({ ...shape, shortSide: resolution });
+			const adapted = adaptTracks({ tracks: reshaped, mediaAssets, from: shape, to: canvasSize, mode: "fit" });
 			const tracks = options.review
 				? addReviewOverlays(adapted, {
 						review: options.review,
@@ -299,13 +324,11 @@ export class RendererManager {
 				if (mixing.signal.aborted) return { success: false, cancelled: true };
 			}
 
-			const outputSize = exportSizeFor({ ...canvasSize, shortSide: resolution });
 			const scene = buildScene({
 				tracks,
 				mediaAssets,
 				duration,
 				canvasSize,
-				outputSize,
 				background: options.seeThrough
 					? SEE_THROUGH_BACKGROUND
 					: (options.background ?? activeProject.settings.background),
@@ -322,8 +345,6 @@ export class RendererManager {
 				audioBuffer: audioBuffer || undefined,
 				writable,
 				seeThrough: options.seeThrough,
-				outputWidth: outputSize.width,
-				outputHeight: outputSize.height,
 			});
 
 			exporter.on("progress", (progress) => {

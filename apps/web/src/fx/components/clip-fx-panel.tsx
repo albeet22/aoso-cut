@@ -295,14 +295,14 @@ function EffectSets({
 			<div className="flex flex-wrap gap-1.5">
 				{sets.map((set) => (
 					<span key={set.id} className="group/set flex items-center rounded-md border">
-						<button type="button" onClick={() => onApply(set)} className="hover:bg-accent px-2 py-1 text-xs" title={`${set.fx.length} effects`}>
+						<button type="button" onClick={() => onApply(set)} className="hover:bg-accent px-2 py-1 text-xs phone:px-3 phone:py-2" title={`${set.fx.length} effects`}>
 							{set.name}
 						</button>
 						<button
 							type="button"
 							aria-label={`Remove ${set.name}`}
 							onClick={() => remove(set.id)}
-							className="text-muted-foreground hover:text-destructive hidden px-1 text-xs group-hover/set:block"
+							className="text-muted-foreground hover:text-destructive hidden px-1 text-xs group-hover/set:block phone:block phone:px-3 phone:py-2"
 						>
 							×
 						</button>

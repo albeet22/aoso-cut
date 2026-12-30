@@ -286,7 +286,7 @@ function PresetItem({
 				<Button
 					variant="destructive"
 					size="icon"
-					className="absolute -right-0.5 -top-0.5 hidden size-4.5 rounded-full [&_svg]:size-3 group-hover:flex"
+					className="absolute -right-0.5 -top-0.5 hidden size-4.5 rounded-full [&_svg]:size-3 group-hover:flex phone:flex phone:size-6"
 					onClick={(event) => {
 						event.stopPropagation();
 						onDelete();

@@ -51,7 +51,8 @@ import { OPEN_TOOL_EVENT } from "./open-tool";
 import { openCrop } from "@/crop/components/crop-dialog";
 import { useLook } from "@/look/components/paste-look-dialog";
 import { openClipEffects } from "@/fx/panel-mode";
-import { isPhoneLayout, onPhoneLayoutChange } from "@/utils/phone";
+import { isPhoneLayout, onPhoneLayoutChange, useIsWriting } from "@/utils/phone";
+import { roundMediaTime, TICKS_PER_SECOND } from "@/wasm";
 
 type Sheet = { kind: "tool"; tab: Tab } | { kind: "edit"; tab?: string } | null;
 
@@ -70,6 +71,8 @@ export function MobileEditorLayout({ preview }: { preview: React.ComponentProps<
 	useEffect(() => {
 		if (!hasSelection && sheet?.kind === "edit") setSheet(null);
 	}, [hasSelection, sheet]);
+
+	useShowEditedClip(sheet?.kind === "edit" || (sheet?.kind === "tool" && CLIP_TOOLS.includes(sheet.tab)));
 
 	const openTool = (tab: Tab) => {
 		setActiveTab(tab);
@@ -107,6 +110,7 @@ export function MobileEditorLayout({ preview }: { preview: React.ComponentProps<
 
 	const title = sheet?.kind === "tool" ? tabs[sheet.tab].label : sheet?.kind === "edit" ? "Edit" : "";
 	const quickAdd = useQuickAdd();
+	const writing = useIsWriting();
 	const empty = useEditor((e) => (e.timeline.getTotalDuration() as number) <= 0);
 
 	return (
@@ -116,7 +120,13 @@ export function MobileEditorLayout({ preview }: { preview: React.ComponentProps<
 			data-mobile-layout
 		>
 			<ExportScreen />
-			<div className="h-[40%] min-h-[220px] shrink-0 sideways:h-auto sideways:min-h-0">
+			<div
+				className={cn(
+					"shrink-0 sideways:h-auto sideways:min-h-0",
+					// While writing, the play buttons are behind the sheet: all that is seen is the video.
+					writing && sheet ? "h-[calc(34%+3.25rem)]" : sheet ? "h-[40%] min-h-[220px]" : "h-[47%] min-h-[220px]",
+				)}
+			>
 				<PreviewPanel {...preview} />
 			</div>
 			<div className="relative min-h-0 flex-1">
@@ -159,7 +169,8 @@ export function MobileEditorLayout({ preview }: { preview: React.ComponentProps<
 					}}
 				/>
 			</div>
-			{hasSelection && sheet?.kind !== "tool" ? (
+			{/* Over the keyboard there is room for what is being written, not for the tools. */}
+			{writing ? null : hasSelection && sheet?.kind !== "tool" ? (
 				<ClipActions
 					onEdit={(tab) => setSheet({ kind: "edit", tab })}
 					onTool={(tab) => setSheet({ kind: "tool", tab })}
@@ -194,7 +205,10 @@ export function MobileEditorLayout({ preview }: { preview: React.ComponentProps<
 			)}
 			{sheet && (
 				<div
-					className="bg-background absolute inset-x-0 bottom-[72px] z-40 flex h-[58%] flex-col rounded-t-xl border-t shadow-[0_-12px_32px_rgba(0,0,0,0.35)] sideways:right-0 sideways:left-[44%] sideways:h-[calc(100%-72px)] sideways:rounded-none sideways:shadow-none"
+					className={cn(
+						"bg-background absolute inset-x-0 z-40 flex flex-col rounded-t-xl border-t shadow-[0_-12px_32px_rgba(0,0,0,0.35)] sideways:right-0 sideways:left-[44%] sideways:rounded-none sideways:shadow-none",
+						writing ? "bottom-0 h-[66%] sideways:h-full" : "bottom-[72px] h-[58%] sideways:h-[calc(100%-72px)]",
+					)}
 					data-mobile-sheet
 				>
 					<div className="flex h-12 shrink-0 items-center justify-between ps-4 pe-2" data-rtl-region>
@@ -252,12 +266,34 @@ function ActionIcon({ icon: Icon, className }: { icon: ClipAction["icon"]; class
 	return typeof Icon === "function" ? <Icon className={className} /> : <HugeiconsIcon icon={Icon} className={className} />;
 }
 
+/** The tools that change the selected clip instead of adding something. */
+const CLIP_TOOLS: Tab[] = ["effects", "transitions", "animation", "adjustment"];
+
+/** While a clip is being changed the preview shows it, not another part of the video. */
+function useShowEditedClip(isEditing: boolean) {
+	const editor = useEditor();
+	const { selectedElements } = useElementSelection();
+	const only = selectedElements.length === 1 ? selectedElements[0] : null;
+	const trackId = only?.trackId;
+	const elementId = only?.elementId;
+	useEffect(() => {
+		if (!isEditing || !trackId || !elementId || editor.playback.getIsPlaying()) return;
+		const [found] = editor.timeline.getElementsWithTracks({ elements: [{ trackId, elementId }] });
+		if (!found || found.element.type === "audio") return;
+		const { startTime, duration } = found.element;
+		const now = editor.playback.getCurrentTime();
+		if (now >= startTime && now < startTime + duration) return;
+		// A little after its start: what comes in slowly can be seen there.
+		editor.playback.seek({ time: roundMediaTime({ time: startTime + Math.min(duration / 2, TICKS_PER_SECOND) }) });
+	}, [editor, isEditing, trackId, elementId]);
+}
+
 type ClipAction = { id: string; label: string; icon: typeof Add01Icon | typeof EffectsToolIcon; run: () => void; danger?: boolean };
 
 /**
  * The row of quick actions shown while a clip is selected, like phone
- * editors: split at the playhead, speed, volume, colour, effects, text,
- * duplicate, delete, all properties, and Done.
+ * editors: Done, split at the playhead, speed, volume, delete, all
+ * properties, then everything else that can be done to it.
  */
 function ClipActions({ onEdit, onTool, onDone }: { onEdit: (tab?: string) => void; onTool: (tab: Tab) => void; onDone: () => void }) {
 	const { selectedElements } = useElementSelection();
@@ -288,17 +324,20 @@ function ClipActions({ onEdit, onTool, onDone }: { onEdit: (tab?: string) => voi
 		const [found] = editor.timeline.getElementsWithTracks({ elements: selectedElements });
 		if (found?.element.type === "video" || found?.element.type === "image") openCrop({ trackId: found.track.id, element: found.element });
 	};
+	// What is needed most is in sight without scrolling.
 	const actions: ClipAction[] = [
 		{ id: "split", label: "Split", icon: Scissor01Icon, run: () => invokeAction("split") },
+		...(type === "text" ? [{ id: "text", label: "Text", icon: TextToolIcon, run: () => openTab("text") }] : []),
+		...(hasMedia ? [{ id: "speed", label: "Speed", icon: DashboardSpeed01Icon, run: () => openTab("speed") }] : []),
+		...(hasMedia ? [{ id: "volume", label: "Volume", icon: VolumeHighIcon, run: () => openTab("audio") }] : []),
+		{ id: "delete", label: "Delete", icon: Delete02Icon, run: () => invokeAction("delete-selected"), danger: true },
+		{ id: "edit", label: "Edit", icon: Edit02Icon, run: () => onEdit() },
 		...(isLayer ? [{ id: "animation", label: "Animation", icon: AnimationToolIcon, run: () => onTool("animation") }] : []),
 		...(type === "video" || type === "image" || type === "sticker" || type === "graphic"
 			? [{ id: "transitions", label: "Transitions", icon: TransitionsToolIcon, run: () => onTool("transitions") }]
 			: []),
-		...(hasMedia ? [{ id: "speed", label: "Speed", icon: DashboardSpeed01Icon, run: () => openTab("speed") }] : []),
-		...(hasMedia ? [{ id: "volume", label: "Volume", icon: VolumeHighIcon, run: () => openTab("audio") }] : []),
 		...(isVisual ? [{ id: "crop", label: "Crop", icon: CropIcon, run: crop }] : []),
 		...(isVisual ? [{ id: "color", label: "Color", icon: ColorsIcon, run: () => openTab("color") }] : []),
-		...(type === "text" ? [{ id: "text", label: "Text", icon: TextToolIcon, run: () => openTab("text") }] : []),
 		...(type === "text"
 			? [
 					{
@@ -324,8 +363,6 @@ function ClipActions({ onEdit, onTool, onDone }: { onEdit: (tab?: string) => voi
 		...(isLayer || type === "audio" ? [{ id: "copy-look", label: "Copy look", icon: PaintBrush02Icon, run: () => invokeAction("copy-look") }] : []),
 		...(hasLook && type !== "effect" ? [{ id: "paste-look", label: "Paste look", icon: PaintBrush01Icon, run: () => invokeAction("paste-look") }] : []),
 		{ id: "duplicate", label: "Duplicate", icon: Copy01Icon, run: () => invokeAction("duplicate-selected") },
-		{ id: "edit", label: "Edit", icon: Edit02Icon, run: () => onEdit() },
-		{ id: "delete", label: "Delete", icon: Delete02Icon, run: () => invokeAction("delete-selected"), danger: true },
 	];
 	return (
 		<ScrollRow

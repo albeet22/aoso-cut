@@ -5267,11 +5267,31 @@ export const AR: Record<string, string> = {
 	"Only one mask is supported right now. If you need more, duplicate the clip and apply a different mask to each copy.": "قناع واحد لكل مقطع. إن أردت أكثر فكرّر المقطع وضع قناعًا مختلفًا على كل نسخة.",
 	// Shown while working (1.23.0)
 	"When the device runs low on space, it may delete your projects.": "عندما تقل مساحة الجهاز قد يحذف مشاريعك.",
-	"Optimizing video for smooth preview…": "جارٍ تجهيز الفيديو لمعاينة سلسة…",
+	// Phone (1.24.0)
+	"Turn the track's sound on": "تشغيل صوت المسار",
+	"Turn the track's sound off": "كتم صوت المسار",
+	"Show the track": "إظهار المسار",
+	"Hide the track": "إخفاء المسار",
+	"Unlock the track": "إلغاء قفل المسار",
+	Selfie: "سيلفي",
+	"Soft skin": "بشرة ناعمة",
+	"Frames per second": "عدد الإطارات في الثانية",
+	"Making your video": "جارٍ إعداد الفيديو",
+	"Your video is ready": "الفيديو جاهز",
+	"The phone is full. Free up some space, then export again.": "ذاكرة الهاتف ممتلئة. حرّر بعض المساحة ثم صدّر مجددًا.",
+	"The phone ran out of graphics memory. Close other apps or choose a smaller size.": "نفدت ذاكرة الرسوميات في الهاتف. أغلق التطبيقات الأخرى أو اختر حجمًا أصغر.",
+	"The last export was cut short": "انقطع التصدير الأخير",
+	"The phone closed AOSO CUT, usually because its memory ran out. Close other apps, or choose a smaller size.": "أغلق الهاتف تطبيق AOSO CUT، وغالبًا لأن الذاكرة امتلأت. أغلق التطبيقات الأخرى أو اختر حجمًا أصغر.",
+	"You can open other apps or turn the screen off. It goes on, and tells you when it is ready.": "يمكنك فتح تطبيقات أخرى أو إطفاء الشاشة. سيستمر العمل ويصلك إشعار عندما يجهز.",
+	"Parts of these files couldn't be read:": "تعذّرت قراءة أجزاء من هذه الملفات:",
+	"Parts of these files couldn't be read": "تعذّرت قراءة أجزاء من هذه الملفات",
+	// Update message (1.24.0)
+	Download: "تنزيل",
 };
 
 /** Dynamic text: patterns with numbers or names. */
 export const AR_PATTERNS: Array<[RegExp, string]> = [
+	[/^Select Main Track$/, "تحديد المسار الرئيسي"],
 	// Messages about files, and labels with a number or a name in them (1.23.0)
 	[/^This device can't play (.+) video\. Convert it to MP4 \(H\.264\) and add it again\.$/, "لا يستطيع هذا الجهاز تشغيل فيديو $1. حوّله إلى MP4 (H.264) ثم أضفه مجددًا."],
 	[/^The file is (.+) and (.+) is free for the app\.$/, "حجم الملف $1 والمساحة المتاحة للتطبيق $2."],
@@ -5449,7 +5469,12 @@ export const AR_PATTERNS: Array<[RegExp, string]> = [
 	[/^GitHub answered (\d+)$/, "ردّ GitHub بالرمز $1"],
 	[/^Download failed \((\d+)\)$/, "فشل التنزيل ($1)"],
 	[/^(.+)\. Export always uses the originals\.$/, "$1. التصدير يستخدم الملفات الأصلية دائمًا."],
-	[/^(\d+) optimized, (.+)$/, "$1 نسخة مخففة، $2"],
+	[/^(\d+(?:\.\d+)?) fps$/, "$1 إطارًا"],
+	[/^This device can't make a (.+) video\. Choose a smaller size\.$/, "لا يستطيع هذا الجهاز إنشاء فيديو بمقاس \u2066$1\u2069. اختر حجمًا أصغر."],
+	[/^The device's video encoder keeps stopping \((.+)\)$/, "يتوقف مشفّر الفيديو في الجهاز باستمرار ($1)"],
+	[/^(\d+) optimized, (.+)$/, "نسخ خفيفة: $1، حجمها \u2066$2\u2069"],
+	[/^Preparing the video for a smooth preview… (\d+%)$/, "تجهيز الفيديو لمعاينة سلسة… $1"],
+	[/^Preparing (\d+) videos for a smooth preview… (\d+%)$/, "تجهيز $1 فيديوهات لمعاينة سلسة… $2"],
 	[/^Deleted (\d+) optimized copies$/, "تم حذف $1 نسخة مخففة"],
 	[/^Loudness set to (-?\d+) LUFS \(([+-]?[\d.]+) dB\)$/, "تم ضبط مستوى الصوت على $1 LUFS ‏($2 dB)"],
 	[/^Music lowers in (\d+) places$/, "الموسيقى تنخفض في $1 مواضع"],

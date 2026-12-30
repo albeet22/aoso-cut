@@ -31,7 +31,9 @@ import { textFamily } from "@/library/families";
 import { LibraryCard, type Stack } from "@/library/components/library-card";
 import { LibraryGrid } from "@/library/components/library-grid";
 import { LibraryToolbar, NothingFound, useCategory } from "@/library/components/library-toolbar";
+import { ElementSetting } from "@/components/editor/panels/properties/components/element-params-tab";
 import { usePanelQuery } from "@/search/panel-query";
+import { useIsPhone } from "@/utils/phone";
 import { makeMatcher } from "@/search/catalog";
 
 function selectedTexts(editor: EditorCore) {
@@ -81,6 +83,8 @@ export function TextView() {
 			element,
 			placement: { mode: "auto" },
 		});
+		// On a phone the words are written here: the keyboard opens at once.
+		setTimeout(() => document.querySelector<HTMLTextAreaElement>("[data-write-text] textarea")?.focus(), 100);
 	};
 
 	const applyPreset = async (preset: TextPreset) => {
@@ -136,6 +140,7 @@ export function TextView() {
 					</TabsList>
 				</Tabs>
 			)}
+			<WriteText />
 			{!searching && mode === "styles" && (
 				// Tap to add it at the playhead, or drag it to its place on the timeline.
 				<Button
@@ -207,6 +212,27 @@ export function TextView() {
 				</>
 			)}
 		</PanelView>
+	);
+}
+
+/** On a phone the settings of a text are in another panel: its words can be written here too. */
+function WriteText() {
+	const isPhone = useIsPhone();
+	const [element, trackId] = useEditor((e) => {
+		const texts = selectedTexts(e);
+		return texts.length === 1 ? ([texts[0].element, texts[0].track.id] as const) : ([null, ""] as const);
+	});
+	if (!isPhone || element?.type !== "text") return null;
+	return (
+		<div
+			data-write-text
+			onFocusCapture={(event) => {
+				// Writing takes the place of the words that were only there to be replaced.
+				if (event.target instanceof HTMLTextAreaElement && event.target.value === firstWords()) event.target.select();
+			}}
+		>
+			<ElementSetting key={element.id} element={element} trackId={trackId} name="content" />
+		</div>
 	);
 }
 
@@ -338,7 +364,7 @@ function MyTextStyles({ onPick }: { onPick: (preset: TextPreset) => void }) {
 								type="button"
 								aria-label={`Remove ${preset.name}`}
 								onClick={() => remove(preset.id)}
-								className="bg-background/90 hover:text-destructive absolute top-1 end-1 hidden rounded px-1 text-xs group-hover/style:block"
+								className="bg-background/90 hover:text-destructive absolute top-1 end-1 hidden rounded px-1 text-xs group-hover/style:block phone:block phone:size-8 phone:text-base"
 							>
 								×
 							</button>

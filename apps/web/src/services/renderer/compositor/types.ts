@@ -22,7 +22,8 @@ export type FrameItemDescriptor =
 	  }
 	| {
 			type: "sceneEffect";
-			effectPassGroups: EffectPass[][];
+			/** Spelled the way the renderer (Rust) reads it for this kind of item. */
+			effect_pass_groups: EffectPass[][];
 	  };
 
 export type QuadTransformDescriptor = {

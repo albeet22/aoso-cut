@@ -77,7 +77,7 @@ export function PreviewQualitySection() {
 					<BatterySaverRow />
 					{storage && storage.count > 0 && (
 						<div className="flex items-center justify-between gap-2">
-							<span className="text-xs" dir="ltr">
+							<span className="text-xs">
 								{`${storage.count} optimized, ${formatSize(storage.bytes)}`}
 							</span>
 							<Button
