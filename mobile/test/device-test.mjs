@@ -181,6 +181,7 @@ const leaveTheApp = async () => {
 	log(`export with another app open: ${before}% -> ${away}% in 15 s;`, front.trim(), "| notification:", notification ? `${notification[1]} ${notification[2]}` : "none");
 	if (/com\.aoso\.cut/.test(front)) fail("the app didn't leave the screen");
 	if (away < 100 && away <= before) fail("the export stops when another app is opened");
+	if (away < 100 && !notification) fail("no notification while a video is being made");
 	const service = adb("shell dumpsys activity services com.aoso.cut");
 	if (!/ExportService/.test(service) && away < 100) fail("the export service isn't running");
 	if (away < 90) {
@@ -253,6 +254,11 @@ const caps = await page.evaluate(async () => ({
 	webgpu: Boolean(navigator.gpu),
 	webgl2: Boolean(document.createElement("canvas").getContext("webgl2")),
 	opfs: Boolean(await navigator.storage?.getDirectory?.().then(() => true).catch(() => false)),
+	plays: await Promise.all(
+		["avc1.640033", "hvc1.1.6.L153.B0", "hvc1.2.4.L153.B0", "vp09.00.51.08", "av01.0.12M.08"].map(async (codec) =>
+			(await globalThis.VideoDecoder?.isConfigSupported({ codec }).catch(() => null))?.supported ? codec.split(".")[0] : `no ${codec}`,
+		),
+	),
 	h264: await VideoEncoder?.isConfigSupported?.({ codec: "avc1.42001f", width: 1280, height: 720, bitrate: 2e6, framerate: 30 }).then((r) => r.supported).catch(() => false),
 	memoryGB: navigator.deviceMemory ?? null,
 	screen: `${innerWidth}x${innerHeight}@${devicePixelRatio}`,

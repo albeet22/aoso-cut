@@ -4,6 +4,54 @@
 
 Windows may show "Windows protected your PC" because the installer is not signed: click **More info → Run anyway**.
 
+## الجديد في 1.24.0
+
+**التصدير على الهاتف**
+- لمس الشاشة أثناء التصدير كان يلغيه دون أي رسالة. الآن لا يوقفه إلا زر الإلغاء.
+- يستمر عندما تفتح تطبيقًا آخر أو تنطفئ الشاشة، ويظهر تقدّمه في الإشعارات.
+- الفيديو يُحفظ في المعرض أثناء صنعه، فلا يملأ ذاكرة الهاتف في الفيديوهات الطويلة.
+- إذا أغلق الهاتف التطبيق أثناء التصدير، يخبرك التطبيق بذلك عند فتحه ويقترح حجمًا أصغر.
+- أسرع: يُرسم الفيديو بحجم التصدير نفسه، ويبدأ الهاتف بـ 1080p و30 إطارًا. ما زال بإمكانك اختيار 4K أو 60 إطارًا.
+- إذا تعذّرت قراءة جزء من فيديو، يخبرك التطبيق باسم الملف بدل صورة متجمدة.
+
+**الهاتف**
+- الكتابة: لوحة المفاتيح لا تغطي النص، وتكتب مباشرة بعد إضافته. الكتابة العربية تعمل مع كل لوحات المفاتيح.
+- الصورة أكبر أثناء العمل، وأهم أدوات المقطع في أول الشريط.
+- عند تعديل مقطع تنتقل المعاينة إليه.
+- أزرار كتم المسار وإخفائه أكبر، وأزرار الحذف في «أنماطي» و«مجموعات التأثيرات» والحاويات صارت تظهر على الهاتف.
+- معاينة أخف: أقل حرارة واستهلاكًا للبطارية.
+- أشرطة النظام داكنة مثل التطبيق.
+- رسالة التحديث فيها زر تنزيل، ولا تظهر فوق عملك.
+
+**أُصلح**
+- التأثيرات التي تُضاف كمقطع في الخط الزمني (مثل الضبابية) كانت تجمّد المعاينة وتُفشل التصدير.
+- الفيديوهات البطيئة أو غير المنتظمة كانت تجعل معدل المشروع 240 أو 29 إطارًا.
+- تباعد الأحرف وحواف الأقنعة كانت تختلف عند التصدير بحجم آخر.
+
+## New in 1.24.0
+
+**Exporting on phones**
+- Touching the screen during an export cancelled it without a word. Now only the Cancel button stops it.
+- It goes on when you open another app or the screen turns off, and shows how far it is in the notifications.
+- The video is saved to the gallery as it is made, so long videos no longer fill the phone's memory.
+- If the phone closes the app during an export, the app tells you when you open it again and suggests a smaller size.
+- Faster: the video is drawn at the size it is exported in, and phones start at 1080p and 30 fps. 4K and 60 fps are still there to choose.
+- If part of a video can't be read, the app names the file instead of leaving a frozen picture.
+
+**Phones**
+- Writing: the keyboard no longer covers the text, and you write as soon as you add one. Arabic works with every keyboard.
+- A bigger picture while you work, and the clip tools you need most come first.
+- When you edit a clip, the preview goes to it.
+- Bigger buttons to mute and hide tracks, and the remove buttons in My styles, effect sets and bins now show on phones.
+- A lighter preview: less heat and battery.
+- Dark system bars, like the app.
+- The update message has a Download button and no longer covers your work.
+
+**Fixed**
+- Effects added as a clip on the timeline (such as Blur) froze the preview and made the export fail.
+- Slow-motion and uneven videos set the project to 240 or 29 fps.
+- Letter spacing and mask edges changed when exporting in another size.
+
 ## الجديد في 1.23.0
 
 **حركة في الفضاء**

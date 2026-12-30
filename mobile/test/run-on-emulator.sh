@@ -12,6 +12,8 @@ mkdir -p "$OUT"
 adb shell settings put global hide_error_dialogs 1 || true
 adb shell svc power stayon true || true
 adb install -r mobile/test.apk
+# The export says how far it is in the notifications.
+adb shell pm grant com.aoso.cut android.permission.POST_NOTIFICATIONS || true
 adb shell am start -n com.aoso.cut/.MainActivity
 sleep 25
 adb exec-out screencap -p > "$OUT/00-launch.png"
