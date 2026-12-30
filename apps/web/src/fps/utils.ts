@@ -18,6 +18,40 @@ const STANDARD_FRAME_RATES: Array<{ value: number; rate: FrameRate }> = [
 
 const STANDARD_FRAME_RATE_TOLERANCE = 0.01;
 
+/** The rates videos are made at. */
+const USUAL_RATES = [24, 25, 30, 50, 60];
+/** Fewest frames a second a camera means to take; a phone in the dark takes fewer. */
+const SLOWEST_RATE = 23;
+
+/**
+ * Frames a second from the times of some of them (seconds, in any order): the
+ * usual step from one to the next. The average is too low when a phone left
+ * some out.
+ */
+export function paceOf(times: number[]): number | null {
+	const sorted = [...times].sort((a, b) => a - b);
+	const steps = sorted
+		.slice(1)
+		.map((time, i) => time - sorted[i])
+		.filter((step) => step > 0.0005)
+		.sort((a, b) => a - b);
+	return steps.length < 4 ? null : 1 / steps[steps.length >> 1];
+}
+
+/**
+ * The rate for a project with a video of this many frames a second. Phones
+ * don't keep an even pace (29.2 on average for "30"), and a slow-motion clip
+ * has 240: a project at those rates stutters, or takes eight times as long to
+ * export for nothing.
+ */
+export function usualRateFor(fps: number): FrameRate {
+	const exact = STANDARD_FRAME_RATES.find(({ value }) => value <= 60 && Math.abs(fps - value) <= STANDARD_FRAME_RATE_TOLERANCE);
+	if (exact) return exact.rate;
+	if (fps < SLOWEST_RATE) return { numerator: 30, denominator: 1 };
+	const nearest = USUAL_RATES.reduce((best, rate) => (Math.abs(rate - fps) < Math.abs(best - fps) ? rate : best));
+	return { numerator: nearest, denominator: 1 };
+}
+
 export function frameRateToFloat(rate: FrameRate): number {
 	return rate.numerator / rate.denominator;
 }
@@ -100,5 +134,6 @@ export function getRaisedProjectFpsForImportedMedia({
 		return null;
 	}
 
-	return floatToFrameRate(highestImportedVideoFps);
+	const raised = usualRateFor(highestImportedVideoFps);
+	return frameRateToFloat(raised) > currentFpsFloat ? raised : null;
 }

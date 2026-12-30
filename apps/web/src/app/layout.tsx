@@ -4,6 +4,7 @@ import { IS_ANDROID_APP } from "@/app-target";
 import Script from "next/script";
 import "./globals.css";
 import { Toaster } from "../components/ui/sonner";
+import { PhoneBars } from "@/android/bars";
 import { LanguageSync } from "@/i18n/language-sync";
 import { UpdateNotifier } from "@/desktop/components/updates-section";
 import { TooltipProvider } from "../components/ui/tooltip";
@@ -55,6 +56,7 @@ export default function RootLayout({
 					<TooltipProvider>
 						<Toaster />
 						<LanguageSync />
+						<PhoneBars />
 						<UpdateNotifier />
 						{children}
 					</TooltipProvider>

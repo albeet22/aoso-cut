@@ -229,7 +229,7 @@ export interface SavedBackup {
 	/** Full path on the computer (Windows app), for "Send to phone". */
 	path?: string;
 	/** Saved in the phone's Downloads (Android app). */
-	onPhone?: { name: string; where: string };
+	onPhone?: { where: string; share: () => void };
 }
 
 interface BackupSink {
@@ -238,44 +238,35 @@ interface BackupSink {
 	abort: () => Promise<void>;
 }
 
-/** Android: pieces go to the app as base64 and end up in Downloads › AOSO CUT. */
-async function androidSink(fileName: string): Promise<(BackupSink & { done: () => { name: string; where: string } }) | null> {
-	const { getAndroid } = await import("@/android/bridge");
-	const media = getAndroid();
-	if (!media) return null;
-	const { name } = await media.begin({ name: fileName });
-	const PIECE = 3 * 1024 * 1024;
-	let pending: Uint8Array[] = [];
+/** Bytes gathered before they are passed to the app. */
+const PIECE = 2 * 1024 * 1024;
+
+/** Small pieces are gathered into larger ones on their way to the app's file. */
+function gathered(writer: WritableStreamDefaultWriter<{ data: Uint8Array }>): BackupSink {
+	let pending = new Uint8Array(PIECE);
 	let size = 0;
-	let where = "Downloads";
 	const flush = async () => {
 		if (size === 0) return;
-		const bytes = new Uint8Array(size);
-		let at = 0;
-		for (const part of pending) {
-			bytes.set(part, at);
-			at += part.byteLength;
-		}
-		pending = [];
+		const data = pending.subarray(0, size);
+		pending = new Uint8Array(PIECE);
 		size = 0;
-		let binary = "";
-		for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-		await media.append({ name, data: btoa(binary) });
+		await writer.write({ data });
 	};
 	return {
 		write: async (data) => {
-			pending.push(data.slice());
+			if (size + data.byteLength > PIECE) await flush();
+			if (data.byteLength >= PIECE) {
+				await writer.write({ data });
+				return;
+			}
+			pending.set(data, size);
 			size += data.byteLength;
-			if (size >= PIECE) await flush();
 		},
 		close: async () => {
 			await flush();
-			where = (await media.saveToGallery({ name, mime: "application/octet-stream" })).where;
+			await writer.close();
 		},
-		abort: async () => {
-			await media.clear?.().catch(() => {});
-		},
-		done: () => ({ name, where }),
+		abort: () => writer.abort(),
 	};
 }
 
@@ -302,53 +293,37 @@ export async function saveProjectBackup({
 	const fileName = `${safeName}${BACKUP_EXTENSION}`;
 
 	let sink: BackupSink;
-	const result: SavedBackup = {};
-	let finish: () => void = () => {};
-	const phone = await androidSink(fileName);
-	if (phone) {
-		sink = phone;
-		finish = () => {
-			result.onPhone = phone.done();
-		};
+	const { pickAppTarget } = await import("@/export/target");
+	const target = await pickAppTarget({ name: fileName, extension: BACKUP_EXTENSION, mime: "application/octet-stream" });
+	if (target === null) return false;
+	if (target) {
+		sink = gathered(target.writable.getWriter());
 	} else {
-		const { pickDesktopTarget } = await import("@/export/desktop-file");
-		const desktop = await pickDesktopTarget(fileName, BACKUP_EXTENSION);
-		if (desktop === null) return false;
-		if (desktop) {
-			const writer = desktop.writable.getWriter();
-			sink = {
-				write: (data) => writer.write({ data }),
-				close: () => writer.close(),
-				abort: () => writer.abort(),
-			};
-			result.path = desktop.path;
-		} else {
-			const picker = savePicker<SavePicker>();
-			if (typeof picker !== "function") {
-				throw new Error("Saving files isn't supported here");
-			}
-			let writable: FileSystemWritableFileStream;
-			try {
-				const handle = await picker({
-					suggestedName: fileName,
-					types: [
-						{
-							description: "AOSO CUT project",
-							accept: { "application/octet-stream": [BACKUP_EXTENSION] },
-						},
-					],
-				});
-				writable = await handle.createWritable();
-			} catch (error) {
-				if (error instanceof DOMException && error.name === "AbortError") return false;
-				throw error;
-			}
-			sink = {
-				write: (data) => writable.write(data as Uint8Array<ArrayBuffer>),
-				close: () => writable.close(),
-				abort: () => writable.abort(),
-			};
+		const picker = savePicker<SavePicker>();
+		if (typeof picker !== "function") {
+			throw new Error("Saving files isn't supported here");
 		}
+		let writable: FileSystemWritableFileStream;
+		try {
+			const handle = await picker({
+				suggestedName: fileName,
+				types: [
+					{
+						description: "AOSO CUT project",
+						accept: { "application/octet-stream": [BACKUP_EXTENSION] },
+					},
+				],
+			});
+			writable = await handle.createWritable();
+		} catch (error) {
+			if (error instanceof DOMException && error.name === "AbortError") return false;
+			throw error;
+		}
+		sink = {
+			write: (data) => writable.write(data as Uint8Array<ArrayBuffer>),
+			close: () => writable.close(),
+			abort: () => writable.abort(),
+		};
 	}
 
 	try {
@@ -371,8 +346,7 @@ export async function saveProjectBackup({
 			onProgress,
 		});
 		await sink.close();
-		finish();
-		return result;
+		return { path: target?.path, onPhone: target?.saved?.() ?? undefined };
 	} catch (error) {
 		await sink.abort().catch(() => {});
 		throw error;

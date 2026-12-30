@@ -8,6 +8,8 @@ import { createCanvasSurface } from "./canvas-utils";
 import { buildFrameDescriptor } from "./compositor/frame-descriptor";
 import { wasmCompositor } from "./compositor/wasm-compositor";
 import { resolveRenderTree } from "./resolve";
+import { holdProxies } from "@/media/proxy";
+import { videoCache } from "@/services/video-cache/service";
 import {
 	measureSpanAsync,
 	measureSpanSync,
@@ -30,6 +32,10 @@ let runningExports = 0;
 
 export function beginCompositorExport(): () => void {
 	runningExports++;
+	if (runningExports === 1) {
+		videoCache.beginExport();
+		holdProxies(true);
+	}
 	// On a phone the screen stays on while an export runs.
 	if (runningExports === 1) void getAndroid()?.keepAwake({ on: true }).catch(() => {});
 	let ended = false;
@@ -37,6 +43,10 @@ export function beginCompositorExport(): () => void {
 		if (ended) return;
 		ended = true;
 		runningExports = Math.max(0, runningExports - 1);
+		if (runningExports === 0) {
+			videoCache.endExport();
+			holdProxies(false);
+		}
 		if (runningExports === 0) void getAndroid()?.keepAwake({ on: false }).catch(() => {});
 	};
 }
@@ -97,6 +107,7 @@ export class CanvasRenderer {
 	 * step, before any other renderer can draw over the shared compositor.
 	 */
 	async render({ node, time, copyTo }: { node: AnyBaseNode; time: number; copyTo?: CopyTarget }) {
+		videoCache.nextPicture();
 		await measureSpanAsync({
 			name: "resolve",
 			fn: () => resolveRenderTree({ node, renderer: this, time }),

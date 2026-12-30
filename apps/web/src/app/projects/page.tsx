@@ -3,7 +3,6 @@
 // Defines the phone's Back button handling (closes open dialogs here).
 import "@/android/back";
 import { IS_ANDROID_APP, editorHref } from "@/app-target";
-import { getAndroid } from "@/android/bridge";
 import { getDesktop } from "@/desktop/bridge";
 import { ProjectPhoneShareDialog, useProjectPhoneShare } from "@/project/components/project-phone-share";
 import Image from "next/image";
@@ -68,6 +67,7 @@ import {
 	DropdownMenuItem,
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { InterruptedNotice } from "@/export/components/interrupted-notice";
 import { DeleteProjectDialog } from "@/project/components/delete-project-dialog";
 import { ProjectInfoDialog } from "@/project/components/project-info-dialog";
 import { RenameProjectDialog } from "@/project/components/rename-project-dialog";
@@ -129,6 +129,7 @@ export default function ProjectsPage() {
 			data-rtl-region
 		>
 			<MigrationDialog />
+			<InterruptedNotice />
 			<StoragePersistenceDialog />
 			<ProjectPhoneShareDialog />
 			<ProjectsHeader showSearch={!isEmpty} />
@@ -491,10 +492,7 @@ async function backupProject({ projectId, name }: { projectId: string; name: str
 				id: toastId,
 				description: `${onPhone.where}. Share it to your computer, then use "Open backup" there.`,
 				duration: 12000,
-				action: {
-					label: "Share",
-					onClick: () => void getAndroid()?.share({ name: onPhone.name, mime: "application/octet-stream" }).catch(() => {}),
-				},
+				action: { label: "Share", onClick: onPhone.share },
 			});
 		} else if (saved) {
 			toast.success("Backup saved", {

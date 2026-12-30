@@ -3,12 +3,15 @@
   "appName": "AOSO CUT",
   "webDir": "../apps/web/out",
   "android": {
-    "backgroundColor": "#131313",
-    "allowMixedContent": false,
-    "captureInput": true,
-    "adjustMarginsForEdgeToEdge": "force"
+    "backgroundColor": "#1D1D1C",
+    "allowMixedContent": false
   },
   "server": {
     "androidScheme": "https"
+  },
+  "plugins": {
+    "SystemBars": {
+      "style": "DARK"
+    }
   }
 }

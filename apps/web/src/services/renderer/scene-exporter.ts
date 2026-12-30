@@ -10,6 +10,7 @@ import {
 	type StreamTargetChunk,
 	CanvasSource,
 	AudioBufferSource,
+	EncodedVideoPacketSource,
 	QUALITY_LOW,
 	QUALITY_MEDIUM,
 	QUALITY_HIGH,
@@ -26,7 +27,9 @@ import { frameRateToFloat } from "@/fps/utils";
 import type { RootNode } from "./nodes/root-node";
 import type { ExportFormat, ExportQuality } from "@/export";
 import { CanvasRenderer } from "./canvas-renderer";
+import { wasmCompositor } from "./compositor/wasm-compositor";
 import { SeeThroughRenderer } from "./see-through";
+import { encoderWorks, SteadyEncoder } from "./steady-encoder";
 
 type ExportParams = {
 	width: number;
@@ -77,39 +80,33 @@ const blocksOf = ({ width, height }: { width: number; height: number }) =>
 	Math.ceil(width / 16) * Math.ceil(height / 16);
 
 /** Progress events per second; per-frame events re-rendered the editor UI thousands of times. */
-const PROGRESS_INTERVAL_MS = 250;
+const PROGRESS_INTERVAL_MS = 300;
+/** Drawing without a break for longer than this makes the screen feel stuck. */
+const BUSY_MS = 40;
+/** Seconds from one self-contained picture to the next. */
+const GROUP_SECONDS = 2;
+/** The file is written in pieces of this size. */
+const WRITE_BYTES = 2 * 1024 * 1024;
 
-/**
- * Prefer the GPU encoder (NVENC, Quick Sync, AMF) when the platform offers one
- * for this exact configuration; otherwise let the browser choose.
- */
-async function pickHardwareAcceleration({
-	codec,
-	width,
-	height,
-	bitrate,
-	framerate,
-}: {
-	codec: string;
-	width: number;
-	height: number;
-	bitrate: number;
-	framerate: number;
-}): Promise<"prefer-hardware" | "no-preference"> {
-	if (typeof VideoEncoder === "undefined") return "no-preference";
-	try {
-		const { supported } = await VideoEncoder.isConfigSupported({
-			codec,
-			width,
-			height,
-			bitrate,
-			framerate,
-			hardwareAcceleration: "prefer-hardware",
-		});
-		return supported ? "prefer-hardware" : "no-preference";
-	} catch {
-		return "no-preference";
-	}
+/** Shown with "Export failed". */
+const OUT_OF_GRAPHICS_MEMORY = "The phone ran out of graphics memory. Close other apps or choose a smaller size.";
+
+/** Where the drawn frames go. `add` and `finish` can ask for earlier frames again. */
+interface PictureTrack {
+	add(canvas: HTMLCanvasElement | OffscreenCanvas, index: number, seconds: number): Promise<number>;
+	finish(frames: number): Promise<number | null>;
+	close(): void;
+}
+
+let turnChannel: MessageChannel | null = null;
+/** Lets waiting events (taps, painting) run. A timer would wait at least 4 ms each time. */
+function nextTurn(): Promise<void> {
+	turnChannel ??= new MessageChannel();
+	const { port1, port2 } = turnChannel;
+	return new Promise((resolve) => {
+		port1.onmessage = () => resolve();
+		port2.postMessage(null);
+	});
 }
 
 /** The lowest H.264 level that fits this size and frame rate (hex, e.g. "28" = 4.0). */
@@ -124,28 +121,45 @@ export function avcLevelFor(width: number, height: number, fps: number): string 
 	return "34";
 }
 
-/**
- * The first H.264 profile this device can encode at this size (High, then
- * Main, then Baseline), or null. Phones and emulators often lack some.
- */
-async function pickAvcCodec(config: { width: number; height: number; bitrate: number; framerate: number }): Promise<{
-	codecString: string;
-	hardwareAcceleration: "prefer-hardware" | "no-preference";
-} | null> {
-	if (typeof VideoEncoder === "undefined") return null;
-	const level = avcLevelFor(config.width, config.height, config.framerate);
-	for (const profile of ["6400", "4d00", "4200", "42e0"]) {
-		const codecString = `avc1.${profile}${level}`;
+export interface EncoderChoice {
+	codec: "avc" | "hevc" | "vp9";
+	config: VideoEncoderConfig;
+}
+
+type VideoShape = { width: number; height: number; bitrate: number; framerate: number };
+
+/** The ways to encode this format, best first: the chip's encoder before the processor. */
+export function encoderChoices(format: "mp4" | "hevc" | "webm", shape: VideoShape): EncoderChoice[] {
+	const choices: EncoderChoice[] = [];
+	const add = (codec: EncoderChoice["codec"], codecString: string, more: Partial<VideoEncoderConfig>) => {
 		for (const hardwareAcceleration of ["prefer-hardware", "no-preference"] as const) {
-			try {
-				const { supported } = await VideoEncoder.isConfigSupported({ codec: codecString, ...config, hardwareAcceleration });
-				if (supported) return { codecString, hardwareAcceleration };
-			} catch {
-				// Try the next one.
-			}
+			choices.push({ codec, config: { codec: codecString, ...shape, hardwareAcceleration, bitrateMode: "variable", ...more } });
 		}
+	};
+	if (format === "hevc") add("hevc", "hvc1.1.6.L153.90", { hevc: { format: "hevc" } } as Partial<VideoEncoderConfig>);
+	if (format !== "webm") {
+		const level = avcLevelFor(shape.width, shape.height, shape.framerate);
+		// High, then Main, then Baseline: phones and emulators often lack some.
+		for (const profile of ["6400", "4d00", "4200", "42e0"]) add("avc", `avc1.${profile}${level}`, { avc: { format: "avc" } });
 	}
-	return null;
+	// No H.264 encoder at all: VP9 still plays in an MP4 on phones and computers.
+	add("vp9", vp9CodecFor(shape), {});
+	return choices;
+}
+
+/** "vp09.00.40.08" and so on: the lowest VP9 level that fits. */
+function vp9CodecFor({ width, height, framerate }: VideoShape): string {
+	const rate = width * height * framerate;
+	const level = rate <= 36_864_000 ? 31 : rate <= 83_558_400 ? 40 : rate <= 160_432_128 ? 41 : rate <= 311_951_360 ? 50 : rate <= 588_251_136 ? 51 : 52;
+	return `vp09.00.${level}.08`;
+}
+
+/** The first way that really makes pictures on this device. */
+async function pickEncoder(format: "mp4" | "hevc" | "webm", shape: VideoShape): Promise<EncoderChoice> {
+	for (const choice of encoderChoices(format, shape)) {
+		if (await encoderWorks(choice.config)) return choice;
+	}
+	throw new Error(`This device can't make a ${shape.width}×${shape.height} video. Choose a smaller size.`);
 }
 
 /** Rough bitrate in bits per second for a quality preset at this size and rate. */
@@ -154,14 +168,18 @@ export function bitrateFor({
 	width,
 	height,
 	fps,
+	format = "mp4",
 }: {
 	quality: ExportQuality;
 	width: number;
 	height: number;
 	fps: number;
+	format?: string;
 }): number {
-	const factor = { low: 0.05, medium: 0.08, high: 0.12, very_high: 0.18 }[quality];
-	return Math.round(width * height * fps * factor);
+	const factor = { low: 0.05, medium: 0.08, high: 0.13, very_high: 0.2 }[quality];
+	// The newer formats need less for the same picture; so do frames that differ less.
+	const lighter = format === "hevc" || format === "webm" ? 0.65 : 1;
+	return Math.round(width * height * Math.min(fps, 30 + (fps - 30) / 2) * factor * lighter);
 }
 
 const qualityMap = {
@@ -267,61 +285,19 @@ export class SceneExporter extends EventEmitter<SceneExporterEvents> {
 		const output = new Output({
 			format: outputFormat,
 			target: this.writable
-				? new StreamTarget(this.writable, { chunked: true })
+				? new StreamTarget(this.writable, { chunked: true, chunkSize: WRITE_BYTES })
 				: new BufferTarget(),
 		});
 
-		let codec: "vp9" | "hevc" | "avc" = this.format === "webm" ? "vp9" : this.format === "hevc" ? "hevc" : "avc";
-		const encodeConfig = {
-			width: this.outputWidth,
-			height: this.outputHeight,
-			bitrate: bitrateFor({
-				quality: this.quality,
-				width: this.outputWidth,
-				height: this.outputHeight,
-				fps: fpsFloat,
-			}),
-			framerate: fpsFloat,
-		};
-		let fullCodecString: string | undefined;
-		let hardwareAcceleration: "prefer-hardware" | "no-preference";
-		if (codec === "avc") {
-			const avc = await pickAvcCodec(encodeConfig);
-			if (avc) {
-				fullCodecString = avc.codecString;
-				hardwareAcceleration = avc.hardwareAcceleration;
-			} else {
-				// No H.264 encoder at all here: VP9 still plays in an MP4 on phones and computers.
-				codec = "vp9";
-				hardwareAcceleration = await pickHardwareAcceleration({ codec: "vp09.00.40.08", ...encodeConfig });
-			}
-		} else {
-			hardwareAcceleration = await pickHardwareAcceleration({
-				codec: codec === "hevc" ? "hvc1.1.6.L150.90" : "vp09.00.40.08",
-				...encodeConfig,
-			});
-		}
-
-		// A different output size is drawn through a scaling canvas on the GPU.
-		// Each frame is copied out of the shared compositor the moment it is
-		// drawn, so the preview (still live during background exports) can't
-		// draw over it before it is encoded.
 		const frameCanvas = new OffscreenCanvas(this.outputWidth, this.outputHeight);
 		const frameContext = frameCanvas.getContext("2d");
 		if (!frameContext) throw new Error("Could not create the export canvas");
 		frameContext.imageSmoothingEnabled = true;
 		frameContext.imageSmoothingQuality = "high";
-		const videoSource = new CanvasSource(frameCanvas, {
-			codec,
-			bitrate: qualityMap[this.quality],
-			// What shows through is a second picture beside the first, which few chips can make.
-			hardwareAcceleration: this.seeThrough ? "no-preference" : hardwareAcceleration,
-			...(this.seeThrough && { alpha: "keep" }),
-			...(fullCodecString ? { fullCodecString } : {}),
-		});
-
-		output.addVideoTrack(videoSource, { frameRate: fpsFloat });
 		const seeThrough = this.seeThrough ? new SeeThroughRenderer(this.renderer, rootNode, frameCanvas) : null;
+		const video = seeThrough
+			? this.seeThroughTrack({ output, frameCanvas, fpsFloat })
+			: await this.videoTrack({ output, fpsFloat });
 
 		let audioSource: AudioBufferSource | null = null;
 		if (this.shouldIncludeAudio && this.audioBuffer) {
@@ -366,39 +342,55 @@ export class SceneExporter extends EventEmitter<SceneExporterEvents> {
 			return null;
 		};
 
-		let lastProgressAt = 0;
-		try {
-			for (let i = 0; i < frameCount; i++) {
-				if (this.isCancelled) return cancel();
-
-				const timeTicks = i * ticksPerFrame;
-				const timeSeconds = mediaTimeToSeconds({ time: timeTicks });
-				if (seeThrough) {
-					await seeThrough.render({ time: timeTicks, target: frameContext });
-				} else {
-					await this.renderer.render({
-						node: rootNode,
-						time: timeTicks,
-						copyTo: { canvas: frameCanvas, context: frameContext },
-					});
-				}
-				await videoSource.add(timeSeconds, 1 / fpsFloat);
-
-				const now = performance.now();
-				if (now - lastProgressAt >= PROGRESS_INTERVAL_MS) {
-					lastProgressAt = now;
-					this.emit("progress", i / frameCount);
-				}
+		const isScaled = this.outputWidth !== this.renderer.width || this.outputHeight !== this.renderer.height;
+		/** Draws frame `i` and returns the canvas it is on, ready to be taken in the same step. */
+		const draw = async (i: number): Promise<HTMLCanvasElement | OffscreenCanvas> => {
+			const time = i * ticksPerFrame;
+			if (seeThrough) {
+				await seeThrough.render({ time, target: frameContext });
+				return frameCanvas;
 			}
+			await this.renderer.render({ node: rootNode, time, ...(isScaled && { copyTo: { canvas: frameCanvas, context: frameContext } }) });
+			return isScaled ? frameCanvas : wasmCompositor.getCanvas();
+		};
 
-			if (this.isCancelled) return cancel();
+		let lastProgressAt = 0;
+		let lastPauseAt = performance.now();
+		let furthest = 0;
+		try {
+			let i = 0;
+			for (;;) {
+				while (i < frameCount) {
+					if (this.isCancelled) return cancel();
+					const canvas = await draw(i);
+					if (wasmCompositor.isLost()) throw new Error(OUT_OF_GRAPHICS_MEMORY);
+					i = await video.add(canvas, i, mediaTimeToSeconds({ time: i * ticksPerFrame }));
 
-			videoSource.close();
+					const now = performance.now();
+					if (now - lastProgressAt >= PROGRESS_INTERVAL_MS) {
+						lastProgressAt = now;
+						// Frames made again don't take the bar back.
+						furthest = Math.max(furthest, i / frameCount);
+						this.emit("progress", furthest);
+					}
+					// Taps and the screen get their turn, however fast the encoder is.
+					if (now - lastPauseAt >= BUSY_MS) {
+						await nextTurn();
+						lastPauseAt = performance.now();
+					}
+				}
+				if (this.isCancelled) return cancel();
+				const again = await video.finish(frameCount);
+				if (again === null) break;
+				i = again;
+			}
 			await audioDone;
 			await output.finalize();
 		} catch (error) {
 			// Release the picked file so a half-written video isn't left locked.
+			video.close();
 			await output.cancel().catch(() => {});
+			await this.writable?.abort().catch(() => {});
 			throw error;
 		}
 		this.emit("progress", 1);
@@ -418,6 +410,72 @@ export class SceneExporter extends EventEmitter<SceneExporterEvents> {
 
 		this.emit("complete", buffer);
 		return buffer;
+	}
+
+	/** The picture of an ordinary export: frames go straight from the renderer to the encoder. */
+	private async videoTrack({ output, fpsFloat }: { output: Output; fpsFloat: number }): Promise<PictureTrack> {
+		const { codec, config } = await pickEncoder(this.format === "webm" || this.format === "hevc" ? this.format : "mp4", {
+			width: this.outputWidth,
+			height: this.outputHeight,
+			bitrate: bitrateFor({
+				quality: this.quality,
+				width: this.outputWidth,
+				height: this.outputHeight,
+				fps: fpsFloat,
+				format: this.format,
+			}),
+			framerate: fpsFloat,
+		});
+		const source = new EncodedVideoPacketSource(codec);
+		output.addVideoTrack(source, { frameRate: fpsFloat });
+		const encoder = new SteadyEncoder({
+			config,
+			groupFrames: Math.max(1, Math.round(fpsFloat * GROUP_SECONDS)),
+			deliver: ({ packet, meta }) => source.add(packet, meta),
+		});
+		return {
+			add: (canvas, index, seconds) =>
+				encoder.add(
+					new VideoFrame(canvas, { timestamp: Math.round(seconds * 1e6), duration: Math.round(1e6 / fpsFloat), alpha: "discard" }),
+					index,
+				),
+			finish: async (frames) => {
+				const again = await encoder.finish(frames);
+				if (again === null) source.close();
+				return again;
+			},
+			close: () => encoder.close(),
+		};
+	}
+
+	/** What shows through is a second picture beside the first, which few chips can make. */
+	private seeThroughTrack({
+		output,
+		frameCanvas,
+		fpsFloat,
+	}: {
+		output: Output;
+		frameCanvas: OffscreenCanvas;
+		fpsFloat: number;
+	}): PictureTrack {
+		const source = new CanvasSource(frameCanvas, {
+			codec: "vp9",
+			bitrate: qualityMap[this.quality],
+			hardwareAcceleration: "no-preference",
+			alpha: "keep",
+		});
+		output.addVideoTrack(source, { frameRate: fpsFloat });
+		return {
+			add: async (_, index, seconds) => {
+				await source.add(seconds, 1 / fpsFloat);
+				return index + 1;
+			},
+			finish: async () => {
+				source.close();
+				return null;
+			},
+			close: () => {},
+		};
 	}
 
 	/** Sound only: MP3 (LAME encoder) or WAV, from the mixed timeline audio. */

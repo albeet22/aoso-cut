@@ -10,11 +10,12 @@ import { useEditor } from "@/editor/use-editor";
 import { useExportQueue } from "@/export/queue";
 import { useExportScreen } from "@/export/export-screen-store";
 import { useBackButton } from "@/android/back";
+import { getAndroid } from "@/android/bridge";
+import type { EditorCore } from "@/core";
+import { reopenEditor } from "@/editor/reopen";
+import { wasmCompositor } from "@/services/renderer/compositor/wasm-compositor";
 import { toast } from "sonner";
 import { DevelopingFrame } from "./developing-frame";
-
-/** Share of the progress for making the video; the rest is saving it. */
-const MAKING_SHARE = 0.92;
 
 function formatTime(seconds: number): string {
 	const s = Math.max(0, Math.round(seconds));
@@ -54,6 +55,13 @@ function useWakeLock(on: boolean) {
 	}, [on]);
 }
 
+function closeScreen(editor: EditorCore) {
+	useExportScreen.getState().close();
+	editor.project.clearExportState();
+	// The preview can't draw either until the page is opened again.
+	if (wasmCompositor.isLost()) reopenEditor();
+}
+
 /**
  * The phone's export page, like CapCut's: the frame filling in, the percentage, time
  * left, Cancel, then where the video was saved with Share and Done.
@@ -82,7 +90,7 @@ export function ExportScreen() {
 		return () => clearInterval(id);
 	}, [isMaking]);
 
-	useWakeLock(visible && (phase === "making" || phase === "saving"));
+	useWakeLock(visible && phase === "making");
 
 	// Back doesn't leave while the video is made (Cancel does that); once
 	// it's finished, Back closes this page.
@@ -90,8 +98,7 @@ export function ExportScreen() {
 		const state = useExportScreen.getState();
 		if (!state.watching) return false;
 		if (state.phase === "done" || state.phase === "failed") {
-			state.close();
-			editor.project.clearExportState();
+			closeScreen(editor);
 		} else {
 			toast.info("The export goes on", { description: "To stop it, tap Cancel export." });
 		}
@@ -104,16 +111,12 @@ export function ExportScreen() {
 
 	if (!visible) return null;
 
-	const progress =
-		phase === "making" ? making.progress * MAKING_SHARE : phase === "saving" ? MAKING_SHARE + screen.saved * (1 - MAKING_SHARE) : 1;
+	const progress = phase === "making" ? making.progress : 1;
 	const percent = Math.min(100, Math.floor(progress * 100));
 	const elapsed = startedAt.current === null ? 0 : (now - startedAt.current) / 1000;
 	const left = phase === "making" && making.progress > 0.03 ? (elapsed / making.progress) * (1 - making.progress) : null;
 
-	const close = () => {
-		useExportScreen.getState().close();
-		editor.project.clearExportState();
-	};
+	const close = () => closeScreen(editor);
 
 	return (
 		<div
@@ -156,20 +159,20 @@ export function ExportScreen() {
 							</span>
 						</>
 					)}
-					{phase === "saving" && (
-						<>
-							<span className="text-base font-medium">Saving to your gallery…</span>
-							<span className="text-muted-foreground text-sm">{screen.name}</span>
-						</>
-					)}
 					{phase === "done" && (
 						<>
 							<span className="text-base font-medium">
 								{screen.batch && screen.batch.total > 1 ? `${screen.batch.total} videos saved to your phone` : "Saved to your phone"}
 							</span>
 							<span className="text-muted-foreground text-sm break-all" dir="auto">
-								{screen.where ? `${screen.where}` : screen.name}
+								{screen.where || screen.name}
 							</span>
+							{screen.unreadable.length > 0 && (
+								<span className="mt-2 text-sm" data-unreadable>
+									{"Parts of these files couldn't be read: "}
+									<bdi data-no-translate>{screen.unreadable.join(", ")}</bdi>
+								</span>
+							)}
 						</>
 					)}
 					{phase === "failed" && (
@@ -180,9 +183,11 @@ export function ExportScreen() {
 					)}
 				</div>
 
-				{(phase === "making" || phase === "saving") && (
+				{phase === "making" && (
 					<p className="text-muted-foreground text-center text-xs">
-						Keep AOSO CUT open and the screen on until it finishes.
+						{getAndroid()
+							? "You can open other apps or turn the screen off. It goes on, and tells you when it is ready."
+							: "Keep AOSO CUT open and the screen on until it finishes."}
 					</p>
 				)}
 			</div>

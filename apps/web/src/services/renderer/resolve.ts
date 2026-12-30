@@ -51,6 +51,7 @@ import { sampleAt } from "@/tracking/core";
 import type { StabilizeData } from "@/tracking/types";
 import { combineFx } from "@/fx/layers";
 import type { CanvasRenderer } from "./canvas-renderer";
+import { noteUnreadable } from "./problems";
 import type { AnyBaseNode } from "./nodes/base-node";
 import {
 	BlurBackgroundNode,
@@ -474,7 +475,12 @@ async function resolveImageNode({
 	const source = await loadImageSource({
 		url: node.params.url,
 		maxSourceSize: node.params.maxSourceSize,
-	});
+	}).catch(() => null);
+	// A picture that can't be opened is left out; the rest is drawn.
+	if (!source) {
+		noteUnreadable(node.params.name ?? "");
+		return null;
+	}
 	const left = croppedSize(source, node.params.crop);
 	const visualState = resolveVisualState({
 		params: node.params,
@@ -528,7 +534,11 @@ async function resolveStickerNode({
 	node: StickerNode;
 	context: ResolveContext;
 }): Promise<ResolvedVisualSourceNodeState | null> {
-	const source = await loadStickerSource({ stickerId: node.params.stickerId });
+	const source = await loadStickerSource({ stickerId: node.params.stickerId }).catch(() => null);
+	if (!source) {
+		noteUnreadable(node.params.stickerId);
+		return null;
+	}
 	// Layout only depends on aspect ratio, so use the bitmap's real size.
 	const sourceWidth = source.width || node.params.intrinsicWidth || 1;
 	const sourceHeight = source.height || node.params.intrinsicHeight || 1;
@@ -837,8 +847,8 @@ async function resolveBackdropSource({
 		};
 	}
 
-	const source = await loadImageSource({ url: node.params.url });
-	return {
+	const source = await loadImageSource({ url: node.params.url, maxSourceSize: node.params.maxDecodeSize }).catch(() => null);
+	return source && {
 		source: source.source,
 		width: source.width,
 		height: source.height,

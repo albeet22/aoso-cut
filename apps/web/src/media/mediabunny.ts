@@ -2,9 +2,12 @@ import {
 	Input,
 	ALL_FORMATS,
 	BlobSource,
+	EncodedPacketSink,
 	VideoSampleSink,
+	type InputVideoTrack,
 	type VideoCodec,
 } from "mediabunny";
+import { paceOf } from "@/fps/utils";
 import { createTimelineAudioBuffer } from "@/media/audio";
 import type { SceneTracks } from "@/timeline";
 import type { MediaAsset } from "@/media/types";
@@ -67,7 +70,7 @@ export async function readVideoFile({
 			duration,
 			width: videoTrack.displayWidth,
 			height: videoTrack.displayHeight,
-			fps: packetStats.averagePacketRate,
+			fps: (await readPace(videoTrack)) ?? packetStats.averagePacketRate,
 			hasAudio: audioTrack !== null,
 			codec: videoTrack.codec,
 			canDecode,
@@ -202,5 +205,21 @@ function writeString({
 }): void {
 	for (let i = 0; i < str.length; i++) {
 		view.setUint8(offset + i, str.charCodeAt(i));
+	}
+}
+
+/** Frames looked at to tell how fast a video goes. */
+const PACE_FRAMES = 120;
+
+async function readPace(track: InputVideoTrack): Promise<number | null> {
+	try {
+		const times: number[] = [];
+		for await (const packet of new EncodedPacketSink(track).packets(undefined, undefined, { metadataOnly: true })) {
+			times.push(packet.timestamp);
+			if (times.length >= PACE_FRAMES) break;
+		}
+		return paceOf(times);
+	} catch {
+		return null;
 	}
 }

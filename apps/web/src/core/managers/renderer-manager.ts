@@ -6,6 +6,7 @@ import type { ExportOptions, ExportResult } from "@/export";
 import { adaptTracks } from "@/export/adapt";
 import { addReviewOverlays } from "@/export/review";
 import { CanvasRenderer } from "@/services/renderer/canvas-renderer";
+import { takeUnreadable } from "@/services/renderer/problems";
 import { SceneExporter, exportSizeFor } from "@/services/renderer/scene-exporter";
 import { AUDIO_ONLY_FORMATS } from "@/export";
 import { buildScene } from "@/services/renderer/scene-builder";
@@ -298,16 +299,19 @@ export class RendererManager {
 				if (mixing.signal.aborted) return { success: false, cancelled: true };
 			}
 
+			const outputSize = exportSizeFor({ ...canvasSize, shortSide: resolution });
 			const scene = buildScene({
 				tracks,
 				mediaAssets,
 				duration,
 				canvasSize,
+				outputSize,
 				background: options.seeThrough
 					? SEE_THROUGH_BACKGROUND
 					: (options.background ?? activeProject.settings.background),
 			});
 
+			takeUnreadable();
 			const exporter = new SceneExporter({
 				width: canvasSize.width,
 				height: canvasSize.height,
@@ -318,14 +322,8 @@ export class RendererManager {
 				audioBuffer: audioBuffer || undefined,
 				writable,
 				seeThrough: options.seeThrough,
-				...(() => {
-					const size = exportSizeFor({
-						width: canvasSize.width,
-						height: canvasSize.height,
-						shortSide: resolution,
-					});
-					return { outputWidth: size.width, outputHeight: size.height };
-				})(),
+				outputWidth: outputSize.width,
+				outputHeight: outputSize.height,
 			});
 
 			exporter.on("progress", (progress) => {
@@ -357,13 +355,15 @@ export class RendererManager {
 					return { success: false, error: "Export failed to produce buffer" };
 				}
 
+				const unreadable = takeUnreadable();
 				if (writable) {
-					return { success: true, savedToFile: true };
+					return { success: true, savedToFile: true, unreadable };
 				}
 
 				return {
 					success: true,
 					buffer,
+					unreadable,
 				};
 			} finally {
 				clearInterval(cancelInterval);

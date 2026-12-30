@@ -2,6 +2,7 @@
 
 import { previewFrameGap, startBatterySaver } from "@/power/battery-saver";
 import { reportSlowPreview } from "@/media/proxy";
+import { useExportScreen } from "@/export/export-screen-store";
 import { isCompositorExporting } from "@/services/renderer/canvas-renderer";
 import { toast } from "sonner";
 import type { EditorCore } from "@/core";
@@ -314,6 +315,8 @@ function PreviewCanvas({
 
 	const render = useCallback(() => {
 		if (!renderTree || renderingRef.current) return;
+		// Behind the phone's export page nobody sees it, and the export needs all there is.
+		if (isCompositorExporting() && useExportScreen.getState().watching) return;
 
 		const renderTime = Math.min(
 			editor.playback.getCurrentTime(),
@@ -328,9 +331,9 @@ function PreviewCanvas({
 		if (unchanged) {
 			// Something else (project thumbnail, scopes, an export) may have
 			// drawn through the shared compositor: draw our frame again, but
-			// only a few times a second while an export is running.
+			// only once a second while an export is running.
 			if (renderer.ownsCompositorFrame()) return;
-			if (isCompositorExporting() && performance.now() - lastRedrawRef.current < 300) return;
+			if (isCompositorExporting() && performance.now() - lastRedrawRef.current < 1000) return;
 		}
 		// Battery saver: fewer pictures a second while playing.
 		const gap = previewFrameGap();
@@ -344,10 +347,14 @@ function PreviewCanvas({
 		renderer
 			.render({ node: renderTree, time: renderTime })
 			.then(() => {
-				renderingRef.current = false;
 				const ms = performance.now() - started;
 				notePreviewFrame(ms);
 				if (editor.playback.getIsPlaying()) watchPlaybackSpeed(editor, ms, renderer.fps.numerator / renderer.fps.denominator);
+			})
+			// One picture that fails doesn't end the preview.
+			.catch((error: unknown) => console.warn("The preview couldn't draw a picture:", error))
+			.finally(() => {
+				renderingRef.current = false;
 			});
 	}, [renderer, renderTree, editor.playback, editor.timeline]);
 

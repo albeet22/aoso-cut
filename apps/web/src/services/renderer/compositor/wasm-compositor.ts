@@ -43,11 +43,17 @@ class WasmCompositor {
 	private canvas: HTMLCanvasElement | null = null;
 	private initializedSize: { width: number; height: number } | null = null;
 	private cache = new Map<string, RenderedCacheEntry | ExternalCacheEntry>();
+	private lost = false;
+	private lostListeners = new Set<() => void>();
 
 	ensureInitialized({ width, height }: { width: number; height: number }) {
 		if (!this.canvas) {
 			initCompositor(width, height);
 			this.canvas = getCompositorCanvas();
+			this.canvas.addEventListener("webglcontextlost", () => {
+				this.lost = true;
+				for (const listener of this.lostListeners) listener();
+			});
 			this.initializedSize = { width, height };
 			return;
 		}
@@ -64,6 +70,19 @@ class WasmCompositor {
 			resizeCompositor(width, height);
 			this.initializedSize = { width, height };
 		}
+	}
+
+	/**
+	 * Phones take the graphics memory back when they need it. Nothing can be
+	 * drawn after that until the page is opened again; it all comes out black.
+	 */
+	isLost(): boolean {
+		return this.lost;
+	}
+
+	onLost(listener: () => void): () => void {
+		this.lostListeners.add(listener);
+		return () => this.lostListeners.delete(listener);
 	}
 
 	getCanvas(): HTMLCanvasElement {

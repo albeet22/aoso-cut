@@ -48,6 +48,8 @@ export interface ExportResult {
 	cancelled?: boolean;
 	/** True when the video was written straight to the picked file. */
 	savedToFile?: boolean;
+	/** Files that couldn't be read: their parts of the video are missing or stand still. */
+	unreadable?: string[];
 }
 
 export interface ExportState {

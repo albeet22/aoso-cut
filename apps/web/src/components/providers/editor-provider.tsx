@@ -15,6 +15,9 @@ import {
 	initializeGpuRenderer,
 	isGpuAvailable,
 } from "@/services/renderer/gpu-renderer";
+import { isCompositorExporting } from "@/services/renderer/canvas-renderer";
+import { wasmCompositor } from "@/services/renderer/compositor/wasm-compositor";
+import { reopenEditor } from "@/editor/reopen";
 
 interface EditorProviderProps {
 	projectId: string;
@@ -161,6 +164,19 @@ function EditorRuntimeBindings() {
 			document.removeEventListener("visibilitychange", handleHidden);
 		};
 	}, [editor]);
+
+	useEffect(
+		() =>
+			// Nothing can be drawn any more: open the editor again, with everything saved.
+			wasmCompositor.onLost(() => {
+				if (isCompositorExporting()) return; // The export says so itself.
+				void editor.save
+					.flushIfDirty()
+					.catch(() => {})
+					.finally(reopenEditor);
+			}),
+		[editor],
+	);
 
 	useEditorActions();
 	useKeybindingsListener();

@@ -297,11 +297,28 @@ export function getProxyActivity(): { building: number; progress: number } {
 	return { building, progress };
 }
 
+/** The copy being made now, to be stopped when an export starts. */
+let running: { conversion: Conversion; stopped: boolean } | null = null;
+let held = false;
+
+/**
+ * Exports come first: a copy being made is stopped, and started again when
+ * the export is over. Phones have one video encoder.
+ */
+export function holdProxies(on: boolean): void {
+	held = on;
+	if (!on) void runQueue();
+	else if (running) {
+		running.stopped = true;
+		void running.conversion.cancel().catch(() => {});
+	}
+}
+
 async function runQueue() {
 	if (working) return;
 	working = true;
 	try {
-		while (queue.length > 0) {
+		while (queue.length > 0 && !held) {
 			const job = queue.shift();
 			if (!job) break;
 			await buildProxy(job);
@@ -311,7 +328,7 @@ async function runQueue() {
 	}
 }
 
-async function buildProxy({ key, file }: { key: string; file: File; name: string }) {
+async function buildProxy({ key, file, name }: { key: string; file: File; name: string }) {
 	const dir = await getProxyDir();
 	if (!dir) {
 		// No private storage: nowhere to keep proxies, so stop trying.
@@ -325,6 +342,7 @@ async function buildProxy({ key, file }: { key: string; file: File; name: string
 	const partName = `${key}.part`;
 	let writable: FileSystemWritableFileStream | null = null;
 	let input: Input | null = null;
+	let job: typeof running = null;
 	try {
 		const codec = await getFirstEncodableVideoCodec(["avc", "vp9", "vp8"], {
 			height: proxyHeight(),
@@ -360,6 +378,9 @@ async function buildProxy({ key, file }: { key: string; file: File; name: string
 				emit();
 			}
 		};
+		job = { conversion, stopped: held };
+		running = job;
+		if (held) throw new Error("Stopped for an export");
 		await conversion.execute();
 		// StreamTarget closes the writable when the output finalizes.
 		writable = null;
@@ -373,11 +394,17 @@ async function buildProxy({ key, file }: { key: string; file: File; name: string
 		const proxyFile = await finalHandle.getFile();
 		entries.set(key, { state: "ready", file: proxyFile, progress: 1 });
 	} catch (error) {
-		console.warn("Could not build a preview proxy; using the original video.", error);
-		entries.set(key, { state: "failed", file: null, progress: 0 });
+		if (job?.stopped) {
+			entries.set(key, { state: "queued", file: null, progress: 0 });
+			queue.unshift({ key, file, name });
+		} else {
+			console.warn("Could not build a preview proxy; using the original video.", error);
+			entries.set(key, { state: "failed", file: null, progress: 0 });
+		}
 		await writable?.abort().catch(() => {});
 		await dir.removeEntry(partName).catch(() => {});
 	} finally {
+		running = null;
 		input?.dispose?.();
 		emit();
 	}

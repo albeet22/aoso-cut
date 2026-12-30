@@ -28,7 +28,10 @@ import {
 import { findMissingFonts, loadFonts } from "@/fonts/google-fonts";
 import { DEFAULTS } from "@/timeline/defaults";
 import { getElementFontFamilies } from "@/timeline/element-utils";
+import { beginWork, reportWork } from "@/android/work";
+import { recordExport } from "@/export/interrupted";
 import { getRaisedProjectFpsForImportedMedia } from "@/fps/utils";
+import { isPhoneLayout } from "@/utils/phone";
 import type { MediaAsset } from "@/media/types";
 
 /** Leaving never waits longer than this for the project picture. */
@@ -278,18 +281,30 @@ export class ProjectManager {
 	async export({ options }: { options: ExportOptions }): Promise<ExportResult> {
 		// What the preview shows is what is exported, a change still being made too.
 		this.editor.timeline.commitPreview();
+		// Playing on would fight the export for the phone's video decoders.
+		if (isPhoneLayout()) this.editor.playback.pause();
+		// Whatever happens on the way, the project is safe.
+		await this.editor.save.flushIfDirty().catch(() => {});
 		this.exportCancelRequested = false;
 		this.exportState = { isExporting: true, progress: 0, result: null };
 		this.notify();
 
-		const result = await this.editor.renderer.exportProject({
-			options,
-			onProgress: ({ progress }) => {
-				this.exportState = { ...this.exportState, progress };
-				this.notify();
-			},
-			onCancel: () => this.exportCancelRequested,
-		});
+		const endWork = beginWork();
+		const endRecord = recordExport({ projectId: this.active?.metadata.id ?? "" });
+		const result = await this.editor.renderer
+			.exportProject({
+				options,
+				onProgress: ({ progress }) => {
+					this.exportState = { ...this.exportState, progress };
+					this.notify();
+					reportWork(progress);
+				},
+				onCancel: () => this.exportCancelRequested,
+			})
+			.finally(() => {
+				endRecord();
+				endWork();
+			});
 
 		this.exportState = {
 			isExporting: false,

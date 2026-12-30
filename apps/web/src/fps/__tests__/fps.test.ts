@@ -2,7 +2,30 @@ import { describe, expect, test } from "bun:test";
 import {
 	getHighestImportedVideoFps,
 	getRaisedProjectFpsForImportedMedia,
+	paceOf,
+	usualRateFor,
 } from "@/fps/utils";
+
+describe("the rate for a project with a phone's video", () => {
+	const rate = (fps: number) => {
+		const { numerator, denominator } = usualRateFor(fps);
+		return numerator / denominator;
+	};
+	test("is one videos are made at", () => {
+		expect([29, 29.6, 28.7, 31].map(rate)).toEqual([30, 30, 30, 30]);
+		expect([24, 25, 50, 59, 60].map(rate)).toEqual([24, 25, 50, 60, 60]);
+		expect(rate(30_000 / 1_001)).toBeCloseTo(29.97);
+	});
+	test("slow motion and a dark room don't change it", () => {
+		expect([120, 240, 960].map(rate)).toEqual([60, 60, 60]);
+		expect([8, 15, 20].map(rate)).toEqual([30, 30, 30]);
+	});
+	test("the pace is the usual step, not the average", () => {
+		const times = Array.from({ length: 60 }, (_, i) => i / 30).filter((_, i) => i % 7 !== 3);
+		expect(paceOf(times.reverse())).toBeCloseTo(30);
+		expect(paceOf([0, 1])).toBeNull();
+	});
+});
 
 describe("getHighestImportedVideoFps", () => {
 	test("returns the highest valid video fps", () => {

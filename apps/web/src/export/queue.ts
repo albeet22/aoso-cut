@@ -9,14 +9,15 @@ import { create } from "zustand";
 import type { EditorCore } from "@/core";
 import { downloadBuffer, type ExportOptions } from "@/export";
 import { useShare } from "@/export/components/share-dialog";
+import type { SaveTarget } from "@/export/target";
 
 export type JobStatus = "waiting" | "running" | "done" | "failed" | "cancelled";
 
 export interface ExportJob {
 	id: string;
 	filename: string;
-	/** Where the Windows app saved it, for sharing. */
-	path?: string;
+	/** The file it is written to while it is made. */
+	target?: SaveTarget;
 	mimeType: string;
 	options: ExportOptions;
 	status: JobStatus;
@@ -52,7 +53,7 @@ export function cancelJob(editor: EditorCore, id: string): void {
 	if (job.status === "running") editor.project.cancelExport();
 	else if (job.status === "waiting") {
 		useExportQueue.getState().update(id, { status: "cancelled" });
-		void (job.options.writable as WritableStream | undefined)?.abort?.().catch(() => undefined);
+		void job.target?.writable.abort().catch(() => undefined);
 	}
 }
 
@@ -73,15 +74,19 @@ async function pump(editor: EditorCore): Promise<void> {
 			update(next.id, { status: "running", progress: 0 });
 			const timer = setInterval(() => update(next.id, { progress: editor.project.getExportState().progress }), 300);
 			try {
-				const result = await editor.project.export({ options: next.options });
+				const result = await editor.project.export({ options: { ...next.options, writable: next.target?.writable } });
 				if (result.cancelled) {
 					update(next.id, { status: "cancelled" });
 				} else if (result.success) {
 					if (result.buffer) downloadBuffer({ buffer: result.buffer, filename: next.filename, mimeType: next.mimeType });
 					update(next.id, { status: "done", progress: 1 });
+					const onPhone = next.target?.saved?.();
 					toast.success("Export finished", {
-						description: next.filename,
-						action: { label: "Share", onClick: () => useShare.getState().open({ name: next.filename, path: next.path }) },
+						description: onPhone?.where ?? next.filename,
+						action: {
+							label: "Share",
+							onClick: onPhone?.share ?? (() => useShare.getState().open({ name: next.filename, path: next.target?.path })),
+						},
 					});
 				} else {
 					update(next.id, { status: "failed", error: result.error });

@@ -3,174 +3,183 @@
 package com.aoso.cut;
 
 import android.app.Activity;
-import android.content.ContentResolver;
-import android.content.ContentValues;
+import android.app.ActivityManager;
+import android.content.ClipData;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.content.pm.PackageInfo;
-import android.media.MediaScannerConnection;
+import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
-import android.os.Environment;
-import android.provider.MediaStore;
 import android.util.Base64;
+import android.view.Window;
 import android.view.WindowManager;
 
-import androidx.core.content.FileProvider;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
+import androidx.webkit.WebMessageCompat;
+import androidx.webkit.WebViewCompat;
+import androidx.webkit.WebViewFeature;
 
 import com.getcapacitor.JSObject;
+import com.getcapacitor.Logger;
+import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
 
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
-import java.io.InputStream;
-import java.io.OutputStream;
+import java.nio.ByteBuffer;
+import java.util.Collections;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
- * Saving exports on the phone. The page sends the file in base64 pieces to a
- * file in the app's cache, then asks for it to be put in the gallery (videos
- * and pictures), Music or Downloads, or shared to another app.
+ * What the page can't do by itself: saving files where other apps see them,
+ * sharing them, going on with an export while another app is open, and
+ * holding the screen on or turned.
  */
-@CapacitorPlugin(name = "AosoMedia")
+@CapacitorPlugin(
+    name = "AosoMedia",
+    permissions = { @Permission(alias = "notifications", strings = { "android.permission.POST_NOTIFICATIONS" }) }
+)
 public class AosoMediaPlugin extends Plugin {
 
-    private File exportsDir() {
-        File dir = new File(getContext().getCacheDir(), "exports");
-        if (!dir.exists()) dir.mkdirs();
-        return dir;
+    /** The page posts file pieces to this object as bytes, without turning them into text first. */
+    private static final String PIECES = "aosoFiles";
+    private static final int PIECE_HEADER = 16;
+
+    private ExportFiles files;
+    private final ExecutorService writer = Executors.newSingleThreadExecutor();
+
+    @Override
+    public void load() {
+        files = new ExportFiles(getContext());
+        clearOldCopies();
+        if (
+            WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER) &&
+            WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_ARRAY_BUFFER)
+        ) {
+            WebViewCompat.addWebMessageListener(
+                getBridge().getWebView(),
+                PIECES,
+                Collections.singleton("https://localhost"),
+                (view, message, origin, isMainFrame, reply) -> {
+                    if (message.getType() != WebMessageCompat.TYPE_ARRAY_BUFFER) return;
+                    byte[] bytes = message.getArrayBuffer();
+                    writer.execute(() -> {
+                        ByteBuffer data = ByteBuffer.wrap(bytes);
+                        if (data.remaining() < PIECE_HEADER) return;
+                        int id = data.getInt();
+                        int piece = data.getInt();
+                        long position = (long) data.getDouble();
+                        String answer = "";
+                        try {
+                            files.write(id, position, data);
+                        } catch (Exception e) {
+                            answer = String.valueOf(e.getMessage());
+                        }
+                        String text = piece + ":" + answer;
+                        view.post(() -> reply.postMessage(text));
+                    });
+                }
+            );
+        }
     }
 
-    /** Only plain names inside the exports folder. */
-    private File fileFor(String name) {
-        String safe = name.replaceAll("[\\\\/:*?\"<>|]", "_");
-        if (safe.isEmpty() || safe.equals(".") || safe.equals("..")) safe = "export";
-        return new File(exportsDir(), safe);
+    /** Earlier versions kept a second copy of every export in the app's own storage. */
+    private void clearOldCopies() {
+        writer.execute(() -> {
+            File[] old = new File(getContext().getCacheDir(), "exports").listFiles();
+            if (old != null) for (File file : old) file.delete();
+        });
     }
 
+    @Override
+    protected void handleOnDestroy() {
+        ExportService.stop(getContext());
+        writer.execute(() -> files.dropAll());
+        writer.shutdown();
+    }
+
+    /** Opens a file to be written in pieces. It is seen by other apps once it is finished. */
     @PluginMethod
     public void begin(PluginCall call) {
-        String name = call.getString("name", "export");
-        File file = fileFor(name);
-        if (file.exists() && !file.delete()) {
-            call.reject("Could not replace the old file");
-            return;
-        }
-        JSObject ret = new JSObject();
-        ret.put("name", file.getName());
-        call.resolve(ret);
-    }
-
-    @PluginMethod
-    public void append(PluginCall call) {
-        String name = call.getString("name");
-        String data = call.getString("data");
-        if (name == null || data == null) {
-            call.reject("Missing name or data");
-            return;
-        }
-        try (OutputStream out = new FileOutputStream(fileFor(name), true)) {
-            out.write(Base64.decode(data, Base64.DEFAULT));
-            call.resolve();
-        } catch (Exception e) {
-            call.reject("Could not write the file: " + e.getMessage());
-        }
-    }
-
-    /** Copies the finished file to the shared folders, where other apps see it. */
-    @PluginMethod
-    public void saveToGallery(PluginCall call) {
-        String name = call.getString("name");
+        String name = call.getString("name", "AOSO CUT");
         String mime = call.getString("mime", "application/octet-stream");
-        if (name == null) {
-            call.reject("Missing name");
-            return;
-        }
-        File src = fileFor(name);
-        if (!src.exists()) {
-            call.reject("The file is missing");
-            return;
-        }
-        String folder;
-        Uri collection;
-        if (mime.startsWith("video/")) {
-            folder = Environment.DIRECTORY_MOVIES;
-            collection = MediaStore.Video.Media.EXTERNAL_CONTENT_URI;
-        } else if (mime.startsWith("image/")) {
-            folder = Environment.DIRECTORY_PICTURES;
-            collection = MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
-        } else if (mime.startsWith("audio/")) {
-            folder = Environment.DIRECTORY_MUSIC;
-            collection = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI;
-        } else {
-            folder = Environment.DIRECTORY_DOWNLOADS;
-            collection = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ? MediaStore.Downloads.EXTERNAL_CONTENT_URI : null;
-        }
-        try {
-            String where;
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                ContentResolver resolver = getContext().getContentResolver();
-                ContentValues values = new ContentValues();
-                values.put(MediaStore.MediaColumns.DISPLAY_NAME, src.getName());
-                values.put(MediaStore.MediaColumns.MIME_TYPE, mime);
-                values.put(MediaStore.MediaColumns.RELATIVE_PATH, folder + "/AOSO CUT");
-                values.put(MediaStore.MediaColumns.IS_PENDING, 1);
-                Uri uri = resolver.insert(collection, values);
-                if (uri == null) throw new Exception("The gallery refused the file");
-                try (InputStream in = new FileInputStream(src); OutputStream out = resolver.openOutputStream(uri)) {
-                    if (out == null) throw new Exception("Could not open the gallery file");
-                    copy(in, out);
-                }
-                values.clear();
-                values.put(MediaStore.MediaColumns.IS_PENDING, 0);
-                resolver.update(uri, values, null, null);
-                where = folder + "/AOSO CUT/" + src.getName();
-            } else {
-                File dir = new File(Environment.getExternalStoragePublicDirectory(folder), "AOSO CUT");
-                if (!dir.exists()) dir.mkdirs();
-                File dest = new File(dir, src.getName());
-                try (InputStream in = new FileInputStream(src); OutputStream out = new FileOutputStream(dest)) {
-                    copy(in, out);
-                }
-                MediaScannerConnection.scanFile(getContext(), new String[] { dest.getAbsolutePath() }, new String[] { mime }, null);
-                where = dest.getAbsolutePath();
+        writer.execute(() -> {
+            try {
+                JSObject ret = new JSObject();
+                ret.put("id", files.begin(name, mime));
+                ret.put("free", ExportFiles.freeSpace());
+                call.resolve(ret);
+            } catch (Exception e) {
+                call.reject(String.valueOf(e.getMessage()));
             }
-            JSObject ret = new JSObject();
-            ret.put("where", where);
-            call.resolve(ret);
-        } catch (Exception e) {
-            call.reject("Could not save: " + e.getMessage());
-        }
+        });
+    }
+
+    /** A piece as text, for phones whose browser part can't pass bytes. */
+    @PluginMethod
+    public void write(PluginCall call) {
+        int id = call.getInt("id", 0);
+        double position = call.getDouble("position", 0.0);
+        String data = call.getString("data", "");
+        writer.execute(() -> {
+            try {
+                files.write(id, (long) position, ByteBuffer.wrap(Base64.decode(data, Base64.DEFAULT)));
+                call.resolve();
+            } catch (Exception e) {
+                call.reject(String.valueOf(e.getMessage()));
+            }
+        });
+    }
+
+    @PluginMethod
+    public void finish(PluginCall call) {
+        int id = call.getInt("id", 0);
+        writer.execute(() -> {
+            try {
+                JSObject ret = new JSObject();
+                ret.put("where", files.finish(id).where);
+                call.resolve(ret);
+            } catch (Exception e) {
+                files.drop(id);
+                call.reject(String.valueOf(e.getMessage()));
+            }
+        });
+    }
+
+    @PluginMethod
+    public void drop(PluginCall call) {
+        int id = call.getInt("id", 0);
+        writer.execute(() -> {
+            files.drop(id);
+            call.resolve();
+        });
     }
 
     /** Opens the Android share sheet for a finished file. */
     @PluginMethod
     public void share(PluginCall call) {
-        String name = call.getString("name");
-        String mime = call.getString("mime", "application/octet-stream");
-        if (name == null) {
-            call.reject("Missing name");
-            return;
-        }
-        File src = fileFor(name);
-        if (!src.exists()) {
+        ExportFiles.Saved saved = files.get(call.getInt("id", 0));
+        if (saved == null || saved.uri == null) {
             call.reject("The file is missing");
             return;
         }
         try {
-            Uri uri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", src);
             Intent send = new Intent(Intent.ACTION_SEND);
-            send.setType(mime);
-            send.putExtra(Intent.EXTRA_STREAM, uri);
+            send.setType(saved.mime);
+            send.putExtra(Intent.EXTRA_STREAM, saved.uri);
+            send.setClipData(ClipData.newRawUri(null, saved.uri));
             send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             Intent chooser = Intent.createChooser(send, null);
-            chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            chooser.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             getActivity().startActivity(chooser);
             call.resolve();
         } catch (Exception e) {
@@ -178,12 +187,74 @@ public class AosoMediaPlugin extends Plugin {
         }
     }
 
-    /** Deletes finished exports from the app's cache. */
+    /**
+     * A video is being made: keeps the app going when another one is opened
+     * or the screen turns off, and shows how far it is in the notifications.
+     */
     @PluginMethod
-    public void clear(PluginCall call) {
-        File[] files = exportsDir().listFiles();
-        if (files != null) for (File f : files) f.delete();
+    public void working(PluginCall call) {
+        boolean on = Boolean.TRUE.equals(call.getBoolean("on", false));
+        String title = call.getString("title", "AOSO CUT");
+        String text = call.getString("text", "");
+        int percent = Math.max(0, Math.min(100, call.getInt("percent", 0)));
+        getActivity().runOnUiThread(() -> {
+            if (getBridge().getWebView() instanceof EditorWebView) ((EditorWebView) getBridge().getWebView()).setWorking(on);
+            try {
+                if (on) ExportService.show(getContext(), title, text, percent);
+                else ExportService.stop(getContext());
+            } catch (RuntimeException e) {
+                // Without the notification the export still runs while the app is open.
+                Logger.warn("AosoMedia", "No export service: " + e.getMessage());
+            }
+            call.resolve();
+        });
+    }
+
+    /** Says that a video is ready, when the app isn't on the screen. */
+    @PluginMethod
+    public void announce(PluginCall call) {
+        if (!onScreen) ExportService.done(getContext(), call.getString("title", "AOSO CUT"), call.getString("text", ""));
         call.resolve();
+    }
+
+    private volatile boolean onScreen = true;
+
+    @Override
+    protected void handleOnStart() {
+        onScreen = true;
+        ExportService.clearDone(getContext());
+    }
+
+    @Override
+    protected void handleOnStop() {
+        onScreen = false;
+    }
+
+    /** Asks once to show notifications (Android 13 and newer). */
+    @PluginMethod
+    public void askNotifications(PluginCall call) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || getPermissionState("notifications") != PermissionState.PROMPT) {
+            call.resolve();
+            return;
+        }
+        requestPermissionForAlias("notifications", call, "notificationsAnswered");
+    }
+
+    @PermissionCallback
+    private void notificationsAnswered(PluginCall call) {
+        call.resolve();
+    }
+
+    /** How much memory the phone has, to choose how much to keep ready at once. */
+    @PluginMethod
+    public void memory(PluginCall call) {
+        ActivityManager.MemoryInfo info = new ActivityManager.MemoryInfo();
+        ((ActivityManager) getContext().getSystemService(Context.ACTIVITY_SERVICE)).getMemoryInfo(info);
+        JSObject ret = new JSObject();
+        ret.put("total", info.totalMem);
+        ret.put("free", info.availMem);
+        ret.put("low", info.lowMemory);
+        call.resolve(ret);
     }
 
     @PluginMethod
@@ -224,6 +295,32 @@ public class AosoMediaPlugin extends Plugin {
         call.resolve();
     }
 
+    /** The phone's own bars take the app's colour, light or dark. */
+    @PluginMethod
+    public void look(PluginCall call) {
+        boolean dark = !Boolean.FALSE.equals(call.getBoolean("dark", true));
+        int color;
+        try {
+            color = Color.parseColor(call.getString("color", "#1D1D1C"));
+        } catch (IllegalArgumentException e) {
+            call.reject("Not a colour");
+            return;
+        }
+        Activity activity = getActivity();
+        activity.runOnUiThread(() -> {
+            Window window = activity.getWindow();
+            window.getDecorView().setBackgroundColor(color);
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+                window.setStatusBarColor(color);
+                window.setNavigationBarColor(color);
+            }
+            WindowInsetsControllerCompat bars = WindowCompat.getInsetsController(window, window.getDecorView());
+            bars.setAppearanceLightStatusBars(!dark);
+            bars.setAppearanceLightNavigationBars(!dark);
+        });
+        call.resolve();
+    }
+
     /** A screen with a narrower short side than this is a phone's. */
     private static final int TABLET_DP = 600;
 
@@ -260,11 +357,5 @@ public class AosoMediaPlugin extends Plugin {
             }
         });
         call.resolve();
-    }
-
-    private static void copy(InputStream in, OutputStream out) throws Exception {
-        byte[] buf = new byte[1 << 16];
-        int n;
-        while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
     }
 }

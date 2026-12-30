@@ -29,10 +29,11 @@ import { CAMERA } from "@/stage/camera";
 import type { Edges } from "@/stage/engine";
 import { rootOf } from "@/stage/copies";
 import { buildRigs } from "@/stage/rig";
+import { MAX_SOURCE_SIDE, sourceSideFor } from "./source-size";
 
 const PREVIEW_MAX_IMAGE_SIZE = 2048;
 /**
- * Preview decodes video at most this size; export always uses full size.
+ * Preview decodes video at most this size; exports read it as large as it is shown.
  * 1280 keeps decoding and GPU uploads light while still sharp in the panel.
  */
 const PREVIEW_MAX_VIDEO_SIZE = 1280;
@@ -49,6 +50,7 @@ function previewMaxVideoSize(): number {
 }
 /** The blurred background is soft anyway, so it can decode much smaller. */
 const PREVIEW_MAX_BACKDROP_SIZE = 480;
+const EXPORT_MAX_BACKDROP_SIZE = 960;
 
 function getVisibleSortedElements({ track }: { track: TimelineTrack }) {
 	return track.elements
@@ -82,6 +84,7 @@ function buildTrackNodes({
 	mediaMap,
 	canvasSize,
 	isPreview,
+	outputSize,
 }: {
 	tracks: TimelineTrack[];
 	/** The same with the hidden ones: a hidden clip still carries others. */
@@ -89,8 +92,15 @@ function buildTrackNodes({
 	mediaMap: Map<string, MediaAsset>;
 	canvasSize: TCanvasSize;
 	isPreview?: boolean;
+	outputSize?: TCanvasSize;
 }): AnyBaseNode[] {
 	const nodes: AnyBaseNode[] = [];
+	const hasCamera = tracks.some((track) => track.elements.some((element) => element.type === "effect" && element.effectType === CAMERA));
+	/** For an export: no larger than it is seen. */
+	const sideFor = (element: TimelineElement, { width, height }: MediaAsset) =>
+		width && height
+			? sourceSideFor({ element, source: { width, height }, canvas: canvasSize, output: outputSize ?? canvasSize, hasCamera })
+			: undefined;
 
 	// Effect clips (fx engine) apply to every clip on the tracks below them.
 	const layersByTrack = tracks.map((track) =>
@@ -150,7 +160,7 @@ function buildTrackNodes({
 							...previewSource({ mediaAsset, isPreview }),
 							url: mediaAsset.url,
 							streamKey: element.id,
-							...(isPreview && { maxDecodeSize: previewMaxVideoSize() }),
+							maxDecodeSize: isPreview ? previewMaxVideoSize() : sideFor(element, mediaAsset),
 							duration: element.duration,
 							timeOffset: element.startTime,
 							trimStart: element.trimStart,
@@ -201,9 +211,8 @@ function buildTrackNodes({
 							grade: element.grade,
 							crop: element.crop,
 							clipStyle: element.clipStyle,
-							...(isPreview && {
-								maxSourceSize: PREVIEW_MAX_IMAGE_SIZE,
-							}),
+							name: mediaAsset.name,
+							maxSourceSize: isPreview ? PREVIEW_MAX_IMAGE_SIZE : (sideFor(element, mediaAsset) ?? MAX_SOURCE_SIDE),
 						}),
 					);
 				}
@@ -356,7 +365,7 @@ function buildBlurBackgroundNodes({
 				blurIntensity,
 				crop: element.crop,
 				streamKey: `backdrop:${element.id}`,
-				maxDecodeSize: isPreview ? PREVIEW_MAX_BACKDROP_SIZE : undefined,
+				maxDecodeSize: isPreview ? PREVIEW_MAX_BACKDROP_SIZE : EXPORT_MAX_BACKDROP_SIZE,
 			}),
 		);
 	}
@@ -371,6 +380,8 @@ export type BuildSceneParams = {
 	duration: number;
 	background: TBackground;
 	isPreview?: boolean;
+	/** Of the video being exported, where it differs from the canvas. */
+	outputSize?: TCanvasSize;
 };
 
 export function buildScene({
@@ -380,6 +391,7 @@ export function buildScene({
 	duration,
 	background,
 	isPreview,
+	outputSize,
 }: BuildSceneParams) {
 	const rootNode = new RootNode({ duration });
 	const mediaMap = new Map(mediaAssets.map((m) => [m.id, m]));
@@ -397,6 +409,7 @@ export function buildScene({
 		mediaMap,
 		canvasSize,
 		isPreview,
+		outputSize,
 	});
 
 	if (background.type === "blur") {
