@@ -168,6 +168,17 @@ const waitFor = async (fn, seconds, what) => {
 const adb = (command) => execSync(`adb ${command}`, { maxBuffer: 64 << 20 }).toString();
 const percentNow = async () => Number.parseInt((await page.evaluate(() => document.querySelector("[data-export-percent]")?.textContent ?? "100").catch(() => "0")) || "0", 10);
 
+/** A slow emulator's own launcher can hang: its "isn't responding" window then takes the keyboard from the app. */
+const closeSystemDialogs = async () => {
+	for (let i = 0; i < 5; i++) {
+		const focus = adb("shell dumpsys window").match(/mCurrentFocus=.*/)?.[0] ?? "";
+		if (!/Not Responding/i.test(focus)) return;
+		log("closing", focus.trim());
+		adb("shell am force-stop com.google.android.apps.nexuslauncher");
+		await sleep(2000);
+	}
+};
+
 /** Opens the home screen, then turns the screen off, while a video is being made: it has to go on. */
 const leaveTheApp = async () => {
 	const before = await percentNow();
@@ -432,6 +443,7 @@ await sleep(1000);
 	const resting = await box();
 	if (!resting) fail("no box to write the text in");
 	else {
+		if (process.env.DEVTOOLS_URL) await closeSystemDialogs();
 		await page.touchscreen.tap(resting.x, resting.y);
 		await sleep(3000);
 		const writing = await box();
